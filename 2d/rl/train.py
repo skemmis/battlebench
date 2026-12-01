@@ -151,6 +151,7 @@ while state['update'] < a.updates:
                 stats['pl'] += pl.item(); stats['vl'] += vl.item(); stats['ent'] += ent.item(); k += 1
                 stats['kl'] += (((old_logp[:, mb] - lp) * w).sum() / wn).item(); stats['clipfrac'] += ((((ratio - 1).abs() > a.clip).float() * w).sum() / wn).item()
     net.eval()
+    if dev.type == 'mps': torch.mps.empty_cache()
     state['update'] = u + 1; state['frames'] += int(lmask.sum().item()); dt = time.time() - t0
     if (u + 1) % a.snap_every == 0:
         pool.append(dict(id=state['next_id'], update=u + 1, sd={kk: vv.detach().cpu().clone() for kk, vv in net.state_dict().items()}, p=0.5, n=0, elo=state['elo'])); state['next_id'] += 1

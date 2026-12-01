@@ -51,7 +51,7 @@ class Policy(nn.Module):
         # Only as many token slots as this batch actually uses.
         def used(m): 
             n = int(m.any(0).nonzero().max().item()) + 1 if bool(m.any()) else 1
-            return n
+            return min(m.shape[1], -(-n // 4) * 4)
         P, Q, R = used(om), used(fm), used(obm)
         own, om, foe, fm, obj, obm = own[:, :P], om[:, :P], foe[:, :Q], fm[:, :Q], obj[:, :R], obm[:, :R]
         ty = own[..., 0].long()
@@ -62,7 +62,7 @@ class Policy(nn.Module):
             self.obj_emb(obj[..., 0].long()) + self.obj_in(obj[..., 1:]) + self.kind[3]], 1)
         mask = torch.cat([torch.ones_like(om[:, :1]), om, fm, obm], 1)
         # Pack live tokens to the front so attention only pays for what exists (order does not matter to the network).
-        B, L, D = x.shape; cnt = mask.sum(1); n = int(cnt.max().item()); rank = mask.long().cumsum(1) - 1
+        B, L, D = x.shape; cnt = mask.sum(1); n = min(L, -(-int(cnt.max().item()) // 8) * 8);  # multiples of 8, so the GPU backend sees few distinct shapes rank = mask.long().cumsum(1) - 1
         dest = torch.where(mask, rank, torch.full_like(rank, n))
         packed = x.new_zeros(B, n + 1, D).scatter_(1, dest.unsqueeze(-1).expand(-1, -1, D), x)[:, :n]
         pmask = torch.arange(n, device=x.device)[None] < cnt[:, None]
