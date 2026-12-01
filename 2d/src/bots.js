@@ -111,7 +111,7 @@ export function genericProgram(me, foe, w, mem) {
   lobAt(act, me, foe, w, ['lobber', 'grenade']);
   punch(act, me, foe); drillAhead(act, me, foe, w); flame(act, me, foe); hookFoe(act, me, foe, w); if (ranged) wall(act, me, foe, w, mem);
   if (!ranged && me.grounded && dist < 130 && dist > 12 && me.energy > 20 && !noGround(w, me.x + d * 45, me.y) && !noGround(w, foe.x + d * 50, foe.y)) thrust(act, me, dx, foe.y - me.y, 0.75);
-  if (incoming(w, me, 55)) useAll(act, me, 'bubble');
+  if (incoming(w, me, 130)) useAll(act, me, 'bubble');
   build(act, me, w, Math.sign(tx - me.x));
   return act;
 }
@@ -128,7 +128,7 @@ export const ROSTER = [
       if (late(w)) tx = highGround(w, me);
       act.drive = go(me, w, tx);
       lobAt(act, me, foe, w, ['lobber', 'grenade']);
-      if (incoming(w, me, 60)) useAll(act, me, 'bubble');
+      if (incoming(w, me, 130)) useAll(act, me, 'bubble');
       return act;
     },
   },

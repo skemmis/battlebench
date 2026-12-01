@@ -49,7 +49,7 @@ export const PARTS = {
   girder:   { cost: 6,  mass: 1.5, hp: 25,  group: 'build', mode: 'fire', cd: 4, energy: 18, free: true, what: 'Places a beam of new ground: a bridge, a wall or a roof.' },
   icer:     { cost: 6,  mass: 2,   hp: 30,  group: 'build', mode: 'fire', cd: 2.5, energy: 14, free: true, what: 'Freezes a wall of ice where you aim. Ice is slippery and shatters under fire.' },
   plate:    { cost: 6,  mass: 3,   hp: 80,  group: 'defend', dir: true, shape: 'tall', what: 'Wide shield. Bounces shells back the way it faces and soaks hits like armor.' },
-  bubble:   { cost: 8,  mass: 1.5, hp: 30,  group: 'defend', mode: 'hold', drain: 6, what: 'Soaks up 40 damage for the whole bot while on.' },
+  bubble:   { cost: 8,  mass: 1.5, hp: 30,  group: 'defend', mode: 'hold', drain: 12, what: 'Soaks up 40 damage for the whole bot. Takes 0.7 s to come up, and no weapon works while it is charging or up.' },
   battery:  { cost: 5,  mass: 3,   hp: 30,  group: 'power', what: 'Adds 50 to the shared battery and recharges it faster. Heavy.' },
 };
 const axis = deg => { const d = (deg || 0) * Math.PI / 180, c = Math.cos(d), s = Math.sin(d); return Math.abs(c) >= Math.abs(s) - 1e-9 ? [c >= 0 ? 1 : -1, 0] : [0, s > 0 ? 1 : -1]; };
@@ -222,7 +222,7 @@ function makeBot(f, build, side) {
   // the extra cells of bigger parts ride along as shadows of their part: same type, shared health
   build.parts.forEach((p, i) => { const cs = cellsOf(p), root = parts[i]; for (let k = 1; k < cs.length; k++) parts.push(mk(-1 - parts.length, p, root.def, (p.dir || 0) * Math.PI / 180, p.x + cs[k][0], p.y + cs[k][1], root, root.mass)); });
   const b = { side, name: build.name || ('Bot ' + side), parts, core: parts.find(p => p.t === 'core'), x: 0, y: 0, vx: 0, vy: 0, a: 0, w: 0, m: 1, I: 1, m0: 1, I0: 1, rad: 1, cx: 0, cy: 0,
-    energy: 0, energyMax: 50, regen: 8, wheels: 0, legs: 0, fired: {}, picked: 0, shield: 0, shieldMax: 0, shieldOn: false, grounded: false, jumpCd: 0, padCd: 0, coyote: 0, jet: false, boosts: 2, boostT: 0, flame: 0, hitT: -9, landT: -9, alive: true, cause: '', how: '', dirty: false, act: {}, err: null };
+    energy: 0, energyMax: 50, regen: 8, wheels: 0, legs: 0, fired: {}, picked: 0, shield: 0, shieldMax: 0, shieldOn: false, shieldT: 0, shieldBusy: false, grounded: false, jumpCd: 0, padCd: 0, coyote: 0, jet: false, boosts: 2, boostT: 0, flame: 0, hitT: -9, landT: -9, alive: true, cause: '', how: '', dirty: false, act: {}, err: null };
   recompute(f, b, true);
   b.shield = b.shieldMax; b.energy = b.energyMax;
   let low = 0; for (const p of parts) low = Math.max(low, p.ly);
@@ -450,13 +450,16 @@ function stepBot(f, b) {
     const def = p.def, md = b.a + p.dir; let ang = md, pw = 1;
     if (typeof u === 'object') { if (def.aim && isFinite(u.aim)) ang = md + clamp(wrap(u.aim - md), -1.4, 1.4); if (isFinite(u.power)) pw = clamp(u.power, 0, 1); }
     // every active part draws on the one shared battery
+    if (b.shieldBusy && (def.group === 'shoot' || def.group === 'melee')) continue;
     if (def.mode === 'hold') { const need = def.drain * DT; if (b.energy >= need) { b.energy -= need; p.on = true; hold(f, b, p, ang, foe); } }
     else if (def.mode === 'fire' && p.cd <= 0 && b.energy >= def.energy) { if (fire(f, b, p, ang, pw, u, foe) !== false) { p.cd = def.cd; b.energy -= def.energy; b.fired[p.t] = (b.fired[p.t] || 0) + 1; } }
   }
   for (const p of b.parts) p.dn = 0;
   b.energy = Math.min(b.energyMax, b.energy + b.regen * DT);
-  b.shieldOn = b.shieldWant && b.shield > 0;
-  b.shield = b.shieldOn ? b.shield - 4 * DT : Math.min(b.shieldMax, b.shield + 5 * DT);
+  // The bubble is a commitment, not a reflex: it takes 0.7 s to come up, nothing can fire while it is charging or up, and it only refills while down.
+  b.shieldT = b.shieldWant ? b.shieldT + DT : 0; b.shieldBusy = b.shieldWant;
+  b.shieldOn = b.shieldT >= 0.7 && b.shield > 0;
+  b.shield = b.shieldOn ? b.shield - 4 * DT : b.shieldWant ? b.shield : Math.min(b.shieldMax, b.shield + 4 * DT);
   // forces
   b.vy += GRAV * DT;
   if (gyros) { const tgt = isFinite(act.tilt) ? act.tilt : 0, want = 60 * wrap(tgt - b.a) - 10 * b.w; b.w += clamp(want * b.I0, -gyros * 150000, gyros * 150000) / b.I * DT; }

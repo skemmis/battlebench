@@ -189,6 +189,7 @@ function drawBot(b) {
   }
   g.restore();
   for (const p of b.parts) if (p.alive && p.on && p.t === 'flamer') { const a = p.ang, fl = (hash(stopFrame * 13 + p.i) & 7); g.fillStyle = 'rgba(255,150,40,.55)'; g.beginPath(); g.moveTo(p.wx, p.wy); g.arc(p.wx, p.wy, 32 + fl, a - .38, a + .38); g.fill(); g.fillStyle = 'rgba(255,225,90,.7)'; g.beginPath(); g.moveTo(p.wx, p.wy); g.arc(p.wx, p.wy, 20 + fl, a - .22, a + .22); g.fill(); }
+  if (!b.shieldOn && b.shieldT > 0 && b.shield > 0) { g.strokeStyle = 'rgba(160,230,255,.6)'; g.lineWidth = .7; g.setLineDash([2, 3]); g.beginPath(); g.arc(b.x, b.y, (b.rad + 3) * Math.min(1, b.shieldT / 0.7), 0, 7); g.stroke(); g.setLineDash([]); }
   if (b.shieldOn) { g.strokeStyle = 'rgba(160,230,255,.9)'; g.fillStyle = 'rgba(160,230,255,.18)'; g.lineWidth = 1; g.beginPath(); g.arc(b.x, b.y, b.rad + 3, 0, 7); g.fill(); g.stroke(); }
   g.fillStyle = TEAM[b.side]; g.font = 'bold 6px sans-serif'; g.textAlign = 'center'; g.fillText(b.name, b.x, b.y - b.rad - 6);
 }
