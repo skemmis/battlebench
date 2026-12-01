@@ -1,0 +1,5 @@
+import * as S from '../src/sim.js'; import { ROSTER as R } from '../src/bots.js';
+for (const name of ['Lobster', 'Bouncer', 'Burr', 'Pogo', 'Angler']) { const b = R.find(x => x.name === name), out = [];
+  for (const m of ['mountain', 'ziggurat', 'towers', 'bridge', 'islets', 'island', 'cavern']) { let prog = 0; for (let s = 1; s <= 4; s++) { const me = { name, parts: b.parts, program: (me, foe) => ({ drive: Math.sign(foe.x - me.x), jump: true, tilt: 0.35 * Math.sign(foe.x - me.x), use: {} }) }, idle = { name: 'x', parts: R[4].parts, program: () => ({}) };
+      const f = S.createFight(me, idle, s, { map: m, floodAt: 99, noHazards: true }); const x0 = f.bots[0].x, gap = f.bots[1].x - x0; let mx = 0; while (!f.result && f.t < 14) { if (f.tick % 6 === 0) S.decide(f, [me, idle]); S.step(f); mx = Math.max(mx, f.bots[0].x - x0); } prog += Math.min(1, mx / gap) / 4; } out.push(m + ' ' + (100 * prog).toFixed(0) + '%'); }
+  console.log(name.padEnd(8), 'gets this far toward the enemy in 14 s:', out.join(', ')); }

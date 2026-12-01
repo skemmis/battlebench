@@ -75,8 +75,8 @@ export const ROSTER = [
   {
     name: 'Bouncer', idea: 'Sumo. Heavy and low, charges in behind a scoop and bumper, then punches the enemy toward the nearest edge.',
     parts: [P('stomp', -1, -2), P('gyro', 0, -2), P('anchor', 1, -2), P('glove', -1, -1, 180), P('core', 0, -1), P('glove', 1, -1, 0),
-      P('bumper', -2, 0), P('armor', -1, 0), P('ballast', 0, 0), P('armor', 1, 0), P('bumper', 2, 0),
-      P('scoop', -2, 1), P('wheel', -1, 1), P('wheel', 0, 1), P('wheel', 1, 1), P('scoop', 2, 1)],
+      P('bumper', -2, -1), P('bumper', 2, -1), P('scoop', -2, 0), P('armor', -1, 0), P('ballast', 0, 0), P('armor', 1, 0), P('scoop', 2, 0),
+      P('wheel', -1, 1), P('wheel', 0, 1), P('wheel', 1, 1)],
     program(me, foe, w) {
       const act = { use: {} }, dist = Math.abs(foe.x - me.x);
       act.drive = go(me, w, late(w) && dist > 60 ? highGround(w, me) : foe.x, 2);
@@ -107,9 +107,11 @@ export const ROSTER = [
       P('blink', -1, -1), P('stomp', 1, -1)],
     program(me, foe, w) {
       const act = { use: {} }, dx = foe.x - me.x, dist = Math.abs(dx);
-      act.drive = go(me, w, late(w) && dist > 80 ? highGround(w, me) : foe.x, 3);
-      act.jump = act.drive !== 0 && !noGround(w, me.x + act.drive * 55, me.y) && (dist < 110 || w.solid(me.x + act.drive * 14, me.y));
-      act.tilt = act.drive * 0.25;
+      // hops everywhere, leaning into each hop, and will jump gaps as long as something is out there to land on
+      const d = Math.sign(dx), land = [30, 60, 90].some(o => !noGround(w, me.x + d * o, me.y - 40));
+      act.drive = dist > 6 && land ? d : 0;
+      act.jump = act.drive !== 0;
+      act.tilt = act.drive * 0.35;
       punch(act, me, foe);
       if (dist < 42 && Math.abs(foe.y - me.y) < 34) useAll(act, me, 'stomp');
       if (dist > 90 && dist < 220 && !noGround(w, me.x + Math.sign(dx) * 60, me.y)) useAll(act, me, 'blink', { aim: Math.atan2(-35, Math.sign(dx) * 60), power: 1 });
@@ -148,10 +150,10 @@ export const ROSTER = [
   },
   {
     name: 'Burr', idea: 'Spiked ball. Wheels on every corner so it never cares which way is up, spikes between them, and thrusters to ram at speed.',
-    parts: [P('core', 0, 0), P('wheel', -1, -1), P('wheel', 1, -1), P('wheel', -1, 1), P('wheel', 1, 1), P('spike', 0, -1), P('spike', 0, 1), P('spike', 1, 0), P('spike', -1, 0),
+    parts: [P('core', 0, 0), P('wheel', -1, -1), P('wheel', 1, -1), P('wheel', -1, 1), P('wheel', 1, 1), P('gyro', 0, -1), P('spike', 0, 1), P('spike', 1, 0), P('spike', -1, 0),
       P('thruster', 2, 0, 180), P('thruster', -2, 0, 0)],
     program(me, foe, w) {
-      const act = { use: {}, tilt: NaN }, dx = foe.x - me.x, dist = Math.abs(dx), ex = foe.x - me.x, ey = foe.y - me.y, el = Math.hypot(ex, ey) || 1;
+      const act = { use: {} }, dx = foe.x - me.x, dist = Math.abs(dx), ex = foe.x - me.x, ey = foe.y - me.y, el = Math.hypot(ex, ey) || 1;
       act.drive = go(me, w, late(w) && dist > 70 ? highGround(w, me) : foe.x, 1);
       const safe = !noGround(w, me.x + Math.sign(dx) * 45, me.y);
       if (dist < 130 && dist > 12 && safe && me.fuel > 15) for (const p of me.parts) if (p.t === 'thruster' && (Math.cos(p.dir) * ex + Math.sin(p.dir) * ey) / el > 0.75) act.use[p.i] = true;
