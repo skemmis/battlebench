@@ -7,12 +7,18 @@ const P = (t, x, y, dir) => ({ t, x, y, dir: dir || 0 });
 
 // ----- helpers a program may use -----
 // Best aim and power to land a shell on (tx, ty), allowing for wind and terrain in the way.
-export function solveShot(w, sx, sy, tx, ty, powers) {
+// Would a shot from (sx, sy) along angle a hit one of the bot's own parts (other than part i) on the way out?
+export function selfBlocked(me, i, sx, sy, a) {
+  const c = Math.cos(a), s = Math.sin(a);
+  for (const q of me.cells) { if (q.i === i) continue; const dx = q.x - sx, dy = q.y - sy, t = dx * c + dy * s; if (t > -3 && t < 22 && Math.abs(dx * s - dy * c) < 4.6) return true; }
+  return false;
+}
+export function solveShot(w, sx, sy, tx, ty, powers, clear) {
   let best = null, bs = 1e9;
   for (const pw of powers || [0.4, 0.6, 0.8, 1]) {
     const v = w.shellSpeed(pw);
     for (let k = 0; k < 40; k++) {
-      const a = -Math.PI + (k + 0.5) * Math.PI * 2 / 40, vx = Math.cos(a) * v, vy = Math.sin(a) * v;
+      const a = -Math.PI + (k + 0.5) * Math.PI * 2 / 40, vx = Math.cos(a) * v, vy = Math.sin(a) * v; if (clear && !clear(a)) continue;
       let miss = 1e9, mt = 0;
       for (let t = 0.1; t < 4; t += 0.08) { const x = sx + vx * t + 0.5 * w.wind * t * t, y = sy + vy * t + 0.5 * GRAV * t * t, d = Math.hypot(x - tx, y - ty); if (d < miss) { miss = d; mt = t; } }
       if (miss > 14 || miss >= bs) continue;
@@ -57,12 +63,12 @@ const incoming = (w, me, R) => w.shells.some(s => s.owner !== me.side && Math.hy
 const nearestPart = (from, bot) => { let b = null, bd = 1e9; for (const q of bot.parts) { const d = Math.hypot(q.x - from.x, q.y - from.y); if (d < bd) { bd = d; b = q; } } return { part: b, d: bd }; };
 const useAll = (act, me, t, v) => { for (const p of me.parts) if (p.t === t) act.use[p.i] = v === undefined ? true : v; };
 function lobAt(act, me, foe, w, types, powers) {
-  for (const p of me.parts) if (types.includes(p.t) && p.ready) { const s = solveShot(w, p.x + Math.cos(p.dir) * 5, p.y + Math.sin(p.dir) * 5, foe.x + foe.vx * 0.4, foe.y, powers); if (s) act.use[p.i] = s; }
+  for (const p of me.parts) if (types.includes(p.t) && p.ready) { const s = solveShot(w, p.mx + Math.cos(p.dir) * 5, p.my + Math.sin(p.dir) * 5, foe.x + foe.vx * 0.4, foe.y, powers, a => Math.abs(wrap(a - p.dir)) < 1.4 && !selfBlocked(me, p.i, p.mx, p.my, a)); if (s) act.use[p.i] = s; }
 }
 function punch(act, me, foe) {
   for (const p of me.parts) if (p.t === 'glove' && p.ready) {
     const qx = p.x + Math.cos(p.dir) * 13, qy = p.y + Math.sin(p.dir) * 13;
-    if (foe.parts.some(q => Math.hypot(q.x - qx, q.y - qy) < 10)) act.use[p.i] = true;
+    if (foe.cells.some(q => Math.hypot(q.x - qx, q.y - qy) < 10) && !selfBlocked(me, p.i, p.x, p.y, p.dir)) act.use[p.i] = true;
   }
 }
 const late = w => w.t > w.floodAt - 2;
@@ -70,7 +76,15 @@ const late = w => w.t > w.floodAt - 2;
 // Thrusters that push roughly the way (ex, ey) points.
 function thrust(act, me, ex, ey, min) { const l = Math.hypot(ex, ey) || 1; for (const p of me.parts) if (p.t === 'thruster' && (Math.cos(p.dir) * ex + Math.sin(p.dir) * ey) / l > (min || 0.6)) act.use[p.i] = true; }
 // Drills run when there is ground or an enemy part right in front of them.
-function drillAhead(act, me, foe, w) { for (const p of me.parts) if (p.t === 'drill') { const x = p.x + Math.cos(p.dir) * 12, y = p.y + Math.sin(p.dir) * 12; if (w.solid(x, y) || foe.parts.some(q => Math.hypot(q.x - x, q.y - y) < 12)) act.use[p.i] = true; } }
+function drillAhead(act, me, foe, w) { for (const p of me.parts) if (p.t === 'drill') { const x = p.mx + Math.cos(p.dir) * 7, y = p.my + Math.sin(p.dir) * 7; if (w.solid(x, y) || foe.parts.some(q => Math.hypot(q.x - x, q.y - y) < 12)) act.use[p.i] = true; } }
+// Flamethrowers light up whenever an enemy part is inside the flame.
+function flame(act, me, foe) { for (const p of me.parts) if (p.t === 'flamer') { const n = nearestPart(p, { parts: foe.cells }); if (n.d < 36) { const aim = Math.atan2(n.part.y - p.y, n.part.x - p.x); if (Math.abs(wrap(aim - p.dir)) < 1.4) act.use[p.i] = { aim }; } } }
+// Hooks fire when there is a clear line to an enemy at middle range.
+function hookFoe(act, me, foe, w, lo, hi) { const dist = Math.hypot(foe.x - me.x, foe.y - me.y); if (dist < (lo || 35) || dist > (hi || 170)) return false; let shot = false;
+  for (const p of me.parts) if (p.t === 'hook' && p.ready) { const aim = Math.atan2(foe.y - p.y, foe.x - p.x); if (Math.abs(wrap(aim - p.dir)) < 1.4 && !selfBlocked(me, p.i, p.x, p.y, aim) && w.ray(p.x, p.y, aim, dist) >= dist - 10) { act.use[p.i] = { aim }; shot = true; } } return shot; }
+// Ice makers wall off the side the enemy is on when shells are flying, at most one wall every few seconds.
+function wall(act, me, foe, w, mem) { const p = me.parts.find(p => p.t === 'icer' && p.ready); if (!p || me.energy < 30 || !me.grounded || w.t < (mem.wallT || 0)) return; const d = Math.sign(foe.x - me.x) || 1;
+  if (Math.abs(foe.x - me.x) > 70 && w.ray(me.x, me.y - 8, d > 0 ? 0 : Math.PI, 60) >= 60) { act.use[p.i] = { aim: d > 0 ? -0.25 : Math.PI + 0.25, power: 0.3 }; mem.wallT = w.t + 5; } }
 // Girders: bridge a gap in the way, otherwise put a roof between the bot and a falling shell.
 function build(act, me, w, dir) {
   const g = me.parts.find(p => p.t === 'girder' && p.ready); if (!g) return;
@@ -81,7 +95,7 @@ function build(act, me, w, dir) {
 
 // One pilot that can fly any build: it looks at what parts the bot has and uses each in the obvious way.
 // It is the fixed pilot for the "does design matter" test, where the same brain drives designed bots and random piles.
-export function genericProgram(me, foe, w) {
+export function genericProgram(me, foe, w, mem) {
   const act = { use: {} }, dx = foe.x - me.x, dist = Math.abs(dx), d = Math.sign(dx) || 1, has = t => me.parts.some(p => p.t === t);
   const ranged = has('lobber') || has('grenade'), rolls = has('wheel') || has('leg'), flies = has('balloon') && has('thruster');
   if (flies && !rolls) {
@@ -95,7 +109,7 @@ export function genericProgram(me, foe, w) {
   act.drive = go(me, w, tx, ranged ? 5 : 2);
   if (has('leg') && !has('wheel') && me.grounded && dist > 20 && dist < 90 && act.drive === d && !noGround(w, foe.x, foe.y - 30) && !noGround(w, foe.x + d * 30, foe.y - 30)) { act.jump = true; act.tilt = d * 0.3; }
   lobAt(act, me, foe, w, ['lobber', 'grenade']);
-  punch(act, me, foe); drillAhead(act, me, foe, w);
+  punch(act, me, foe); drillAhead(act, me, foe, w); flame(act, me, foe); hookFoe(act, me, foe, w); if (ranged) wall(act, me, foe, w, mem);
   if (!ranged && me.grounded && dist < 130 && dist > 12 && me.energy > 20 && !noGround(w, me.x + d * 45, me.y) && !noGround(w, foe.x + d * 50, foe.y)) thrust(act, me, dx, foe.y - me.y, 0.75);
   if (incoming(w, me, 55)) useAll(act, me, 'bubble');
   build(act, me, w, Math.sign(tx - me.x));
@@ -105,8 +119,8 @@ export function genericProgram(me, foe, w) {
 // ----- the roster: two or so starters for each way of fighting -----
 export const ROSTER = [
   {
-    name: 'Lobster', style: 'shooting', idea: 'Artillery tank. Keeps its distance and lobs shells and grenades over cover. The extra battery keeps both guns fed; the plate and armor face the enemy.',
-    parts: [P('core', 0, 0), P('lobber', 0, -1, -90), P('grenade', 1, -1, -90), P('gyro', -1, -1), P('battery', -1, 0), P('armor', 1, 0), P('plate', 2, 0, 0), P('frame', -2, 0), P('bubble', -2, -1),
+    name: 'Lobster', style: 'shooting', idea: 'Artillery tank. Keeps its distance and lobs shells and grenades over cover. Guns sit high with a clear arc, the extra battery keeps them fed, and the plate and armor face the enemy.',
+    parts: [P('core', 0, 0), P('lobber', 0, -1, -90), P('bubble', 1, -1), P('battery', -1, 0), P('armor', 1, 0), P('plate', 2, 0, 0), P('frame', -2, 0), P('grenade', -2, -1, -90),
       P('wheel', -2, 1), P('wheel', 0, 1), P('wheel', 2, 1)],
     program(me, foe, w) {
       const act = { use: {} }, dx = foe.x - me.x, dist = Math.abs(dx);
@@ -120,14 +134,13 @@ export const ROSTER = [
   },
   {
     name: 'Turtle', style: 'shooting', idea: 'Fortress. One gun under a shell of armor with a plate on each side. Slow and heavy: very hard to hurt or shove, easy to outrun.',
-    parts: [P('core', 0, 0), P('lobber', 0, -1, -90), P('armor', 1, 0), P('armor', -1, 0), P('armor', 1, -1), P('armor', -1, -1), P('plate', 2, 0, 0), P('plate', -2, 0, 180), P('gyro', 1, -2), P('battery', -1, -2),
+    parts: [P('core', 0, 0), P('lobber', 0, -1, -90), P('armor', 1, 0), P('armor', -1, 0), P('armor', 1, -1), P('armor', -1, -1), P('plate', 2, 0, 0), P('plate', -2, 0, 180),
       P('wheel', -1, 1), P('wheel', 0, 1), P('wheel', 1, 1)],
     program(me, foe, w) {
       const act = { use: {} }, flee = late(w) || noGround(w, me.x, me.y) || Math.abs(foe.x - me.x) < 45;
       const tx = late(w) ? highGround(w, me) : me.x - Math.sign(foe.x - me.x) * 60;
       act.drive = flee ? go(me, w, tx) : 0;
       lobAt(act, me, foe, w, ['lobber']);
-      if (incoming(w, me, 55)) useAll(act, me, 'bubble');
       return act;
     },
   },
@@ -191,16 +204,29 @@ export const ROSTER = [
     },
   },
   {
-    name: 'Mason', style: 'building', idea: 'Builder. Lays beams to bridge gaps and to roof itself over when shells come down, and shoots from under the cover it has made.',
-    parts: [P('core', 0, 0), P('girder', 0, -1), P('girder', -1, -1), P('lobber', 1, -1, -60), P('plate', 2, 0, 0), P('armor', 1, 0), P('battery', -1, 0), P('gyro', -2, 0),
-      P('wheel', -1, 1), P('wheel', 0, 1), P('wheel', 1, 1)],
-    program(me, foe, w) {
+    name: 'Mason', style: 'fort making', idea: 'Fort maker. Freezes an ice wall toward the enemy, roofs itself with beams when shells come down, bridges gaps, and lobs shells out over its own wall.',
+    parts: [P('core', 0, 0), P('lobber', 0, -1, -90), P('girder', -1, -1), P('icer', 1, -1), P('armor', 1, 0), P('battery', -1, 0), P('frame', -2, 0), P('plate', 2, 0, 0),
+      P('wheel', -2, 1), P('wheel', 0, 1), P('wheel', 2, 1)],
+    program(me, foe, w, mem) {
       const act = { use: {} }, dx = foe.x - me.x, dist = Math.abs(dx);
-      let tx = dist < 120 ? me.x - Math.sign(dx) * 40 : dist > 240 ? foe.x : me.x;
+      let tx = dist < 90 ? me.x - Math.sign(dx) * 40 : dist > 260 ? foe.x : me.x;
       if (late(w)) tx = highGround(w, me);
       act.drive = go(me, w, tx);
       build(act, me, w, Math.sign(tx - me.x));
+      if (!act.drive) wall(act, me, foe, w, mem);
       lobAt(act, me, foe, w, ['lobber']);
+      return act;
+    },
+  },
+  {
+    name: 'Angler', style: 'hook and flame', idea: 'Hook and cook. Hooks the enemy from range, reels it onto a row of spikes and holds a flame on it. Ballast keeps it planted while it pulls.',
+    parts: [P('core', 0, 0), P('hook', 0, -1, -20), P('flamer', 1, -1, 0), P('armor', 1, 0), P('spike', 2, 0), P('spike', 2, -1), P('ballast', -1, 0), P('battery', -1, -1), P('flamer', -2, 0, 180),
+      P('wheel', -1, 1), P('wheel', 0, 1), P('wheel', 1, 1)],
+    program(me, foe, w) {
+      const act = { use: {} }, dx = foe.x - me.x, dist = Math.hypot(dx, foe.y - me.y);
+      act.drive = go(me, w, late(w) && dist > 70 ? highGround(w, me) : foe.x - Math.sign(dx) * 18, 4);
+      if (hookFoe(act, me, foe, w)) act.drive = 0;
+      flame(act, me, foe);
       return act;
     },
   },

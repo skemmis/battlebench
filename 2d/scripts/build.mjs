@@ -17,7 +17,7 @@ select,input,button{font:inherit;padding:4px 8px;border-radius:6px;border:1px so
 <label><input id="human" type="checkbox"> I drive the blue bot</label><label><input id="stop" type="checkbox" checked> stop-motion</label><label><input id="zoom" type="checkbox" checked> follow camera</label></div>
 <canvas id="cv"></canvas>
 <p class="idea" id="ideaA"></p><p class="idea" id="ideaB"></p>
-<small>Driving: A and D move, W hops, Q and E lean, mouse aims, hold the mouse button to fire weapons (farther cursor is more power), Shift holds the bubble, thrusters and drills, Space places a girder. The yellow bar under each health bar is the shared battery. Press Fight after ticking the box.</small>
+<small>Driving: A and D move, W hops, Q and E lean, mouse aims, hold the mouse button to fire weapons (farther cursor is more power), Shift holds the bubble, thrusters and drills, Space places a girder or an ice wall. The yellow bar under each health bar is the shared battery. Press Fight after ticking the box.</small>
 <h2>The parts</h2><table><thead><tr><th>Part</th><th>Kind</th><th>Cost</th><th>Mass</th><th>Health</th><th>Battery use</th><th>Size</th><th>What it does</th></tr></thead><tbody id="parts"></tbody></table>
 </main><script>${js}</script></body></html>`;
 mkdirSync(new URL('../dist/', import.meta.url), { recursive: true });

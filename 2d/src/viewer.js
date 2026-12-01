@@ -19,9 +19,9 @@ function partShape(t, ox, oy) {
   else if (t === 'spike') { for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4, r = k % 2 ? 1.7 : 3.8; g.lineTo(ox + Math.cos(a) * r, oy + Math.sin(a) * r); } g.closePath(); }
   else g.roundRect(ox - 3.1, oy - 3.1, 6.2, 6.2, 0.7);
 }
-const SPR_UP = { glove: 1, grenade: 1 };
+const SPR_UP = { glove: 1, grenade: 1, flamer: 1 };
 // drawn width and height of each cut-out, in arena units (a grid cell is 6)
-const SPR_WH = { balloon: [19, 19], core: [8.8, 8.8], lobber: [15, 15], thruster: [9.5, 9.5], girder: [9, 9], spike: [9, 9], plate: [7.5, 13.5], leg: [9, 14], scoop: [14, 12], battery: [8.6, 8.6] };
+const SPR_WH = { balloon: [19, 19], core: [8.8, 8.8], lobber: [15, 15], thruster: [9.5, 9.5], girder: [9, 9], spike: [9, 9], plate: [7.5, 13.5], leg: [9, 14], scoop: [14, 12], battery: [8.6, 8.6], hook: [11, 11], flamer: [9, 9], icer: [9, 9] };
 const PART_TEX = { wheel: 'cap', leg: 'cork', frame: 'wood', girder: 'wood', scoop: 'wood', core: 'box' };
 // One part as a glued-on paper piece: its own slight tilt, a per-frame wobble, a soft shadow, a texture and a wash of its colour.
 function paperPart(b, p, x, y, t) {
@@ -71,9 +71,10 @@ function paperTerrain() {
     const dp = (dep[i] - 1) * R + (Y % R), n = (hash(X * 73856093 ^ Y * 19349663) & 15) - 8; let r, gg, b;
     if (t === 2) { const s = 168 + n * 2 + ((X + Y * 2) % 23 < 2 ? 40 : 0) + (dp < 3 ? 35 : 0); r = s - 6; gg = s; b = s + 8; }
     else if (t === 3) { const q = ((Y % wd.height) * wd.width + (X % wd.width)) * 4; r = wd.data[q]; gg = wd.data[q + 1]; b = wd.data[q + 2]; }
+    else if (t === 4) { const k = ((X * 3 + Y) % 31 < 3 ? 26 : 0) + ((X - Y * 2 + 4000) % 47 < 2 ? 18 : 0) + n; r = 178 + k; gg = 218 + k * .6; b = 240 + k * .3; }
     else if (dp < gn[X]) { if (dp > gn[X] - 3) { r = 150 + n; gg = 208 + n; b = 132 + n; } else { r = 84 + n; gg = 168 + n; b = 84 + n; } }
     else { let yy = Y % (cb.height * 2); if (yy >= cb.height) yy = cb.height * 2 - 1 - yy; const q = (yy * cb.width + (X % cb.width)) * 4, sh = dp < gn[X] + 4 ? .72 : 1; r = cb.data[q] * sh; gg = cb.data[q + 1] * sh; b = cb.data[q + 2] * sh; }
-    if (t !== 2 && dp >= gn[X] && (x === 0 || x === W - 1 || !T[i - 1] || !T[i + 1] || (y < H - 1 && !T[i + W]))) { r *= .7; gg *= .7; b *= .7; }
+    if (t !== 2 && (t === 4 || dp >= gn[X]) && (x === 0 || x === W - 1 || !T[i - 1] || !T[i + 1] || (y < H - 1 && !T[i + W]))) { r *= .7; gg *= .7; b *= .7; }
     d[o] = r; d[o + 1] = gg; d[o + 2] = b; d[o + 3] = 255;
   } }
   tg.putImageData(img, 0, 0); f.terrainDirty = false;
@@ -90,8 +91,8 @@ function paperBoom(x, y, r, u) {
 const $ = id => document.getElementById(id);
 const TEAM = ['#3d8bff', '#ff5a4d'];
 const COL = { core: '#f4e7c5', frame: '#9aa3ad', armor: '#5d6876', ballast: '#3a3f47', balloon: '#ff7fb0', spike: '#d9dde2', scoop: '#c9a46a', wheel: '#2b2b2b', leg: '#7bd389', thruster: '#ff8a3d', gyro: '#8e7dff', drill: '#b0b7bf',
-  lobber: '#4a5d3a', grenade: '#3f7d4f', glove: '#e23d3d', bubble: '#9fe3ff', plate: '#e9eef5', girder: '#d98b2b', battery: '#f2c230' };
-const GLYPH = { ballast: 'B', gyro: 'G', lobber: 'L', grenade: 'N', bubble: 'o', girder: '=', drill: 'D', battery: '+' };
+  lobber: '#4a5d3a', grenade: '#3f7d4f', glove: '#e23d3d', bubble: '#9fe3ff', plate: '#e9eef5', girder: '#d98b2b', battery: '#f2c230', hook: '#6ab7c9', flamer: '#d96b2b', icer: '#bfe9ff' };
+const GLYPH = { ballast: 'B', gyro: 'G', lobber: 'L', grenade: 'N', bubble: 'o', girder: '=', drill: 'D', battery: '+', hook: 'H', flamer: 'F', icer: '*' };
 
 const cam = { x: W / 2, y: H / 2, z: 1 };
 let f = null, bots = null, fx = [], paused = false, speed = 1, acc = 0, last = 0, human = false;
@@ -123,9 +124,9 @@ function humanAct() {
   const b = f.bots[0], act = { use: {}, drive: (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0), jump: !!(keys.w || keys.arrowup), tilt: (keys.e ? 0.5 : 0) - (keys.q ? 0.5 : 0) };
   for (const p of b.parts) {
     if (!p.alive || p.root) continue; const d = p.def, aim = Math.atan2(mouse.y - p.wy, mouse.x - p.wx), dist = Math.hypot(mouse.x - p.wx, mouse.y - p.wy);
-    if ((d.group === 'shoot' || p.t === 'glove') && mouse.down) act.use[p.i] = { aim, power: Math.min(1, dist / 220) };
+    if ((d.group === 'shoot' || p.t === 'glove' || p.t === 'flamer') && mouse.down) act.use[p.i] = { aim, power: Math.min(1, dist / 220) };
     if ((p.t === 'bubble' || p.t === 'thruster' || p.t === 'drill') && keys.shift) act.use[p.i] = true;
-    if (p.t === 'girder' && keys[' ']) act.use[p.i] = { aim, power: 1 };
+    if ((p.t === 'girder' || p.t === 'icer') && keys[' ']) act.use[p.i] = { aim, power: 1 };
   }
   return act;
 }
@@ -139,6 +140,7 @@ function drawTerrain() {
     let r, gg, b;
     if (t === 2) { r = 118 + n; gg = 128 + n; b = 140 + n; if (top) { r += 40; gg += 40; b += 40; } }
     else if (t === 3) { r = 214; gg = 140 + n; b = 50; }
+    else if (t === 4) { r = 190 + n; gg = 228 + n; b = 250; }
     else if (top || top2) { r = 108 + n; gg = 168 + n; b = 62; }
     else { r = 128 + n; gg = 88 + n; b = 56 + (n >> 1); }
     d[i * 4] = r; d[i * 4 + 1] = gg; d[i * 4 + 2] = b; d[i * 4 + 3] = 255;
@@ -152,8 +154,9 @@ function eat(ev) {
     else if (e.e === 'break') fx.push({ k: 'bit', x: e.x, y: e.y, vx: (Math.random() - .5) * 120, vy: -60 - Math.random() * 80, c: COL[e.t], t: 0, life: 1 });
     else if (e.e === 'punch') fx.push({ k: 'txt', x: e.x, y: e.y - 6, s: e.hit ? 'POW!' : '', t: 0, life: 0.5 });
     else if (e.e === 'boing') fx.push({ k: 'txt', x: e.x, y: e.y - 6, s: 'boing', t: 0, life: 0.4 });
+    else if (e.e === 'ice') fx.push({ k: 'txt', x: e.x, y: e.y - 16, s: 'crackle', t: 0, life: 0.5 });
     else if (e.e === 'zap') fx.push({ k: 'zap', x: e.x, y: e.y, t: 0, life: 0.25 });
-    else if (e.e === 'beam' || e.e === 'yank' || e.e === 'blink') fx.push({ k: 'line', x: e.x, y: e.y, x2: e.x2, y2: e.y2, c: e.e === 'beam' ? '#ff3df0' : e.e === 'yank' ? '#6ab7c9' : '#b98cff', t: 0, life: e.e === 'beam' ? 0.1 : 0.3 });
+    else if (e.e === 'beam' || e.e === 'yank' || e.e === 'blink') fx.push({ k: 'line', x: e.x, y: e.y, x2: e.x2, y2: e.y2, c: e.e === 'beam' ? '#ff3df0' : e.e === 'yank' ? '#7a5a36' : '#b98cff', t: 0, life: e.e === 'beam' ? 0.1 : 0.3 });
     else if (e.e === 'stomp') fx.push({ k: 'ring', x: e.x, y: e.y, t: 0, life: 0.35 });
     else if (e.e === 'splash') fx.push({ k: 'txt', x: e.x, y: e.y - 10, s: 'SPLOOSH', t: 0, life: 1.2 });
     else if (e.e === 'pickup') fx.push({ k: 'txt', x: e.x, y: e.y - 10, s: { health: '+health', energy: 'recharged!' }[e.kind], t: 0, life: 1 });
@@ -185,6 +188,7 @@ function drawBot(b) {
     if (p.on && t === 'thruster') { g.fillStyle = '#ffd23d'; g.beginPath(); g.moveTo(x - Math.cos(p.dir) * 3, y - Math.sin(p.dir) * 3 - 1.5); g.lineTo(x - Math.cos(p.dir) * 9, y - Math.sin(p.dir) * 9); g.lineTo(x - Math.cos(p.dir) * 3, y - Math.sin(p.dir) * 3 + 1.5); g.fill(); }
   }
   g.restore();
+  for (const p of b.parts) if (p.alive && p.on && p.t === 'flamer') { const a = p.ang, fl = (hash(stopFrame * 13 + p.i) & 7); g.fillStyle = 'rgba(255,150,40,.55)'; g.beginPath(); g.moveTo(p.wx, p.wy); g.arc(p.wx, p.wy, 32 + fl, a - .38, a + .38); g.fill(); g.fillStyle = 'rgba(255,225,90,.7)'; g.beginPath(); g.moveTo(p.wx, p.wy); g.arc(p.wx, p.wy, 20 + fl, a - .22, a + .22); g.fill(); }
   if (b.shieldOn) { g.strokeStyle = 'rgba(160,230,255,.9)'; g.fillStyle = 'rgba(160,230,255,.18)'; g.lineWidth = 1; g.beginPath(); g.arc(b.x, b.y, b.rad + 3, 0, 7); g.fill(); g.stroke(); }
   g.fillStyle = TEAM[b.side]; g.font = 'bold 6px sans-serif'; g.textAlign = 'center'; g.fillText(b.name, b.x, b.y - b.rad - 6);
 }

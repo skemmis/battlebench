@@ -24,10 +24,10 @@ export function rng(seed) {
 // drain: battery used per second while on. energy: battery used per shot. shape: big = 2 by 2, long = 2 cells along its facing,
 // tall = 2 cells across its facing, down = 2 cells downward. Structure parts are unlimited; a bot may carry at most MAX_SPECIAL others.
 export const PARTS = {
-  core:     { cost: 0,  mass: 3,   hp: 100, group: 'core', what: 'The brain, with a small battery and two booster kicks. Lose it and you lose.' },
+  core:     { cost: 0,  mass: 3,   hp: 100, group: 'core', what: 'The brain, with a small battery and two booster kicks. Its 100 health is the health of the whole bot.' },
   // structure: as many as the grid and budget allow
   frame:    { cost: 1,  mass: 1,   hp: 30,  group: 'structure', what: 'Cheap light filler that joins parts.' },
-  armor:    { cost: 3,  mass: 4,   hp: 90,  group: 'structure', what: 'Tough and heavy. Whatever sits behind it takes far less blast damage.' },
+  armor:    { cost: 3,  mass: 4,   hp: 60,  group: 'structure', what: 'Soaks up hits itself instead of the bot losing health, until it breaks off. Shields what sits behind it from blasts.' },
   ballast:  { cost: 2,  mass: 10,  hp: 60,  group: 'structure', what: 'Dead weight. Lowers the balance point and resists shoves, but slows you down.' },
   // getting around
   wheel:    { cost: 5,  mass: 1.5, hp: 35,  group: 'move', what: 'Drives along any surface it touches. More weight per wheel means slower.' },
@@ -39,13 +39,16 @@ export const PARTS = {
   // shooting
   lobber:   { cost: 10, mass: 3.5, hp: 40,  group: 'shoot', mode: 'fire', cd: 1.5, energy: 10, dir: true, aim: true, shape: 'long', what: 'Arcing shell, medium blast. Kicks back hard where it is mounted.' },
   grenade:  { cost: 9,  mass: 2,   hp: 30,  group: 'shoot', mode: 'fire', cd: 2.5, energy: 14, dir: true, aim: true, what: 'Bounces, big blast after 2.5 s or on a bot.' },
+  hook:     { cost: 7,  mass: 2,   hp: 30,  group: 'shoot', mode: 'fire', cd: 2.5, energy: 10, dir: true, aim: true, what: 'Grappling hook. Yanks an enemy, keg, boulder or crate toward you, or pulls you toward the ground it bites.' },
   // hand to hand
+  flamer:   { cost: 8,  mass: 2,   hp: 30,  group: 'melee', mode: 'hold', drain: 14, dir: true, aim: true, what: 'Short flamethrower. Steady damage up close, lights kegs, melts ice.' },
   glove:    { cost: 7,  mass: 2,   hp: 40,  group: 'melee', mode: 'fire', cd: 1.2, energy: 7, dir: true, what: 'Close-range punch. Little damage, huge shove.' },
   spike:    { cost: 4,  mass: 1.5, hp: 50,  group: 'melee', what: 'Hurts on contact, more at speed.' },
   scoop:    { cost: 5,  mass: 2.5, hp: 50,  group: 'melee', shape: 'long', what: 'Wide wedge. Slides on ground and flips up whatever it touches.' },
   // building and defence
   girder:   { cost: 6,  mass: 1.5, hp: 25,  group: 'build', mode: 'fire', cd: 4, energy: 18, free: true, what: 'Places a beam of new ground: a bridge, a wall or a roof.' },
-  plate:    { cost: 6,  mass: 3,   hp: 80,  group: 'defend', dir: true, shape: 'tall', what: 'Wide shield. Bounces shells back the way it faces.' },
+  icer:     { cost: 6,  mass: 2,   hp: 30,  group: 'build', mode: 'fire', cd: 2.5, energy: 14, free: true, what: 'Freezes a wall of ice where you aim. Ice is slippery and shatters under fire.' },
+  plate:    { cost: 6,  mass: 3,   hp: 80,  group: 'defend', dir: true, shape: 'tall', what: 'Wide shield. Bounces shells back the way it faces and soaks hits like armor.' },
   bubble:   { cost: 8,  mass: 1.5, hp: 30,  group: 'defend', mode: 'hold', drain: 6, what: 'Soaks up 40 damage for the whole bot while on.' },
   battery:  { cost: 5,  mass: 3,   hp: 30,  group: 'power', what: 'Adds 50 to the shared battery and recharges it faster. Heavy.' },
 };
@@ -219,7 +222,7 @@ function makeBot(f, build, side) {
   // the extra cells of bigger parts ride along as shadows of their part: same type, shared health
   build.parts.forEach((p, i) => { const cs = cellsOf(p), root = parts[i]; for (let k = 1; k < cs.length; k++) parts.push(mk(-1 - parts.length, p, root.def, (p.dir || 0) * Math.PI / 180, p.x + cs[k][0], p.y + cs[k][1], root, root.mass)); });
   const b = { side, name: build.name || ('Bot ' + side), parts, core: parts.find(p => p.t === 'core'), x: 0, y: 0, vx: 0, vy: 0, a: 0, w: 0, m: 1, I: 1, m0: 1, I0: 1, rad: 1, cx: 0, cy: 0,
-    energy: 0, energyMax: 50, regen: 8, wheels: 0, legs: 0, fired: {}, picked: 0, shield: 0, shieldMax: 0, shieldOn: false, grounded: false, jumpCd: 0, padCd: 0, coyote: 0, jet: false, boosts: 2, boostT: 0, flame: 0, hitT: -9, alive: true, cause: '', how: '', dirty: false, act: {}, err: null };
+    energy: 0, energyMax: 50, regen: 8, wheels: 0, legs: 0, fired: {}, picked: 0, shield: 0, shieldMax: 0, shieldOn: false, grounded: false, jumpCd: 0, padCd: 0, coyote: 0, jet: false, boosts: 2, boostT: 0, flame: 0, hitT: -9, landT: -9, alive: true, cause: '', how: '', dirty: false, act: {}, err: null };
   recompute(f, b, true);
   b.shield = b.shieldMax; b.energy = b.energyMax;
   let low = 0; for (const p of parts) low = Math.max(low, p.ly);
@@ -259,6 +262,8 @@ function impulse(b, jx, jy, px, py) { b.vx += jx / b.m; b.vy += jy / b.m; b.w +=
 
 function damage(f, b, p, d, from) {
   if (p.root) p = p.root;
+  // One health bar: a hit on armor or a plate wears that piece down; a hit anywhere else comes off the bot's health.
+  if (p.t !== 'armor' && p.t !== 'plate') p = b.core;
   if (!p.alive || d <= 0 || !b.alive) return;
   if (b.shieldOn && b.shield > 0) { const a = Math.min(b.shield, d); b.shield -= a; d -= a; if (d <= 0) return; }
   p.hp -= d; if (from >= 0 && from !== b.side) f.dmg[from] += d;
@@ -288,10 +293,11 @@ function hitTerrain(f, b, p, cx, cy, rad, mu, drive) {
   let j = 0, pad = false;
   for (const q of f.pads) if (Math.abs(px - q.x) < q.w / 2 && Math.abs(py - q.y) < 6) { pad = true; break; }
   if (pad) { if (vn < 240) { j = (240 - vn) / kn; if (b.padCd !== undefined && b.padCd <= 0) { b.padCd = 0.3; f.events.push({ e: 'boing', x: px, y: py }); } } }
-  else if (vn < 0) { j = -(1 + (vn < -70 ? 0.3 : 0)) * vn / kn; if (vn < -150 && p) damage(f, b, p, (-vn - 150) * 0.1, -1); }
+  else if (vn < 0) { j = -(1 + (vn < -70 ? 0.3 : 0)) * vn / kn; if (vn < -150 && p && f.t - b.landT > 0.3) { b.landT = f.t; damage(f, b, p, (-vn - 150) * 0.1, -1); } }
   if (j) { b.vx += j * nx / b.m; b.vy += j * ny / b.m; b.w += rn * j / b.I; }
   const tx = -ny, ty = nx; vpx = b.vx - b.w * ry; vpy = b.vy + b.w * rx;
   const vt = vpx * tx + vpy * ty - drive, rt = rx * ty - ry * tx, kt = 1 / b.m + rt * rt / b.I;
+  if (f.terrain[Math.floor(clamp(cy - ny * (rad + 1), 0, H - 1)) * W + Math.floor(clamp(cx - nx * (rad + 1), 0, W - 1))] === 4) mu *= 0.2;
   const mx = mu * (j + b.m * GRAV * DT * 0.5), jt = clamp(-vt / kt, -mx, mx);
   b.vx += jt * tx / b.m; b.vy += jt * ty / b.m; b.w += rt * jt / b.I;
   return true;
@@ -310,14 +316,14 @@ function circleHit(f, A, pa, B, pb, nx, ny, depth, px, py) {
   impulse(A, j * nx, j * ny, px, py); impulse(B, -j * nx, -j * ny, px, py);
   if (closing > 25) { if (pa) A.hitT = f.t; if (pb) B.hitT = f.t; }
   const special = (X, px_, Y, py_, sx, sy, tX, tY) => { // X's part type tX acts on Y
-    if (tX === 'spike' && py_ && closing > 25) damage(f, Y, py_, (closing - 25) * 0.9, X.side);
+    if (tX === 'spike' && py_ && closing > 25 && px_.hit <= 0) { px_.hit = 0.35; damage(f, Y, py_, Math.min(40, 8 + (closing - 25) * 0.5), X.side); }
     if (tX === 'boulder' && py_ && closing > 40) damage(f, Y, py_, (closing - 40) * 0.5, -1);
-    if (tX === 'drill' && py_ && (px_.root || px_).on) damage(f, Y, py_, 50 * DT, X.side);
+    if (tX === 'drill' && py_ && (px_.root || px_).on) damage(f, Y, py_, 30 * DT, X.side);
     if (px_ && px_.hit <= 0 && closing > 8) {
       if (tX === 'bumper') { px_.hit = 0.3; impulse(Y, sx * 1800, sy * 1800 - 500, px, py); impulse(X, -sx * 400, -sy * 500, px, py); f.events.push({ e: 'boing', x: px, y: py }); }
       if (tX === 'scoop') { px_.hit = 0.6; impulse(Y, sx * 800, -3200, px, py); f.events.push({ e: 'boing', x: px, y: py }); }
     }
-    if (tX === 'keg' && closing > 110 && X.alive) { X.alive = false; f.booms.push({ x: X.x, y: X.y, R: 20, D: 40, K: 2200, owner: -1, delay: 0 }); }
+    if (tX === 'keg' && closing > 110 && X.alive) { X.alive = false; f.booms.push({ x: X.x, y: X.y, R: 20, D: 22, K: 2000, owner: -1, delay: 0 }); }
   };
   special(A, pa, B, pb, -nx, -ny, ta, tb); special(B, pb, A, pa, nx, ny, tb, ta);
 }
@@ -344,7 +350,7 @@ function explode(f, x, y, R, D, K, owner) {
       if (!p.alive) continue;
       const fall = 1 - Math.hypot(p.wx - x, p.wy - y) / (R + PR); if (fall <= 0) continue;
       if (fall > best) { best = fall; bp = p; }
-      const r = p.root || p, k = fall * shade(b, p, x, y); if (k > r.bl) r.bl = k;
+      const r = p.root || p, k = fall * shade(b, p, x, y), soak = r.t === 'armor' || r.t === 'plate' ? r : b.core; if (k > soak.bl) soak.bl = k;
     }
     for (const p of b.parts) if (p.bl > 0) { const k = p.bl; p.bl = 0; damage(f, b, p, D * k, owner); }
     if (bp) {
@@ -356,23 +362,40 @@ function explode(f, x, y, R, D, K, owner) {
     if (!q.alive) continue;
     const d = Math.hypot(q.x - x, q.y - y), fall = 1 - d / (R + q.r); if (fall <= 0) continue;
     const l = d || 1; impulse(q, (q.x - x) / l * K * 0.25 * fall, ((q.y - y) / l - 0.4) * K * 0.25 * fall, q.x, q.y);
-    if (q.kind === 'keg') { q.hp -= D * fall; if (q.hp <= 0) { q.alive = false; f.booms.push({ x: q.x, y: q.y, R: 20, D: 40, K: 2200, owner, delay: 0.12 }); } }
+    if (q.kind === 'keg') { q.hp -= D * fall; if (q.hp <= 0) { q.alive = false; f.booms.push({ x: q.x, y: q.y, R: 20, D: 22, K: 2000, owner, delay: 0.12 }); } }
   }
-  for (const mn of f.mines) if (!mn.dead && Math.hypot(mn.x - x, mn.y - y) < R) { mn.dead = true; f.booms.push({ x: mn.x, y: mn.y, R: 16, D: 40, K: 2000, owner: mn.owner, delay: 0.1 }); }
+  for (const mn of f.mines) if (!mn.dead && Math.hypot(mn.x - x, mn.y - y) < R) { mn.dead = true; f.booms.push({ x: mn.x, y: mn.y, R: 16, D: 28, K: 1800, owner: mn.owner, delay: 0.1 }); }
 }
 
 const lobSpeed = pw => 60 + 270 * pw;
 export function shellSpeed(pw) { return lobSpeed(clamp(pw, 0, 1)); }
 
+// The working end of a part: the far cell of a long part, else the part itself.
+function tip(b, p) { if (p.def.shape !== 'long') return [p.wx, p.wy]; const c = Math.cos(b.a), s = Math.sin(b.a); return [p.wx + 2 * (p.sx * c - p.sy * s), p.wy + 2 * (p.sx * s + p.sy * c)]; }
 function fire(f, b, p, ang, pw, u, foe) {
-  const c = Math.cos(ang), s = Math.sin(ang), mx = p.wx + c * 5, my = p.wy + s * 5;
-  const shell = (kind, speed, extra) => { f.shells.push(Object.assign({ kind, x: mx, y: my, vx: b.vx + c * speed, vy: b.vy + s * speed, owner: b.side, age: 0 }, extra)); const kick = p.t === 'lobber' ? 250 + 450 * pw : 300; impulse(b, -c * kick, -s * kick, p.wx, p.wy); };
+  const c = Math.cos(ang), s = Math.sin(ang), [ox, oy] = tip(b, p), mx = ox + c * 5, my = oy + s * 5;
+  const shell = (kind, speed, extra) => { f.shells.push(Object.assign({ kind, x: mx, y: my, vx: b.vx + c * speed, vy: b.vy + s * speed, owner: b.side, age: 0, src: p }, extra)); const kick = p.t === 'lobber' ? 250 + 450 * pw : 300; impulse(b, -c * kick, -s * kick, p.wx, p.wy); };
   switch (p.t) {
     case 'lobber': shell('shell', lobSpeed(pw)); break;
     case 'grenade': shell('grenade', lobSpeed(pw), { fuse: 2.5 }); break;
+    case 'hook': shell('hook', 380); break;
+    case 'icer': {
+      const a = (typeof u === 'object' && isFinite(u.aim)) ? u.aim : (b.side ? Math.PI : 0), d = 16 + 20 * pw;
+      const gx = Math.round(b.x + Math.cos(a) * (b.rad + d)), gy = Math.round(b.y + Math.sin(a) * (b.rad + d)); let made = 0;
+      // the wall stands on the ground if there is ground just below where you aimed, otherwise it hangs where you put it
+      const base = floorAt(f, gx, gy - 15), top = base - gy < 45 ? base - 28 : gy - 14;
+      for (let x = gx - 4; x < gx + 4; x++) for (let y = top; y < top + 28; y++) {
+        if (x < 0 || x >= W || y < 0 || y >= H || f.terrain[y * W + x]) continue;
+        let free = true; for (const o of f.bots) if (o.alive && Math.abs(o.x - x) < o.rad + 2 && Math.abs(o.y - y) < o.rad + 2) for (const q of o.parts) if (q.alive && Math.abs(q.wx - x) < PR + 1 && Math.abs(q.wy - y) < PR + 1) { free = false; break; }
+        if (free) { f.terrain[y * W + x] = 4; made++; }
+      }
+      if (!made) return false;
+      f.terrainDirty = true; f.events.push({ e: 'ice', x: gx, y: gy }); break;
+    }
     case 'glove': {
       const qx = mx + c * 8, qy = my + s * 8; let hit = false;
-      if (foe.alive) for (const q of foe.parts) if (q.alive && Math.hypot(q.wx - qx, q.wy - qy) < 11) { impulse(foe, c * 5000, s * 5000 - 1300, q.wx, q.wy); damage(f, foe, q, 22, b.side); foe.hitT = f.t; hit = true; break; }
+      for (const q of b.parts) if (q.alive && q !== p && Math.hypot(q.wx - (p.wx + c * 6), q.wy - (p.wy + s * 6)) < 3.5) { f.events.push({ e: 'punch', x: mx, y: my, a: ang, hit: false }); return true; } // its own part is in the way
+      if (foe.alive) for (const q of foe.parts) if (q.alive && Math.hypot(q.wx - qx, q.wy - qy) < 11) { impulse(foe, c * 5000, s * 5000 - 1300, q.wx, q.wy); damage(f, foe, q, 14, b.side); foe.hitT = f.t; hit = true; break; }
       for (const q of f.props) if (q.alive && Math.hypot(q.x - qx, q.y - qy) < 9 + q.r) { impulse(q, c * 2500, s * 2500 - 600, q.x, q.y); hit = true; }
       impulse(b, -c * (hit ? 1500 : 400), -s * (hit ? 1500 : 400), p.wx, p.wy);
       f.events.push({ e: 'punch', x: qx, y: qy, a: ang, hit }); break;
@@ -397,8 +420,15 @@ function hold(f, b, p, ang, foe) {
   switch (p.t) {
     case 'thruster': impulse(b, c * 4000 * DT, s * 4000 * DT, p.wx, p.wy); break;
     case 'bubble': b.shieldWant = true; break;
-    case 'drill': { const x = p.wx + c * 5, y = p.wy + s * 5; if (sol(f, x, y)) carve(f, x, y, 4.5);
-      if (foe.alive) for (const q of foe.parts) if (q.alive && Math.hypot(q.wx - x, q.wy - y) < 6) damage(f, foe, q, 50 * DT, b.side); break; }
+    case 'flamer': {
+      let best = null, bd = 1e9; if (foe.alive) for (const q of foe.parts) if (q.alive) { const d = inCone(q.wx, q.wy, 38, 0.4); if (d >= 0 && d < bd) { bd = d; best = q; } }
+      if (best) { damage(f, foe, best, 28 * DT, b.side); }
+      for (const q of f.props) if (q.alive && q.kind === 'keg' && inCone(q.x, q.y, 38, 0.4) >= 0) { q.hp -= 20 * DT; if (q.hp <= 0) { q.alive = false; f.booms.push({ x: q.x, y: q.y, R: 20, D: 22, K: 2000, owner: b.side, delay: 0 }); } }
+      if (f.tick % 4 === 0) for (let t = 6; t < 38; t += 3) { const x = Math.floor(p.wx + c * t), y = Math.floor(p.wy + s * t); if (x >= 1 && x < W - 1 && y >= 1 && y < H - 1) { const T = f.terrain, i = y * W + x; if (T[i] === 4 || T[i + 1] === 4 || T[i - 1] === 4 || T[i + W] === 4 || T[i - W] === 4) { for (let yy = y - 2; yy <= y + 2; yy++) for (let xx = x - 2; xx <= x + 2; xx++) if (T[yy * W + xx] === 4) T[yy * W + xx] = 0; f.terrainDirty = true; break; } if (T[i]) break; } }
+      p.ang = ang; break;
+    }
+    case 'drill': { const [ox, oy] = tip(b, p), x = ox + c * 5, y = oy + s * 5; if (sol(f, x, y)) carve(f, x, y, 4.5);
+      if (foe.alive) for (const q of foe.parts) if (q.alive && Math.hypot(q.wx - x, q.wy - y) < 6) damage(f, foe, q, 30 * DT, b.side); break; }
   }
 }
 
@@ -471,17 +501,17 @@ function stepShells(f) {
     if (q.kind !== 'hook') { q.vx += f.wind * DT; q.vy += GRAV * DT; zoneForces(f, q, 1); }
     else if (q.age > 0.5) continue;
     if (q.kind === 'popcorn' && q.age > 0.7) { split(f, q, out, 0); continue; }
-    if (q.kind === 'grenade' && q.age > q.fuse) { explode(f, q.x, q.y, 18, 66, 1500, q.owner); continue; }
+    if (q.kind === 'grenade' && q.age > q.fuse) { explode(f, q.x, q.y, 18, 48, 1500, q.owner); continue; }
     const sp = Math.hypot(q.vx, q.vy), n = Math.max(1, Math.ceil(sp * DT / 2));
     for (let i = 0; i < n && !dead; i++) {
       const ox = q.x, oy = q.y; q.x += q.vx * DT / n; q.y += q.vy * DT / n;
       if (q.x < -60 || q.x > W + 60 || q.y > f.gooY) { dead = true; break; }
       let hitBot = null, hitPart = null, hitProp = null;
       for (const b of f.bots) {
-        if (!b.alive || (b.side === q.owner && (q.age < 0.25 || q.kind === 'hook'))) continue;
+        if (!b.alive || (q.kind === 'hook' && b.side === q.owner)) continue; const own = b.side === q.owner && q.age < 0.3;
         const dx = q.x - b.x, dy = q.y - b.y; if (dx * dx + dy * dy > (b.rad + 8) * (b.rad + 8)) continue;
         for (const p of b.parts) {
-          if (!p.alive) continue; const ex = q.x - p.wx, ey = q.y - p.wy, d2 = ex * ex + ey * ey;
+          if (!p.alive || (own && (p === q.src || p.root === q.src))) continue; const ex = q.x - p.wx, ey = q.y - p.wy, d2 = ex * ex + ey * ey;
           if (p.t === 'plate' && d2 < 64 && q.kind !== 'anvil' && q.owner !== b.side) {
             const pn = b.a + p.dir, cx = Math.cos(pn), cy = Math.sin(pn), vn = q.vx * cx + q.vy * cy;
             if (vn < 0) { q.vx = (q.vx - 2 * vn * cx) * 0.9; q.vy = (q.vy - 2 * vn * cy) * 0.9; q.owner = b.side; q.age = 0.1; f.events.push({ e: 'boing', x: q.x, y: q.y }); hitBot = null; break; }
@@ -490,17 +520,19 @@ function stepShells(f) {
         }
         if (hitBot) break;
       }
+      if (q.kind === 'hook' && !hitBot) for (const c of f.crates) if (!c.dead && Math.hypot(q.x - c.x, q.y - c.y) < 8) { const me = f.bots[q.owner]; f.events.push({ e: 'yank', x: c.x, y: c.y, x2: me.x, y2: me.y }); c.x = me.x; c.y = me.y; c.drop = false; dead = true; break; }
+      if (dead) break;
       if (!hitBot) for (const o of f.props) if (o.alive && Math.hypot(q.x - o.x, q.y - o.y) < o.r) { hitProp = o; break; }
       const ground_ = !hitBot && !hitProp && sol(f, q.x, q.y);
       if (!hitBot && !hitProp && !ground_) continue;
       switch (q.kind) {
-        case 'shell': explode(f, q.x, q.y, 14, 52, 1000, q.owner); dead = true; break;
+        case 'shell': explode(f, q.x, q.y, 14, 36, 1000, q.owner); dead = true; break;
         case 'bomblet': explode(f, q.x, q.y, 8, 13, 500, q.owner); dead = true; break;
         case 'anvil': explode(f, q.x, q.y, 11, 60, 2500, q.owner); dead = true; break;
         case 'popcorn': q.x = ox; q.y = oy; split(f, q, out, 1); dead = true; break;
         case 'flare': f.pending.push({ x: q.x, t: f.t + 1.2, owner: q.owner }); f.events.push({ e: 'flare', x: q.x, y: q.y }); dead = true; break;
         case 'grenade':
-          if (hitBot || hitProp) { explode(f, q.x, q.y, 18, 66, 1500, q.owner); dead = true; }
+          if (hitBot || hitProp) { explode(f, q.x, q.y, 18, 48, 1500, q.owner); dead = true; }
           else { let nx = 0, ny = 0; for (let k = 0; k < 8; k++) if (sol(f, q.x + DX[k] * 2.5, q.y + DY[k] * 2.5)) { nx -= DX[k]; ny -= DY[k]; }
             const l = Math.hypot(nx, ny); if (l < 1e-3) { nx = 0; ny = -1; } else { nx /= l; ny /= l; }
             const vn = q.vx * nx + q.vy * ny; q.x = ox; q.y = oy; if (vn < 0) { q.vx = (q.vx - 1.5 * vn * nx) * 0.75; q.vy = (q.vy - 1.5 * vn * ny) * 0.75; } i = n; }
@@ -508,6 +540,10 @@ function stepShells(f) {
         case 'hook':
           if (hitBot) { const me = f.bots[q.owner]; let dx = me.x - hitBot.x, dy = me.y - hitBot.y; const d = Math.hypot(dx, dy) || 1; dx /= d; dy /= d;
             impulse(hitBot, dx * 4500, dy * 4500 - 1500, hitPart.wx, hitPart.wy); impulse(me, -dx * 1500, -dy * 1500, me.x, me.y); damage(f, hitBot, hitPart, 6, q.owner);
+            hitBot.hitT = f.t; f.events.push({ e: 'yank', x: q.x, y: q.y, x2: me.x, y2: me.y }); }
+          else { const me = f.bots[q.owner]; let dx = me.x - q.x, dy = me.y - q.y; const d = Math.hypot(dx, dy) || 1; dx /= d; dy /= d;
+            if (hitProp) impulse(hitProp, dx * 1500, dy * 1500 - 500, hitProp.x, hitProp.y); // drag a keg or boulder in
+            else if (me.alive) impulse(me, -dx * 3200, -dy * 3200 - 900, me.x, me.y);          // bit the ground: reel yourself to it
             f.events.push({ e: 'yank', x: q.x, y: q.y, x2: me.x, y2: me.y }); }
           dead = true; break;
       }
@@ -583,7 +619,7 @@ export function step(f, actA, actB) {
     if (m.age < 1) continue;
     for (const b of f.bots) {
       if (!b.alive || b.side === m.owner || Math.hypot(b.x - m.x, b.y - m.y) > b.rad + 10) continue;
-      for (const p of b.parts) if (p.alive && Math.hypot(p.wx - m.x, p.wy - m.y) < 9) { m.dead = true; f.booms.push({ x: m.x, y: m.y, R: 16, D: 40, K: 2000, owner: m.owner, delay: 0 }); break; }
+      for (const p of b.parts) if (p.alive && Math.hypot(p.wx - m.x, p.wy - m.y) < 9) { m.dead = true; f.booms.push({ x: m.x, y: m.y, R: 16, D: 28, K: 1800, owner: m.owner, delay: 0 }); break; }
       if (m.dead) break;
     }
   }
@@ -601,7 +637,6 @@ export function step(f, actA, actB) {
   if (f.tick % 30 === 0) { f.mines = f.mines.filter(m => !m.dead); f.crates = f.crates.filter(c => !c.dead); f.props = f.props.filter(p => p.alive); f.pending = f.pending.filter(p => !p.done); }
   for (const b of f.bots) {
     if (!b.alive) continue;
-    for (const p of b.parts) if (p.alive && p.wy > f.gooY && p.t !== 'core') damage(f, b, p, 150 * DT, -1);
     const c = b.core;
     if (c.wy > f.gooY || c.wx < -30 || c.wx > W + 30 || c.wy > H + 30) { b.alive = false; b.cause = 'ring-out'; b.how = f.t - b.hitT < 3 ? 'knocked out' : c.wy > f.gooY && f.t > f.floodAt + 2 ? 'caught by the flood' : 'fell'; f.events.push({ e: 'splash', x: c.wx, y: Math.min(c.wy, f.gooY) }); }
     if (b.alive && b.dirty) { recompute(f, b, false); partsWorld(b); }
@@ -622,7 +657,8 @@ export function observe(f, side) {
   w.crates = f.crates.filter(c => !c.dead).map(c => ({ x: c.x, y: c.y, kind: c.kind }));
   w.pads = f.pads; w.fans = f.fans; w.vents = f.vents; w.storm = f.storm;
   const view = b => ({ side: b.side, x: b.x, y: b.y, vx: b.vx, vy: b.vy, a: b.a, w: b.w, hp: b.core.hp, mass: b.m0, energy: b.energy, energyMax: b.energyMax, boosts: b.boosts, shield: b.shield, grounded: b.grounded, rad: b.rad,
-    parts: b.parts.filter(p => p.alive && !p.root).map(p => ({ i: p.i, t: p.t, x: p.wx, y: p.wy, dir: wrap(b.a + p.dir), hp: p.hp, cd: Math.max(0, p.cd), ready: p.cd <= 0 && b.energy >= (p.def.energy || 1) })) });
+    cells: b.parts.filter(p => p.alive).map(p => ({ x: p.wx, y: p.wy, i: (p.root || p).i })),
+    parts: b.parts.filter(p => p.alive && !p.root).map(p => ({ i: p.i, t: p.t, x: p.wx, y: p.wy, mx: tip(b, p)[0], my: tip(b, p)[1], dir: wrap(b.a + p.dir), hp: p.hp, cd: Math.max(0, p.cd), ready: p.cd <= 0 && b.energy >= (p.def.energy || 1) })) });
   return [view(f.bots[side]), view(f.bots[1 - side]), w];
 }
 
