@@ -383,7 +383,7 @@ function fire(f, b, p, ang, pw, u, foe) {
       const a = (typeof u === 'object' && isFinite(u.aim)) ? u.aim : (b.side ? Math.PI : 0), d = 16 + 20 * pw;
       const gx = Math.round(b.x + Math.cos(a) * (b.rad + d)), gy = Math.round(b.y + Math.sin(a) * (b.rad + d)); let made = 0;
       // the wall stands on the ground if there is ground just below where you aimed, otherwise it hangs where you put it
-      const base = floorAt(f, gx, gy - 15), top = base - gy < 45 ? base - 28 : gy - 14;
+      const base = floorAt(f, gx, gy - 15), top = base - gy < 110 ? base - 28 : gy - 14;
       for (let x = gx - 4; x < gx + 4; x++) for (let y = top; y < top + 28; y++) {
         if (x < 0 || x >= W || y < 0 || y >= H || f.terrain[y * W + x]) continue;
         let free = true; for (const o of f.bots) if (o.alive && Math.abs(o.x - x) < o.rad + 2 && Math.abs(o.y - y) < o.rad + 2) for (const q of o.parts) if (q.alive && Math.abs(q.wx - x) < PR + 1 && Math.abs(q.wy - y) < PR + 1) { free = false; break; }
