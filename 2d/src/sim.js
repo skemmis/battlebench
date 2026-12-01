@@ -209,7 +209,7 @@ function makeBot(f, build, side) {
     return { i, t: p.t, def, gx: side ? -p.x : p.x, gy: p.y, dir: side ? Math.PI - d : d, hp: def.hp, cd: 0, ammo: def.ammo || 0, hit: 0, touch: 0, on: false, alive: true, lx: 0, ly: 0, wx: 0, wy: 0 };
   });
   const b = { side, name: build.name || ('Bot ' + side), parts, core: parts.find(p => p.t === 'core'), x: 0, y: 0, vx: 0, vy: 0, a: 0, w: 0, m: 1, I: 1, m0: 1, I0: 1, rad: 1, cx: 0, cy: 0,
-    fuel: 100, fired: {}, rapid: 0, over: 0, picked: 0, shield: 0, shieldMax: 0, shieldOn: false, anchored: false, grounded: false, jumpCd: 0, padCd: 0, coyote: 0, alive: true, cause: '', dirty: false, act: {}, err: null };
+    fuel: 100, fired: {}, rapid: 0, over: 0, picked: 0, shield: 0, shieldMax: 0, shieldOn: false, anchored: false, grounded: false, jumpCd: 0, padCd: 0, coyote: 0, jet: false, alive: true, cause: '', dirty: false, act: {}, err: null };
   recompute(f, b, true);
   b.shield = b.shieldMax;
   let low = 0; for (const p of parts) low = Math.max(low, p.ly);
@@ -450,7 +450,7 @@ function stepBot(f, b) {
     if (def.mode === 'hold') { p.on = true; hold(f, b, p, ang, foe); }
     else if (def.mode === 'fire' && p.cd <= 0 && (!def.ammo || p.ammo > 0)) { if (fire(f, b, p, ang, pw, u, foe) !== false) { p.cd = def.cd; if (def.ammo) p.ammo--; b.fired[p.t] = (b.fired[p.t] || 0) + 1; } }
   }
-  b.fuel = Math.min(100, b.fuel + 12 * DT);
+  if (!b.jet) b.fuel = Math.min(100, b.fuel + 12 * DT);
   b.shieldOn = b.shieldWant && b.shield > 0;
   b.shield = b.shieldOn ? b.shield - 4 * DT : Math.min(b.shieldMax, b.shield + 5 * DT);
   b.anchored = b.anchorWant && b.grounded;
@@ -460,6 +460,9 @@ function stepBot(f, b) {
   if (gyros) { const tgt = isFinite(act.tilt) ? act.tilt : 0, want = 60 * wrap(tgt - b.a) - 10 * b.w; b.w += clamp(want * b.I0, -gyros * 150000, gyros * 150000) / b.I * DT; }
   if (b.grounded) b.coyote = 9; else if (b.coyote > 0) b.coyote--;
   if (act.jump && (legsDown || b.coyote > 0) && b.jumpCd <= 0) { b.coyote = 0; const J = 2200 * legsDown / b.m, dj = clamp(+act.drive || 0, -1, 1) * 55; b.vx += Math.sin(b.a) * J + dj; b.vy -= Math.cos(b.a) * J + (legsDown ? 0 : 125); b.jumpCd = 0.5; f.events.push({ e: 'hop', x: b.x, y: b.y }); }
+  // Rocket pack, built into every core: hold jump to fly. Burns the shared fuel tank (about 2.2 s from full), steers with drive, and pulls the bot upright.
+  b.jet = !!act.jump && b.jumpCd <= 0.35 && b.fuel > 0 && !b.anchored;
+  if (b.jet) { b.fuel -= 45 * DT; b.vy -= GRAV * 1.6 * DT; b.vx += clamp(+act.drive || 0, -1, 1) * 140 * DT; b.w += (-14 * b.a - 5 * b.w) * DT; }
   zoneForces(f, b, 0.3);
   b.vx *= b.anchored ? 0.8 : 0.998; b.vy *= 0.999; b.w *= b.anchored ? 0.8 : 0.985;
   b.x += b.vx * DT; b.y += b.vy * DT; b.a = wrap(b.a + b.w * DT);

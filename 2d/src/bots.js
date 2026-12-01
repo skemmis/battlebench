@@ -121,7 +121,7 @@ export const ROSTER = [
       // hops everywhere, leaning into each hop, and will jump gaps as long as something is out there to land on
       const d = Math.sign(dx), land = [30, 60, 90].some(o => !noGround(w, me.x + d * o, me.y - 40));
       act.drive = dist > 6 && land ? d : 0;
-      act.jump = act.drive !== 0;
+      act.jump = act.drive !== 0 && me.grounded;
       act.tilt = act.drive * 0.35;
       punch(act, me, foe);
       if (dist < 42 && Math.abs(foe.y - me.y) < 34) useAll(act, me, 'stomp');
@@ -191,5 +191,7 @@ export const ROSTER = [
 ];
 
 // Adds the hop that go() asked for to a program's action.
-export const withHop = inner => (me, foe, w, mem) => { const act = inner(me, foe, w, mem) || {}; const st = w.__nav && w.__nav[me.side]; if (st && st.hop) { st.hop = false; act.jump = true; } return act; };
+export const withHop = inner => (me, foe, w, mem) => { const act = inner(me, foe, w, mem) || {}; const st = w.__nav && w.__nav[me.side]; if (st) { if (st.hop) { st.hop = false; st.burn = 5; } if (st.burn > 0) { st.burn--; act.jump = true; } }
+  // Recovery: nothing but goo below, so fly back toward the nearest land.
+  if (!me.grounded && me.fuel > 0 && w.floor(me.x, me.y) > w.gooY - 4) { let d = 0; for (let r = 10; r <= 200 && !d; r += 10) { if (w.floor(me.x - r, 0) < w.gooY - 8) d = -1; else if (w.floor(me.x + r, 0) < w.gooY - 8) d = 1; } if (d) { act.jump = true; act.drive = d; } } return act; };
 for (const b of ROSTER) b.program = withHop(b.program);
