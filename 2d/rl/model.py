@@ -61,8 +61,14 @@ class Policy(nn.Module):
             self.type_emb(foe[..., 0].long()) + self.foe_in(foe[..., 1:]) + self.kind[2],
             self.obj_emb(obj[..., 0].long()) + self.obj_in(obj[..., 1:]) + self.kind[3]], 1)
         mask = torch.cat([torch.ones_like(om[:, :1]), om, fm, obm], 1)
-        for b in self.blocks: x = b(x, mask)
-        x = self.norm(x); tok = x[:, 1:1 + P]
+        # Pack live tokens to the front so attention only pays for what exists (order does not matter to the network).
+        B, L, D = x.shape; cnt = mask.sum(1); n = int(cnt.max().item()); rank = mask.long().cumsum(1) - 1
+        dest = torch.where(mask, rank, torch.full_like(rank, n))
+        packed = x.new_zeros(B, n + 1, D).scatter_(1, dest.unsqueeze(-1).expand(-1, -1, D), x)[:, :n]
+        pmask = torch.arange(n, device=x.device)[None] < cnt[:, None]
+        for b in self.blocks: packed = b(packed, pmask)
+        packed = torch.cat([self.norm(packed), packed.new_zeros(B, 1, D)], 1)
+        x = packed.gather(1, dest.unsqueeze(-1).expand(-1, -1, D)); tok = x[:, 1:1 + P]
         w = om.unsqueeze(-1).float(); pooled = (tok * w).sum(1) / w.sum(1).clamp(min=1.0)
         return tok, ty, om, F.gelu(self.pre(torch.cat([x[:, 0], pooled], -1)))
 

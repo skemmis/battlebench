@@ -122,6 +122,7 @@ while state['update'] < a.updates:
     with torch.no_grad():
         o = obs_tensors(); lm = torch.from_numpy(learn.reshape(S).copy()).to(dev); last = torch.zeros(S, device=dev); li = lm.nonzero().squeeze(-1)
         _, _, last[li], _ = net.act(sel(o, li), (h * (1.0 - first).unsqueeze(-1))[li])
+    t_roll = time.time() - t0
     val = torch.stack(B['val']); rew = torch.stack(B['rew']); done = torch.stack(B['done']); lmask = torch.stack(B['learn']).float(); firsts = torch.stack(B['first'])
     sd = state['ret_var'] ** 0.5; vals = val * sd + state['ret_mean']; last = last * sd + state['ret_mean']  # the value head works in normalised returns
     adv = torch.zeros_like(rew); g = torch.zeros(S, device=dev)
@@ -159,7 +160,7 @@ while state['update'] < a.updates:
     if pool:
         for j in range(a.opp_slots):
             if opp_ck[j] < 0 or (u + 1) % 5 == j % 5: load_slot(j)
-    row = dict(update=u + 1, frames=state['frames'], fights=state['fights'], sps=int(T * S / dt), env_share=round(t_env / dt, 2), elo=round(state['elo'], 1), pool=len(pool), shape=round(shape, 2),
+    row = dict(update=u + 1, frames=state['frames'], fights=state['fights'], sps=int(T * S / dt), roll_s=round(t_roll, 1), update_s=round(dt - t_roll, 1), env_s=round(t_env, 1), elo=round(state['elo'], 1), pool=len(pool), shape=round(shape, 2),
                fight_len=round(ep['len'] / max(ep['n'], 1), 1), destroyed=int(ep['cause'][1]), ringout=int(ep['cause'][2]), timeup=int(ep['cause'][3]),
                vs_pool=round(ep['pool_w'] / max(ep['pool_n'], 1), 3), dmg_per_fight=round(100 * ep['dealt'] / max(ep['n'], 1), 1),
                **{kk: round(vv / max(k, 1), 4) for kk, vv in stats.items()}, minutes=round((time.time() - t_start) / 60, 1))
