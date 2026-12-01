@@ -24,16 +24,21 @@ export function solveShot(w, sx, sy, tx, ty, powers) {
   }
   return bs < 30 ? best : null;
 }
-const noGround = (w, x) => w.ground(x) > w.gooY - 3;
-// Drive toward tx but never off an edge.
+const noGround = (w, x, y) => w.floor(x, (y === undefined ? 0 : y) - 14) > w.gooY - 3;
+// Nearest power-up worth a detour: close, and at about the same height.
+function crateNear(me, w, R) { let b = null, bd = R; for (const c of w.crates) { const d = Math.abs(c.x - me.x); if (d < bd && Math.abs(c.y - me.y) < 30) { bd = d; b = c; } } return b; }
+// Drive toward tx but never off an edge. Detours for a nearby power-up.
 function go(me, w, tx, slack) {
-  if (Math.abs(me.vx) > 15 && me.grounded && noGround(w, me.x + me.vx * 0.5 + Math.sign(me.vx) * me.rad)) return -Math.sign(me.vx);
+  const c = crateNear(me, w, 70); if (c && w.t < w.floodAt) { tx = c.x; slack = 1; }
+  if (Math.abs(me.vx) > 15 && me.grounded && noGround(w, me.x + me.vx * 0.5 + Math.sign(me.vx) * me.rad, me.y)) return -Math.sign(me.vx);
   const dx = tx - me.x; if (Math.abs(dx) < (slack || 5)) return 0;
-  const d = Math.sign(dx); return noGround(w, me.x + d * (me.rad + 8)) ? 0 : d;
+  const d = Math.sign(dx); return noGround(w, me.x + d * (me.rad + 8), me.y) ? 0 : d;
 }
 function highGround(w, me) {
   let bx = me.x, by = 1e9;
-  for (let x = w.island[0] + 10; x < w.island[1] - 10; x += 12) { const y = w.ground(x) + Math.abs(x - me.x) * 0.05; if (y < by) { by = y; bx = x; } }
+  // highest floor reachable by rolling: walk outward each way until a gap or a wall
+  for (const d of [-1, 1]) for (let x = me.x, py = w.floor(me.x, me.y - 14); x > w.island[0] && x < w.island[1]; x += d * 10) {
+    const y = w.floor(x, py - 26); if (y > w.gooY - 3 || py - y > 22) break; py = y; if (y + Math.abs(x - me.x) * 0.03 < by) { by = y + Math.abs(x - me.x) * 0.03; bx = x; } }
   return bx;
 }
 const incoming = (w, me, R) => w.shells.some(s => s.owner !== me.side && Math.hypot(s.x - me.x, s.y - me.y) < R) || w.mines.some(m => m.owner !== me.side && Math.hypot(m.x - me.x, m.y - me.y) < 22);
@@ -103,11 +108,11 @@ export const ROSTER = [
     program(me, foe, w) {
       const act = { use: {} }, dx = foe.x - me.x, dist = Math.abs(dx);
       act.drive = go(me, w, late(w) && dist > 80 ? highGround(w, me) : foe.x, 3);
-      act.jump = act.drive !== 0 && !noGround(w, me.x + act.drive * 55) && (dist < 110 || w.solid(me.x + act.drive * 14, me.y));
+      act.jump = act.drive !== 0 && !noGround(w, me.x + act.drive * 55, me.y) && (dist < 110 || w.solid(me.x + act.drive * 14, me.y));
       act.tilt = act.drive * 0.25;
       punch(act, me, foe);
       if (dist < 42 && Math.abs(foe.y - me.y) < 34) useAll(act, me, 'stomp');
-      if (dist > 90 && dist < 220 && !noGround(w, me.x + Math.sign(dx) * 60)) useAll(act, me, 'blink', { aim: Math.atan2(-35, Math.sign(dx) * 60), power: 1 });
+      if (dist > 90 && dist < 220 && !noGround(w, me.x + Math.sign(dx) * 60, me.y)) useAll(act, me, 'blink', { aim: Math.atan2(-35, Math.sign(dx) * 60), power: 1 });
       return act;
     },
   },
@@ -116,7 +121,7 @@ export const ROSTER = [
     parts: [P('core', 0, 0), P('lobber', 0, -1, -90), P('flare', -1, -1, -90), P('plate', 1, -1, -45), P('armor', 1, 0), P('armor', -1, 0), P('anchor', -1, -2), P('bubble', -2, 0), P('gyro', 2, 0),
       P('wheel', -2, 1), P('wheel', 0, 1), P('wheel', 2, 1), P('armor', 0, -2)],
     program(me, foe, w) {
-      const act = { use: {} }, flee = late(w) || noGround(w, me.x) || Math.abs(foe.x - me.x) < 45;
+      const act = { use: {} }, flee = late(w) || noGround(w, me.x, me.y) || Math.abs(foe.x - me.x) < 45;
       const tx = late(w) ? highGround(w, me) : me.x - Math.sign(foe.x - me.x) * 60;
       act.drive = flee ? go(me, w, tx) : 0;
       if (!act.drive) useAll(act, me, 'anchor');
@@ -148,7 +153,7 @@ export const ROSTER = [
     program(me, foe, w) {
       const act = { use: {}, tilt: NaN }, dx = foe.x - me.x, dist = Math.abs(dx), ex = foe.x - me.x, ey = foe.y - me.y, el = Math.hypot(ex, ey) || 1;
       act.drive = go(me, w, late(w) && dist > 70 ? highGround(w, me) : foe.x, 1);
-      const safe = !noGround(w, me.x + Math.sign(dx) * 45);
+      const safe = !noGround(w, me.x + Math.sign(dx) * 45, me.y);
       if (dist < 130 && dist > 12 && safe && me.fuel > 15) for (const p of me.parts) if (p.t === 'thruster' && (Math.cos(p.dir) * ex + Math.sin(p.dir) * ey) / el > 0.75) act.use[p.i] = true;
       return act;
     },

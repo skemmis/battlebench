@@ -40,24 +40,24 @@ export const PARTS = {
   drill:    { cost: 6,  mass: 2,   hp: 45,  group: 'move', mode: 'hold', dir: true, what: 'Chews through dirt and whatever else is in front.' },
   // weapons
   lobber:   { cost: 10, mass: 2.5, hp: 30,  group: 'weapon', mode: 'fire', cd: 1.5, dir: true, aim: true, what: 'Arcing shell, medium blast.' },
-  popcorn:  { cost: 12, mass: 2.5, hp: 30,  group: 'weapon', mode: 'fire', cd: 3,   dir: true, aim: true, what: 'Shell that splits into five bomblets.' },
-  grenade:  { cost: 10, mass: 2,   hp: 30,  group: 'weapon', mode: 'fire', cd: 2.5, dir: true, aim: true, what: 'Bounces, big blast after 2.5 s or on a bot.' },
+  popcorn:  { cost: 12, mass: 2.5, hp: 30,  group: 'weapon', mode: 'fire', ammo: 5, cd: 3,   dir: true, aim: true, what: 'Shell that splits into five bomblets.' },
+  grenade:  { cost: 10, mass: 2,   hp: 30,  group: 'weapon', mode: 'fire', ammo: 6, cd: 2.5, dir: true, aim: true, what: 'Bounces, big blast after 2.5 s or on a bot.' },
   glove:    { cost: 8,  mass: 2,   hp: 40,  group: 'weapon', mode: 'fire', cd: 1.2, dir: true, what: 'Close-range punch. Little damage, huge shove.' },
-  harpoon:  { cost: 8,  mass: 2,   hp: 30,  group: 'weapon', mode: 'fire', cd: 3,   dir: true, aim: true, what: 'Hooks the enemy and yanks it toward you.' },
+  harpoon:  { cost: 8,  mass: 2,   hp: 30,  group: 'weapon', mode: 'fire', ammo: 6, cd: 3,   dir: true, aim: true, what: 'Hooks the enemy and yanks it toward you.' },
   toaster:  { cost: 9,  mass: 2,   hp: 30,  group: 'weapon', mode: 'hold', dir: true, aim: true, what: 'Short flame. Steady damage, lights kegs.' },
-  miner:    { cost: 8,  mass: 2,   hp: 30,  group: 'weapon', mode: 'fire', cd: 2.5, what: 'Drops a mine where it is. Three at most.' },
+  miner:    { cost: 8,  mass: 2,   hp: 30,  group: 'weapon', mode: 'fire', ammo: 5, cd: 2.5, what: 'Drops a mine where it is. Three at most.' },
   cutter:   { cost: 6,  mass: 1.5, hp: 30,  group: 'weapon', mode: 'fire', cd: 0.25, dir: true, aim: true, what: 'Beam that slices dirt, not bots.' },
   blower:   { cost: 7,  mass: 2,   hp: 30,  group: 'weapon', mode: 'hold', dir: true, aim: true, what: 'Pushes bots, props and shells away.' },
-  flare:    { cost: 12, mass: 2,   hp: 30,  group: 'weapon', mode: 'fire', cd: 5,   dir: true, aim: true, what: 'Marks a spot. An anvil lands there.' },
+  flare:    { cost: 12, mass: 2,   hp: 30,  group: 'weapon', mode: 'fire', ammo: 3, cd: 5,   dir: true, aim: true, what: 'Marks a spot. An anvil lands there.' },
   // shields
   bubble:   { cost: 8,  mass: 1.5, hp: 30,  group: 'shield', mode: 'hold', what: 'Soaks up 40 damage for the whole bot while on.' },
   plate:    { cost: 6,  mass: 2,   hp: 60,  group: 'shield', dir: true, what: 'Bounces shells back the way it faces.' },
   anchor:   { cost: 5,  mass: 2,   hp: 40,  group: 'shield', mode: 'hold', what: 'On the ground, makes the bot six times harder to move.' },
   // powers
-  blink:    { cost: 8,  mass: 1,   hp: 25,  group: 'power', mode: 'fire', cd: 8,  free: true, what: 'Teleports up to 70 units.' },
-  girder:   { cost: 6,  mass: 1,   hp: 25,  group: 'power', mode: 'fire', cd: 6,  free: true, what: 'Places a beam of new ground.' },
-  stomp:    { cost: 6,  mass: 2,   hp: 30,  group: 'power', mode: 'fire', cd: 6,  what: 'Throws nearby bots and props up and away.' },
-  patch:    { cost: 7,  mass: 1,   hp: 25,  group: 'power', mode: 'fire', cd: 12, what: 'Repairs every part by 20.' },
+  blink:    { cost: 8,  mass: 1,   hp: 25,  group: 'power', mode: 'fire', ammo: 3, cd: 8,  free: true, what: 'Teleports up to 70 units.' },
+  girder:   { cost: 6,  mass: 1,   hp: 25,  group: 'power', mode: 'fire', ammo: 3, cd: 6,  free: true, what: 'Places a beam of new ground.' },
+  stomp:    { cost: 6,  mass: 2,   hp: 30,  group: 'power', mode: 'fire', ammo: 5, cd: 6,  what: 'Throws nearby bots and props up and away.' },
+  patch:    { cost: 7,  mass: 1,   hp: 25,  group: 'power', mode: 'fire', ammo: 2, cd: 12, what: 'Repairs every part by 20.' },
 };
 
 export function validateBuild(b) {
@@ -104,50 +104,100 @@ function ray(f, x, y, a, max) {
   return max;
 }
 
-function genMap(f) {
+export function floorAt(f, x, y) {
+  x = Math.floor(x); if (x < 0 || x >= W) return H + 100;
+  const T = f.terrain; for (let yy = Math.max(0, Math.floor(y)); yy < H; yy++) if (T[yy * W + x]) return yy; return H + 100;
+}
+export const MAP_TYPES = ['island', 'towers', 'cavern', 'ziggurat', 'islets', 'bridge', 'mountain'];
+
+function genMap(f, forceType) {
   const r = f.r, T = f.terrain;
-  const types = ['hills', 'twin', 'bowl', 'mesa', 'gap'];
-  const type = f.mapType = types[(r() * types.length) | 0];
-  const x0 = 50 + ((r() * 25) | 0), x1 = W - 50 - ((r() * 25) | 0);
+  const type = f.mapType = forceType || MAP_TYPES[(r() * MAP_TYPES.length) | 0];
+  const air = f.air = new Int16Array(W); // a row of open air above the main floor in each column
+  const col = (x, y0, y1, t) => { x |= 0; if (x < 0 || x >= W) return; for (let y = Math.max(0, y0 | 0); y < Math.min(H, y1 | 0); y++) T[y * W + x] = t; };
+  const plank = (xa, ya, xb, yb, th) => { for (let x = xa; x <= xb; x++) { const y = ya + (yb - ya) * (x - xa) / Math.max(1, xb - xa); col(x, y, y + th, 1); } };
+  const metal = (cx, cy, hw) => { for (let x = cx - hw; x < cx + hw; x++) col(x, cy, cy + 4, 2); };
   const p1 = r() * TAU, p2 = r() * TAU, f1 = 1 + r() * 1.5, f2 = 3 + r() * 2;
-  for (let x = x0; x <= x1; x++) {
-    const u = (x - x0) / (x1 - x0), bump = (c, wd) => Math.exp(-(((u - c) / wd) ** 2));
-    let y = 215 + 10 * Math.sin(u * TAU * f1 + p1) + 5 * Math.sin(u * TAU * f2 + p2);
-    if (type === 'twin') y += 18 * bump(.5, .12) - 42 * (bump(.24, .1) + bump(.76, .1));
-    if (type === 'bowl') y += 14 - 46 * ((Math.abs(u - .5) * 2) ** 2);
-    if (type === 'mesa') y -= 46 * bump(.5, .15);
-    if (type === 'hills') y -= 22 * bump(.5, .3);
-    const e = Math.min(u, 1 - u), thick = 20 + 120 * Math.sqrt(Math.min(1, e * 3.5));
-    const yt = y | 0, gapHere = type === 'gap' && Math.abs(u - .5) < .055;
-    const yb = gapHere ? yt + 3 : Math.min(H, (y + thick) | 0);
-    for (let yy = yt; yy < yb; yy++) T[yy * W + x] = 1;
+  const wob = (x, amp) => amp * Math.sin(x / 520 * TAU * f1 + p1) + amp * 0.5 * Math.sin(x / 520 * TAU * f2 + p2);
+  let spawn = [0.22, 0.78], x0 = 50 + ((r() * 25) | 0), x1 = W - 50 - ((r() * 25) | 0);
+  const span = () => x1 - x0;
+  if (type === 'island') {
+    const sub = (r() * 4) | 0;
+    for (let x = x0; x <= x1; x++) {
+      const u = (x - x0) / span(), bump = (c, wd) => Math.exp(-(((u - c) / wd) ** 2));
+      let y = 215 + wob(x, 10);
+      if (sub === 0) y += 18 * bump(.5, .12) - 42 * (bump(.24, .1) + bump(.76, .1));
+      if (sub === 1) y += 14 - 46 * ((Math.abs(u - .5) * 2) ** 2);
+      if (sub === 2) y -= 46 * bump(.5, .15);
+      if (sub === 3) y -= 22 * bump(.5, .3);
+      const e = Math.min(u, 1 - u); col(x, y, y + 20 + 120 * Math.sqrt(Math.min(1, e * 3.5)), 1);
+    }
+    if (r() < .6) metal((x0 + (.34 + r() * .32) * span()) | 0, (112 + r() * 45) | 0, 22);
+  } else if (type === 'towers') {
+    const tops = [205 + r() * 25, 140 + r() * 40, 205 + r() * 25], xs = [[x0, x0 + 135], [W / 2 - 50, W / 2 + 50], [x1 - 135, x1]];
+    xs.forEach(([a, b], i) => { for (let x = a; x <= b; x++) col(x, tops[i] + wob(x, 4), H, 1); });
+    plank(xs[0][1] - 4, tops[0], xs[1][0] + 4, tops[1], 4); plank(xs[1][1] - 4, tops[1], xs[2][0] + 4, tops[2], 4);
+    spawn = [0.14, 0.86];
+  } else if (type === 'cavern') {
+    x0 = 40; x1 = W - 40;
+    for (let x = x0; x <= x1; x++) {
+      const u = (x - x0) / span(), e = Math.min(u, 1 - u);
+      col(x, 250 + wob(x, 9) - 30 * Math.exp(-(((u - .5) / .12) ** 2)), H, 1);
+      const st = Math.max(0, Math.sin(x * 0.11 + p1) * Math.sin(x * 0.043 + p2)) ** 3 * 55;
+      if (e > 0.04) col(x, 70 - 14 * Math.sqrt(Math.min(1, e * 6)), 128 + wob(x, 6) + st, 1);
+    }
+    for (let x = W / 2 - 28; x < W / 2 + 28; x++) col(x, 0, 200, 0); // a skylight
+  } else if (type === 'ziggurat') {
+    const steps = 4, sw = 52, ramp = 26, base = 262;
+    for (let x = x0; x <= x1; x++) {
+      const d = Math.abs(x - W / 2), from = span() / 2 - d; let lvl = from / (sw + ramp), fl = Math.floor(lvl), fr = (lvl - fl) * (sw + ramp);
+      let h = Math.min(fl, steps) * 30 + (fl < steps ? Math.max(0, fr - sw) / ramp * 30 : 0);
+      col(x, base - h + wob(x, 2), H, 1);
+    }
+    metal(x0 + 70, 150, 26); metal(x1 - 70, 150, 26);
+    spawn = [0.08, 0.92];
+  } else if (type === 'islets') {
+    const n = 5, cs = [];
+    for (let i = 0; i < n; i++) { const cx = x0 + 45 + i * (span() - 90) / (n - 1), cy = (i === 0 || i === n - 1) ? 225 : 175 + r() * 75; cs.push([cx, cy]);
+      for (let x = cx - 44; x <= cx + 44; x++) { const k = Math.sqrt(Math.max(0, 1 - ((x - cx) / 44) ** 2)); col(x, cy - 6 * k + wob(x, 2), cy + 30 * k, 1); } }
+    for (let i = 0; i < n - 1; i++) if (i === 0 || i === n - 2 || r() < .6) plank((cs[i][0] + 38) | 0, cs[i][1] - 4, (cs[i + 1][0] - 38) | 0, cs[i + 1][1] - 4, 3);
+    spawn = [0.08, 0.92];
+  } else if (type === 'bridge') {
+    for (let x = x0; x <= x0 + 125; x++) col(x, 200 + wob(x, 5), H, 1);
+    for (let x = x1 - 125; x <= x1; x++) col(x, 200 + wob(x, 5), H, 1);
+    for (let x = x0 + 120; x <= x1 - 120; x++) { const u = (x - x0 - 120) / (span() - 240), y = 201 + 26 * Math.sin(u * Math.PI); col(x, y, y + 5, 1); }
+    metal(W / 2 - 80, 130, 24); metal(W / 2 + 80, 130, 24);
+    spawn = [0.1, 0.9];
+  } else { // mountain
+    const peak = 95 + r() * 25, px = W / 2 + (r() - .5) * 60;
+    for (let x = x0; x <= x1; x++) { const d = Math.abs(x - px), y = Math.max(peak, Math.min(238, peak + (d - 10) * 0.85)) + wob(x, 3); const u = (x - x0) / span(), e = Math.min(u, 1 - u); col(x, y, y + 20 + 200 * Math.sqrt(Math.min(1, e * 3.5)), 1); }
+    spawn = [0.1, 0.9];
   }
-  const span = x1 - x0, at = u => x0 + u * span;
-  const nPlat = r() < .55 ? 1 : (r() < .5 ? 2 : 0);
-  for (let i = 0; i < nPlat; i++) {
-    const px = at(.34 + r() * .32) | 0, py = (112 + r() * 45) | 0;
-    for (let x = px - 22; x < px + 22; x++) for (let y = py; y < py + 4; y++) T[y * W + x] = 2;
-  }
+  const at = u => x0 + u * span();
+  for (let x = 0; x < W; x++) { let y = type === 'cavern' ? 205 : 0; air[x] = y; }
+  const surf = f.surf = x => floorAt(f, x, air[Math.max(0, Math.min(W - 1, x | 0))]);
   f.wind = r() < .3 ? 0 : Math.round((r() * 2 - 1) * 50);
-  const pool = ['kegs', 'boulder', 'mines', 'pads', 'fan', 'vent', 'crates', 'storm'];
+  const pool = ['kegs', 'boulder', 'mines', 'pads', 'fan', 'vent', 'storm'];
   for (let i = pool.length - 1; i > 0; i--) { const j = (r() * (i + 1)) | 0; [pool[i], pool[j]] = [pool[j], pool[i]]; }
-  f.hazards = pool.slice(0, 3 + ((r() * 3) | 0));
-  const spot = () => { let u = .1 + r() * .8; if (Math.abs(u - .22) < .07 || Math.abs(u - .78) < .07) u = .4 + r() * .2; return at(u) | 0; };
+  f.hazards = pool.slice(0, 2 + ((r() * 3) | 0));
+  const spot = () => { for (let k = 0; k < 20; k++) { const u = .08 + r() * .84, x = at(u) | 0; if (Math.abs(u - spawn[0]) > .07 && Math.abs(u - spawn[1]) > .07 && surf(x) < H - 20) return x; } return at(.5) | 0; };
   const prop = (kind, x) => {
     const k = kind === 'keg' ? { r: 4.5, m: 5, hp: 8 } : { r: 8, m: 45, hp: 1e9 };
-    f.props.push({ kind, x, y: ground(f, x) - k.r - 1, vx: 0, vy: 0, a: 0, w: 0, m: k.m, I: k.m * k.r * k.r / 2, r: k.r, hp: k.hp, alive: true });
+    f.props.push({ kind, x, y: surf(x) - k.r - 1, vx: 0, vy: 0, a: 0, w: 0, m: k.m, I: k.m * k.r * k.r / 2, r: k.r, hp: k.hp, alive: true });
   };
   for (const h of f.hazards) {
     if (h === 'kegs') for (let i = 0; i < 4; i++) prop('keg', spot());
     if (h === 'boulder') for (let i = 0; i < 2; i++) prop('boulder', spot());
-    if (h === 'mines') for (let i = 0; i < 3; i++) { const x = spot(); f.mines.push({ x, y: ground(f, x) - 2, owner: -1, age: 9 }); }
-    if (h === 'pads') for (let i = 0; i < 2; i++) { const x = spot(); f.pads.push({ x, y: ground(f, x), w: 18 }); }
+    if (h === 'mines') for (let i = 0; i < 3; i++) { const x = spot(); f.mines.push({ x, y: surf(x) - 2, owner: -1, age: 9 }); }
+    if (h === 'pads') for (let i = 0; i < 2; i++) { const x = spot(); f.pads.push({ x, y: surf(x), w: 18 }); }
     if (h === 'fan') { const x = at(.3 + r() * .4); f.fans.push({ x0: x - 30, x1: x + 30, y0: 30, y1: 300, ax: r() < .5 ? -230 : 230 }); }
-    if (h === 'vent') for (let i = 0; i < 2; i++) { const x = spot(); f.vents.push({ x, y: ground(f, x), period: 4, phase: r() * 4, on: false }); }
-    if (h === 'crates') f.crateDrop = true;
+    if (h === 'vent') for (let i = 0; i < 2; i++) { const x = spot(); f.vents.push({ x, y: surf(x), period: 4, phase: r() * 4, on: false }); }
     if (h === 'storm') f.storm = true;
   }
-  f.spawnX = [at(.22), at(.78)];
+  // power-ups: two fixed stations that restock, plus air drops through the fight
+  const kinds = ['health', 'ammo', 'rapid', 'shield'];
+  for (let i = 0; i < 2; i++) { const x = at(i ? .5 + r() * .25 : .25 + r() * .25) | 0; f.stations.push({ x, kind: kinds[(r() * 4) | 0], next: 4 + i * 3, crate: null }); }
+  f.spawnX = [at(spawn[0]), at(spawn[1])];
   f.island = [x0, x1];
 }
 
@@ -155,14 +205,14 @@ function genMap(f) {
 function makeBot(f, build, side) {
   const parts = build.parts.map((p, i) => {
     const def = PARTS[p.t], d = (p.dir || 0) * Math.PI / 180;
-    return { i, t: p.t, def, gx: side ? -p.x : p.x, gy: p.y, dir: side ? Math.PI - d : d, hp: def.hp, cd: 0, hit: 0, touch: 0, on: false, alive: true, lx: 0, ly: 0, wx: 0, wy: 0 };
+    return { i, t: p.t, def, gx: side ? -p.x : p.x, gy: p.y, dir: side ? Math.PI - d : d, hp: def.hp, cd: 0, ammo: def.ammo || 0, hit: 0, touch: 0, on: false, alive: true, lx: 0, ly: 0, wx: 0, wy: 0 };
   });
   const b = { side, name: build.name || ('Bot ' + side), parts, core: parts.find(p => p.t === 'core'), x: 0, y: 0, vx: 0, vy: 0, a: 0, w: 0, m: 1, I: 1, m0: 1, I0: 1, rad: 1, cx: 0, cy: 0,
-    fuel: 100, shield: 0, shieldMax: 0, shieldOn: false, anchored: false, grounded: false, jumpCd: 0, padCd: 0, alive: true, cause: '', dirty: false, act: {}, err: null };
+    fuel: 100, fired: {}, rapid: 0, over: 0, picked: 0, shield: 0, shieldMax: 0, shieldOn: false, anchored: false, grounded: false, jumpCd: 0, padCd: 0, alive: true, cause: '', dirty: false, act: {}, err: null };
   recompute(f, b, true);
   b.shield = b.shieldMax;
   let low = 0; for (const p of parts) low = Math.max(low, p.ly);
-  b.x = f.spawnX[side]; b.y = ground(f, b.x) - low - PR - 3;
+  b.x = f.spawnX[side]; b.y = f.surf(b.x) - low - PR - 3;
   partsWorld(b);
   return b;
 }
@@ -197,6 +247,7 @@ function impulse(b, jx, jy, px, py) { b.vx += jx / b.m; b.vy += jy / b.m; b.w +=
 
 function damage(f, b, p, d, from) {
   if (!p.alive || d <= 0 || !b.alive) return;
+  if (b.over > 0) { const a = Math.min(b.over, d); b.over -= a; d -= a; if (d <= 0) return; }
   if (b.shieldOn && b.shield > 0) { const a = Math.min(b.shield, d); b.shield -= a; d -= a; if (d <= 0) return; }
   p.hp -= d; if (from >= 0 && from !== b.side) f.dmg[from] += d;
   if (p.hp <= 0) {
@@ -382,12 +433,13 @@ function hold(f, b, p, ang, foe) {
 function stepBot(f, b) {
   const act = b.act || {}, use = act.use || {}, foe = f.bots[1 - b.side];
   b.anchorWant = false; b.shieldWant = false;
+  if (b.rapid > 0) b.rapid -= DT;
   if (b.jumpCd > 0) b.jumpCd -= DT; if (b.padCd > 0) b.padCd -= DT;
   // parts
   let gyros = 0, legsDown = 0;
   for (const p of b.parts) {
     if (!p.alive) continue;
-    if (p.cd > 0) p.cd -= DT; if (p.hit > 0) p.hit -= DT; if (p.touch > 0) { p.touch--; if (p.t === 'leg') legsDown++; }
+    if (p.cd > 0) p.cd -= b.rapid > 0 ? DT * 2.5 : DT; if (p.hit > 0) p.hit -= DT; if (p.touch > 0) { p.touch--; if (p.t === 'leg') legsDown++; }
     if (p.t === 'gyro') gyros++;
     if (p.t === 'balloon') { const fade = clamp((p.wy - 30) / 60, 0, 1); impulse(b, f.wind * 3 * DT, -8 * GRAV * fade * DT, p.wx, p.wy); }
     p.on = false;
@@ -395,7 +447,7 @@ function stepBot(f, b) {
     const def = p.def, md = b.a + p.dir; let ang = md, pw = 1;
     if (typeof u === 'object') { if (def.aim && isFinite(u.aim)) ang = md + clamp(wrap(u.aim - md), -1.4, 1.4); if (isFinite(u.power)) pw = clamp(u.power, 0, 1); }
     if (def.mode === 'hold') { p.on = true; hold(f, b, p, ang, foe); }
-    else if (def.mode === 'fire' && p.cd <= 0) { if (fire(f, b, p, ang, pw, u, foe) !== false) p.cd = def.cd; }
+    else if (def.mode === 'fire' && p.cd <= 0 && (!def.ammo || p.ammo > 0)) { if (fire(f, b, p, ang, pw, u, foe) !== false) { p.cd = def.cd; if (def.ammo) p.ammo--; b.fired[p.t] = (b.fired[p.t] || 0) + 1; } }
   }
   b.fuel = Math.min(100, b.fuel + 12 * DT);
   b.shieldOn = b.shieldWant && b.shield > 0;
@@ -517,8 +569,8 @@ function botBot(f, A, B) {
 export function createFight(A, B, seed, opts = {}) {
   const f = { seed, r: rng(seed), tick: 0, t: 0, terrain: new Uint8Array(W * H), terrainDirty: true, gooY: H - 14, wind: 0, mapType: '',
     bots: [], shells: [], mines: [], props: [], crates: [], pads: [], fans: [], vents: [], pending: [], booms: [], events: [], hazards: [],
-    storm: false, crateDrop: false, result: null, maxT: opts.maxT || 45, floodAt: opts.floodAt || 20, dmg: [0, 0], builds: [A, B], mem: [{}, {}], world: null };
-  genMap(f);
+    storm: false, crateDrop: false, result: null, maxT: opts.maxT || 55, floodAt: opts.floodAt || 25, stations: [], dmg: [0, 0], builds: [A, B], mem: [{}, {}], world: null };
+  genMap(f, opts.map);
   f.bots.push(makeBot(f, A, 0), makeBot(f, B, 1));
   return f;
 }
@@ -527,13 +579,14 @@ export function step(f, actA, actB) {
   if (f.result) return f.result;
   f.events.length = 0; f.tick++; const t = f.t = f.tick * DT;
   if (actA) f.bots[0].act = actA; if (actB) f.bots[1].act = actB;
-  if (t > f.floodAt) f.gooY -= 8 * DT;
-  for (const v of f.vents) { const on = ((t + v.phase) % v.period) < 0.6; if (on && !v.on) f.events.push({ e: 'vent', x: v.x, y: v.y }); v.on = on; if (!sol(f, v.x, v.y + 2)) v.y = Math.min(ground(f, v.x), H); }
+  if (t > f.floodAt) f.gooY -= 6.5 * DT;
+  for (const v of f.vents) { const on = ((t + v.phase) % v.period) < 0.6; if (on && !v.on) f.events.push({ e: 'vent', x: v.x, y: v.y }); v.on = on; if (!sol(f, v.x, v.y + 2)) v.y = Math.min(floorAt(f, v.x, v.y - 4), H); }
   if (f.storm && f.tick % (6 * HZ) === 0) {
     let top = null; for (const b of f.bots) if (b.alive && (!top || b.core.wy < top.core.wy)) top = b;
     if (top) { let p = null; for (const q of top.parts) if (q.alive && (!p || q.wy < p.wy)) p = q; f.events.push({ e: 'zap', x: p.wx, y: p.wy }); damage(f, top, p, 18, -1); }
   }
-  if (f.crateDrop && f.tick % (10 * HZ) === 5 * HZ) f.crates.push({ x: f.island[0] + 30 + f.r() * (f.island[1] - f.island[0] - 60), y: -5, landed: false });
+  if (f.tick % (7 * HZ) === 4 * HZ) { const ks = ['health', 'ammo', 'rapid', 'shield']; f.crates.push({ x: f.island[0] + 30 + f.r() * (f.island[1] - f.island[0] - 60), y: -5, kind: ks[(f.r() * 4) | 0], drop: true }); }
+  for (const st of f.stations) { if (st.crate && st.crate.dead) { st.crate = null; st.next = t + 10; } if (!st.crate && t >= st.next) { const y = f.surf(st.x); if (y < f.gooY - 6) { st.crate = { x: st.x, y: y - 5, kind: st.kind }; f.crates.push(st.crate); } else st.next = 1e9; } }
   for (const b of f.bots) if (b.alive) stepBot(f, b);
   stepProps(f);
   if (f.bots[0].alive && f.bots[1].alive) { botBot(f, f.bots[0], f.bots[1]); partsWorld(f.bots[0]); partsWorld(f.bots[1]); }
@@ -551,9 +604,14 @@ export function step(f, actA, actB) {
   }
   for (const c of f.crates) {
     if (c.dead) continue;
-    if (!sol(f, c.x, c.y + 4)) c.y += 35 * DT; if (c.y > f.gooY) { c.dead = true; continue; }
+    if (!sol(f, c.x, c.y + 4)) c.y += (c.drop ? 35 : 90) * DT; if (c.y > f.gooY) { c.dead = true; continue; }
     for (const b of f.bots) if (b.alive && Math.hypot(b.x - c.x, b.y - c.y) < b.rad + 6) {
-      c.dead = true; b.core.hp = Math.min(100, b.core.hp + 30); b.fuel = 100; for (const p of b.parts) p.cd = 0; f.events.push({ e: 'patch', x: c.x, y: c.y }); break;
+      c.dead = true; f.events.push({ e: 'pickup', x: c.x, y: c.y, kind: c.kind, side: b.side }); b.picked++;
+      if (c.kind === 'health') { b.core.hp = Math.min(100, b.core.hp + 30); for (const p of b.parts) if (p.alive && p !== b.core) p.hp = Math.min(p.def.hp, p.hp + 15); }
+      if (c.kind === 'ammo') { b.fuel = 100; for (const p of b.parts) { p.cd = 0; p.ammo = p.def.ammo || 0; } }
+      if (c.kind === 'rapid') b.rapid = 7;
+      if (c.kind === 'shield') b.over = 35;
+      break;
     }
   }
   if (f.booms.length) { const cur = f.booms; f.booms = []; for (const bm of cur) { bm.delay -= DT; if (bm.delay <= 0) explode(f, bm.x, bm.y, bm.R, bm.D, bm.K, bm.owner); else f.booms.push(bm); } }
@@ -573,15 +631,15 @@ export function step(f, actA, actB) {
 
 // What a brain sees. The same object shape serves written programs and (flattened) trained policies.
 export function observe(f, side) {
-  if (!f.world) f.world = { W, H, GRAV, solid: (x, y) => sol(f, x, y), ground: x => ground(f, x), ray: (x, y, a, max) => ray(f, x, y, a, max || 200), shellSpeed };
+  if (!f.world) f.world = { W, H, GRAV, solid: (x, y) => sol(f, x, y), ground: x => ground(f, x), floor: (x, y) => floorAt(f, x, y), ray: (x, y, a, max) => ray(f, x, y, a, max || 200), shellSpeed };
   const w = f.world; w.t = f.t; w.wind = f.wind; w.gooY = f.gooY; w.floodAt = f.floodAt; w.island = f.island;
   w.shells = f.shells.map(q => ({ kind: q.kind, x: q.x, y: q.y, vx: q.vx, vy: q.vy, owner: q.owner }));
   w.mines = f.mines.filter(m => !m.dead).map(m => ({ x: m.x, y: m.y, owner: m.owner }));
   w.props = f.props.filter(p => p.alive).map(p => ({ kind: p.kind, x: p.x, y: p.y, vx: p.vx, vy: p.vy, r: p.r }));
-  w.crates = f.crates.filter(c => !c.dead).map(c => ({ x: c.x, y: c.y }));
+  w.crates = f.crates.filter(c => !c.dead).map(c => ({ x: c.x, y: c.y, kind: c.kind }));
   w.pads = f.pads; w.fans = f.fans; w.vents = f.vents; w.storm = f.storm;
-  const view = b => ({ side: b.side, x: b.x, y: b.y, vx: b.vx, vy: b.vy, a: b.a, w: b.w, hp: b.core.hp, mass: b.m0, fuel: b.fuel, shield: b.shield, grounded: b.grounded, rad: b.rad,
-    parts: b.parts.filter(p => p.alive).map(p => ({ i: p.i, t: p.t, x: p.wx, y: p.wy, dir: wrap(b.a + p.dir), hp: p.hp, cd: Math.max(0, p.cd), ready: p.cd <= 0 })) });
+  const view = b => ({ side: b.side, x: b.x, y: b.y, vx: b.vx, vy: b.vy, a: b.a, w: b.w, hp: b.core.hp, mass: b.m0, fuel: b.fuel, shield: b.shield + b.over, rapid: b.rapid, grounded: b.grounded, rad: b.rad,
+    parts: b.parts.filter(p => p.alive).map(p => ({ i: p.i, t: p.t, x: p.wx, y: p.wy, dir: wrap(b.a + p.dir), hp: p.hp, cd: Math.max(0, p.cd), ammo: p.def.ammo ? p.ammo : -1, ready: p.cd <= 0 && (!p.def.ammo || p.ammo > 0) })) });
   return [view(f.bots[side]), view(f.bots[1 - side]), w];
 }
 
@@ -596,7 +654,7 @@ export function decide(f, bots) {
 export function runFight(A, B, seed, opts) {
   const f = createFight(A, B, seed, opts), bots = [A, B];
   while (!f.result) { if (f.tick % DECIDE_EVERY === 0) decide(f, bots); step(f); }
-  return Object.assign({ ticks: f.tick, hp: [f.bots[0].core.hp, f.bots[1].core.hp], dmg: f.dmg, map: f.mapType, hazards: f.hazards, errs: [f.bots[0].err, f.bots[1].err] }, f.result);
+  return Object.assign({ ticks: f.tick, hp: [f.bots[0].core.hp, f.bots[1].core.hp], dmg: f.dmg, map: f.mapType, hazards: f.hazards, picked: [f.bots[0].picked, f.bots[1].picked], fired: [f.bots[0].fired, f.bots[1].fired], errs: [f.bots[0].err, f.bots[1].err] }, f.result);
 }
 
 export function fightHash(f) { let h = f.tick; for (const b of f.bots) h = (h * 31 + Math.round(b.x * 100) + Math.round(b.y * 100) * 7 + Math.round(b.core.hp * 10)) | 0; return h; }

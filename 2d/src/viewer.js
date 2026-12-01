@@ -1,6 +1,8 @@
 // Browser viewer. Flat placeholder shapes until real art exists.
-import { W, H, PR, PARTS, DECIDE_EVERY, createFight, step, decide, validateBuild } from './sim.js';
+import { W, H, PR, PARTS, DECIDE_EVERY, MAP_TYPES, createFight, step, decide, validateBuild } from './sim.js';
 import { ROSTER } from './bots.js';
+import { policyProgram } from './policy.js';
+const ALL = ROSTER.concat(Object.values(globalThis.__TRAINED || {}).map(t => { const b = ROSTER.find(x => x.name === t.base); return { name: b.name + ' (trained)', idea: 'Same build as ' + b.name + ', but its behavior was learned over ' + t.gens + ' generations of practice fights instead of written by hand.', parts: b.parts, program: policyProgram(b, Float32Array.from(t.theta)) }; }));
 
 const S = 2, cv = document.getElementById('cv'), g = cv.getContext('2d');
 cv.width = W * S; cv.height = H * S;
@@ -15,14 +17,14 @@ const GLYPH = { ballast: 'B', gyro: 'G', lobber: 'L', popcorn: 'P', grenade: 'N'
 let f = null, bots = null, fx = [], paused = false, speed = 1, acc = 0, last = 0, human = false;
 const keys = {}, mouse = { x: 0, y: 0, down: false };
 
-function fill(sel, sel2) { ROSTER.forEach((b, i) => { for (const s of [sel, sel2]) { const o = document.createElement('option'); o.value = i; o.textContent = b.name; s.appendChild(o); } }); }
-fill($('a'), $('b')); $('a').value = 0; $('b').value = 1;
+function fill(sel, sel2) { ALL.forEach((b, i) => { for (const s of [sel, sel2]) { const o = document.createElement('option'); o.value = i; o.textContent = b.name; s.appendChild(o); } }); }
+fill($('a'), $('b')); MAP_TYPES.forEach(m => { const o = document.createElement('option'); o.value = m; o.textContent = m; $('map').appendChild(o); }); $('a').value = 0; $('b').value = 1;
 
 function start() {
-  const A = ROSTER[+$('a').value], B = ROSTER[+$('b').value];
+  const A = ALL[+$('a').value], B = ALL[+$('b').value];
   human = $('human').checked;
   bots = [human ? { name: A.name + ' (you)', parts: A.parts } : A, B];
-  f = createFight(bots[0], bots[1], +$('seed').value || 1); fx = []; acc = 0;
+  f = createFight(bots[0], bots[1], +$('seed').value || 1, { map: $('map').value || undefined }); fx = []; acc = 0;
   $('ideaA').textContent = A.name + ': ' + A.idea + ' (' + validateBuild(A).cost + ' of 100 points)';
   $('ideaB').textContent = B.name + ': ' + B.idea + ' (' + validateBuild(B).cost + ' of 100 points)';
 }
@@ -71,6 +73,7 @@ function eat(ev) {
     else if (e.e === 'beam' || e.e === 'yank' || e.e === 'blink') fx.push({ k: 'line', x: e.x, y: e.y, x2: e.x2, y2: e.y2, c: e.e === 'beam' ? '#ff3df0' : e.e === 'yank' ? '#6ab7c9' : '#b98cff', t: 0, life: e.e === 'beam' ? 0.1 : 0.3 });
     else if (e.e === 'stomp') fx.push({ k: 'ring', x: e.x, y: e.y, t: 0, life: 0.35 });
     else if (e.e === 'splash') fx.push({ k: 'txt', x: e.x, y: e.y - 10, s: 'SPLOOSH', t: 0, life: 1.2 });
+    else if (e.e === 'pickup') fx.push({ k: 'txt', x: e.x, y: e.y - 10, s: { health: '+health', ammo: 'reload!', rapid: 'rapid fire!', shield: 'shield!' }[e.kind], t: 0, life: 1 });
     else if (e.e === 'patch') fx.push({ k: 'txt', x: e.x, y: e.y - 10, s: '+', t: 0, life: 0.6 });
     else if (e.e === 'flare') fx.push({ k: 'mark', x: e.x, y: e.y, t: 0, life: 1.2 });
   }
@@ -111,7 +114,7 @@ function draw(dt) {
   for (const p of f.pads) { g.fillStyle = '#e23d3d'; g.fillRect(p.x - p.w / 2, p.y - 3, p.w, 3); g.fillStyle = '#fff'; g.fillRect(p.x - p.w / 2 + 2, p.y - 3, p.w - 4, 1); }
   for (const v of f.vents) { g.fillStyle = '#444'; g.fillRect(v.x - 5, v.y - 2, 10, 3); if (v.on) { g.fillStyle = 'rgba(255,255,255,.55)'; g.fillRect(v.x - 8, v.y - 110, 16, 108); } }
   for (const m of f.mines) if (!m.dead) { g.fillStyle = m.owner < 0 ? '#333' : TEAM[m.owner]; g.beginPath(); g.arc(m.x, m.y, 2.5, 0, 7); g.fill(); if (m.age > 1 && (f.tick >> 3) % 2) { g.fillStyle = '#ff2'; g.fillRect(m.x - .6, m.y - 4, 1.2, 1.2); } }
-  for (const c of f.crates) if (!c.dead) { g.fillStyle = '#c9965a'; g.fillRect(c.x - 4, c.y - 4, 8, 8); g.strokeStyle = '#6b4a22'; g.strokeRect(c.x - 4, c.y - 4, 8, 8); g.fillStyle = '#e23d3d'; g.fillRect(c.x - 1, c.y - 3, 2, 6); g.fillRect(c.x - 3, c.y - 1, 6, 2); }
+  for (const c of f.crates) if (!c.dead) { const kc = { health: '#e23d3d', ammo: '#f2c230', rapid: '#b25cff', shield: '#49c6ff' }[c.kind]; if (c.drop && !f.terrain[((c.y + 5) | 0) * W + (c.x | 0)]) { g.strokeStyle = '#555'; g.lineWidth = .5; g.beginPath(); g.moveTo(c.x - 4, c.y - 4); g.lineTo(c.x - 7, c.y - 14); g.moveTo(c.x + 4, c.y - 4); g.lineTo(c.x + 7, c.y - 14); g.stroke(); g.fillStyle = '#fff'; g.beginPath(); g.arc(c.x, c.y - 14, 8, Math.PI, 0); g.fill(); } g.fillStyle = '#c9965a'; g.fillRect(c.x - 4, c.y - 4, 8, 8); g.strokeStyle = '#6b4a22'; g.strokeRect(c.x - 4, c.y - 4, 8, 8); g.fillStyle = kc; g.fillRect(c.x - 1, c.y - 3, 2, 6); g.fillRect(c.x - 3, c.y - 1, 6, 2); }
   for (const q of f.props) if (q.alive) { g.save(); g.translate(q.x, q.y); g.rotate(q.a); g.fillStyle = q.kind === 'keg' ? '#a6532a' : '#7d7f86'; g.strokeStyle = '#222'; g.lineWidth = .8; g.beginPath(); g.arc(0, 0, q.r, 0, 7); g.fill(); g.stroke(); g.beginPath(); g.moveTo(-q.r, 0); g.lineTo(q.r, 0); g.stroke(); g.restore(); }
   for (const b of f.bots) drawBot(b);
   for (const q of f.shells) { g.fillStyle = q.kind === 'anvil' ? '#222' : q.kind === 'flare' ? '#ff3d6e' : q.kind === 'hook' ? '#6ab7c9' : '#1c1c1c'; const r = q.kind === 'anvil' ? 5 : q.kind === 'bomblet' ? 1.5 : 2.3; if (q.kind === 'anvil') g.fillRect(q.x - 5, q.y - 4, 10, 7); else { g.beginPath(); g.arc(q.x, q.y, r, 0, 7); g.fill(); } }
@@ -137,10 +140,10 @@ function draw(dt) {
   f.bots.forEach((b, s) => {
     const x = s ? W - 170 : 10; g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(x, 8, 160, 9); g.fillStyle = TEAM[s]; g.fillRect(x, 8, 160 * Math.max(0, b.core.hp) / 100, 9);
     g.fillStyle = '#fff'; g.textAlign = s ? 'right' : 'left'; g.fillText(b.name + '  ' + Math.max(0, Math.round(b.core.hp)), s ? x + 157 : x + 3, 15.5);
-    const n = b.parts.filter(p => p.alive).length; g.fillStyle = '#123'; g.font = '6px sans-serif'; g.fillText(n + ' of ' + b.parts.length + ' parts' + (b.shieldMax ? ', bubble ' + Math.round(b.shield) : '') + ', fuel ' + Math.round(b.fuel), s ? x + 160 : x, 25); g.font = 'bold 8px sans-serif';
+    const n = b.parts.filter(p => p.alive).length; g.fillStyle = '#123'; g.font = '6px sans-serif'; g.fillText(n + ' of ' + b.parts.length + ' parts' + (b.shieldMax ? ', bubble ' + Math.round(b.shield) : '') + ', fuel ' + Math.round(b.fuel) + (b.rapid > 0 ? ', RAPID' : '') + (b.over > 0 ? ', +shield ' + Math.round(b.over) : ''), s ? x + 160 : x, 25); g.font = 'bold 8px sans-serif';
   });
   g.textAlign = 'center'; g.fillStyle = '#123'; g.fillText(f.t.toFixed(1) + ' s', W / 2, 15);
-  g.font = '6px sans-serif'; g.fillText((f.wind ? 'wind ' + (f.wind > 0 ? '→ ' : '← ') + Math.abs(f.wind) : 'no wind') + '  ·  ' + f.mapType + '  ·  ' + f.hazards.join(', ') + (f.t > f.floodAt ? '  ·  GOO RISING' : ''), W / 2, 24);
+  g.font = '6px sans-serif'; g.fillText((f.wind ? 'wind ' + (f.wind > 0 ? '→ ' : '← ') + Math.abs(f.wind) : 'no wind') + '  ·  ' + f.mapType + '  ·  ' + (f.hazards.join(', ') || 'no hazards') + (f.t > f.floodAt ? '  ·  GOO RISING' : ''), W / 2, 24);
   if (f.result) {
     const r = f.result, wn = r.winner < 0 ? null : f.bots[r.winner], ls = r.winner < 0 ? null : f.bots[1 - r.winner];
     const why = r.winner < 0 ? 'Both went down together' : r.reason === 'ring-out' ? ls.name + ' fell in the goo' : r.reason === 'destroyed' ? ls.name + "'s core was destroyed" : 'Time ran out, more health left';
