@@ -3,7 +3,8 @@ import { readFileSync, writeFileSync, mkdirSync, readdirSync, existsSync } from 
 const strip = s => s.replace(/^import .*$/gm, '').replace(/^export /gm, '');
 const tdir = new URL('../trained/', import.meta.url), trained = {};
 if (existsSync(tdir) && !process.env.NO_TRAINED) for (const fn of readdirSync(tdir)) if (fn.endsWith('.json')) { const t = JSON.parse(readFileSync(new URL(fn, tdir), 'utf8')); trained[t.base] = { base: t.base, gens: t.gens, theta: t.theta }; }
-const js = 'globalThis.__TRAINED = ' + JSON.stringify(trained) + ';\n' + ['sim', 'bots', 'policy', 'viewer'].map(n => strip(readFileSync(new URL(`../src/${n}.js`, import.meta.url), 'utf8'))).join('\n');
+const lfile = new URL('../trained/league/main.json', import.meta.url), league = existsSync(lfile) && !process.env.NO_TRAINED ? readFileSync(lfile, 'utf8') : 'null';
+const js = 'globalThis.__TRAINED = ' + JSON.stringify(trained) + ';\nglobalThis.__LEAGUE = ' + league + ';\n' + ['sim', 'bots', 'policy', 'rlact', 'rlobs', 'rlnet', 'viewer'].map(n => strip(readFileSync(new URL(`../src/${n}.js`, import.meta.url), 'utf8'))).join('\n');
 const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>BattleBench 2D</title>
 <style>body{margin:0;background:#16181d;color:#e8e8ea;font:14px/1.45 system-ui,sans-serif}main{max-width:1280px;margin:0 auto;padding:12px 16px}
 canvas{width:100%;height:auto;border-radius:8px;display:block;background:#8fd3ff}.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}

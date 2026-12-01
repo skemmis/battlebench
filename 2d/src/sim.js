@@ -646,8 +646,8 @@ export function observe(f, side) {
 
 export function decide(f, bots) {
   for (let s = 0; s < 2; s++) {
-    const b = f.bots[s]; if (!b.alive || !bots[s].program) continue;
-    try { const o = observe(f, s); b.act = bots[s].program(o[0], o[1], o[2], f.mem[s]) || {}; }
+    const b = f.bots[s]; if (!b.alive || !(bots[s].program || bots[s].rl)) continue;
+    try { if (bots[s].rl) { b.act = bots[s].rl(f, s) || {}; continue; } const o = observe(f, s); b.act = bots[s].program(o[0], o[1], o[2], f.mem[s]) || {}; }
     catch (err) { b.act = {}; b.err = String(err && err.message || err); }
   }
 }

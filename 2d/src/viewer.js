@@ -2,7 +2,9 @@
 import { W, H, PR, PARTS, DECIDE_EVERY, MAP_TYPES, createFight, step, decide, validateBuild } from './sim.js';
 import { ROSTER } from './bots.js';
 import { policyProgram } from './policy.js';
+import { loadNet, makePilot } from './rlnet.js';
 const ALL = ROSTER.concat(Object.values(globalThis.__TRAINED || {}).map(t => { const b = ROSTER.find(x => x.name === t.base); return { name: b.name + ' (trained)', idea: 'Same build as ' + b.name + ', but its behavior was learned over ' + t.gens + ' generations of practice fights instead of written by hand.', parts: b.parts, program: policyProgram(b, Float32Array.from(t.theta)) }; }));
+if (globalThis.__LEAGUE) { const net = loadNet(globalThis.__LEAGUE); for (const b of ROSTER) ALL.push({ name: b.name + ' (league)', idea: 'Same build as ' + b.name + ', piloted by the league-trained network: one brain that learned to drive every build by fighting itself and its own past versions.', parts: b.parts, rl: makePilot(net) }); }
 
 const S = 2, cv = document.getElementById('cv'), g = cv.getContext('2d');
 cv.width = W * S; cv.height = H * S;
