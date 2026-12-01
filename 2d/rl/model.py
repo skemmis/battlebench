@@ -1,0 +1,111 @@
+"""Entity-attention policy for BattleBench 2D.
+
+One network pilots any build: every part of the bot, every enemy part and every loose object in the arena is a token.
+A transformer mixes them, a recurrent core carries memory, and each of the bot's own part tokens gets its own
+action head (use it or not, aim, power), so the action space follows the body the policy is given."""
+import torch, torch.nn as nn, torch.nn.functional as F
+from bb_env import PARTS
+
+N_TYPES = len(PARTS) + 1  # 0 is padding
+N_OBJ_KINDS = 18
+AIMED = [0.0] + [1.0 if (p['aim'] or p['name'] in ('blink', 'girder')) else 0.0 for p in PARTS]
+GATED = [0.0] + [1.0 if p['mode'] else 0.0 for p in PARTS]
+IS_LEG = [0.0] + [1.0 if p['name'] == 'leg' else 0.0 for p in PARTS]
+IS_GYRO = [0.0] + [1.0 if p['name'] == 'gyro' else 0.0 for p in PARTS]
+
+
+class Block(nn.Module):
+    def __init__(self, d, heads):
+        super().__init__()
+        self.h = heads; self.n1 = nn.LayerNorm(d); self.qkv = nn.Linear(d, 3 * d); self.o = nn.Linear(d, d)
+        self.n2 = nn.LayerNorm(d); self.f1 = nn.Linear(d, 2 * d); self.f2 = nn.Linear(2 * d, d)
+
+    def forward(self, x, mask):
+        B, L, D = x.shape
+        q, k, v = self.qkv(self.n1(x)).view(B, L, 3, self.h, D // self.h).permute(2, 0, 3, 1, 4)
+        a = F.scaled_dot_product_attention(q, k, v, attn_mask=mask[:, None, None, :])
+        x = x + self.o(a.transpose(1, 2).reshape(B, L, D))
+        return x + self.f2(F.gelu(self.f1(self.n2(x))))
+
+
+class Policy(nn.Module):
+    def __init__(self, dims, d=128, layers=3, heads=4, core=256):
+        super().__init__()
+        self.dims, self.cfg = dict(dims), dict(d=d, layers=layers, heads=heads, core=core)
+        self.core_size = core; self.aim_bins, self.pow_bins = dims['AIM_BINS'], dims['POW_BINS']
+        self.type_emb = nn.Embedding(N_TYPES, d); self.obj_emb = nn.Embedding(N_OBJ_KINDS, d)
+        self.own_in = nn.Linear(dims['OWN_F'] - 1, d); self.foe_in = nn.Linear(dims['FOE_F'] - 1, d); self.obj_in = nn.Linear(dims['OBJ_F'] - 1, d)
+        self.glob_in = nn.Sequential(nn.Linear(dims['G'], d), nn.GELU(), nn.Linear(d, d))
+        self.kind = nn.Parameter(torch.zeros(4, d)); nn.init.normal_(self.kind, std=0.02)
+        self.blocks = nn.ModuleList([Block(d, heads) for _ in range(layers)]); self.norm = nn.LayerNorm(d)
+        self.pre = nn.Linear(2 * d, core); self.gru = nn.GRUCell(core, core)
+        self.move = nn.Linear(core, 3 + 2 + 5); self.value = nn.Linear(core, 1)
+        self.part = nn.Sequential(nn.Linear(d + core, d), nn.GELU(), nn.Linear(d, 2 + self.aim_bins + self.pow_bins))
+        for name, tab in (('aimed', AIMED), ('gated', GATED), ('is_leg', IS_LEG), ('is_gyro', IS_GYRO)): self.register_buffer(name, torch.tensor(tab))
+        for m in (self.move, self.part[-1]): nn.init.orthogonal_(m.weight, 0.01); nn.init.zeros_(m.bias)
+        nn.init.orthogonal_(self.value.weight, 1.0); nn.init.zeros_(self.value.bias)
+
+    def encode(self, o):
+        """o: dict of [B, ...] tensors. Returns own part tokens [B, P, d], the own part type ids and a summary [B, core]."""
+        own, om, foe, fm, obj, obm = o['own'], o['own_m'], o['foe'], o['foe_m'], o['obj'], o['obj_m']
+        # Only as many token slots as this batch actually uses.
+        def used(m): 
+            n = int(m.any(0).nonzero().max().item()) + 1 if bool(m.any()) else 1
+            return n
+        P, Q, R = used(om), used(fm), used(obm)
+        own, om, foe, fm, obj, obm = own[:, :P], om[:, :P], foe[:, :Q], fm[:, :Q], obj[:, :R], obm[:, :R]
+        ty = own[..., 0].long()
+        x = torch.cat([
+            (self.glob_in(o['glob']) + self.kind[0])[:, None],
+            self.type_emb(ty) + self.own_in(own[..., 1:]) + self.kind[1],
+            self.type_emb(foe[..., 0].long()) + self.foe_in(foe[..., 1:]) + self.kind[2],
+            self.obj_emb(obj[..., 0].long()) + self.obj_in(obj[..., 1:]) + self.kind[3]], 1)
+        mask = torch.cat([torch.ones_like(om[:, :1]), om, fm, obm], 1)
+        for b in self.blocks: x = b(x, mask)
+        x = self.norm(x); tok = x[:, 1:1 + P]
+        w = om.unsqueeze(-1).float(); pooled = (tok * w).sum(1) / w.sum(1).clamp(min=1.0)
+        return tok, ty, om, F.gelu(self.pre(torch.cat([x[:, 0], pooled], -1)))
+
+    def heads(self, tok, c):
+        mv = self.move(c); pt = self.part(torch.cat([tok, c[:, None].expand(-1, tok.shape[1], -1)], -1))
+        return mv, pt, self.value(c).squeeze(-1)
+
+    def dist(self, mv, pt, ty, om, act=None):
+        """Sample (or score) a factored action. Only heads that do something for this body count toward log-prob and entropy."""
+        B, P = ty.shape; A, W = self.aim_bins, self.pow_bins
+        lg = [F.log_softmax(v, -1) for v in (mv[:, :3], mv[:, 3:5], mv[:, 5:10], pt[..., :2], pt[..., 2:2 + A], pt[..., 2 + A:])]
+        alive = om.float(); gated = self.gated[ty] * alive; aimed = self.aimed[ty] * gated
+        legs = ((self.is_leg[ty] * alive).sum(1) > 0).float(); gyro = ((self.is_gyro[ty] * alive).sum(1) > 0).float()
+        if act is None:
+            s = [torch.multinomial(l.exp().reshape(-1, l.shape[-1]), 1).reshape(l.shape[:-1]) for l in lg]
+        else:
+            per = act[:, 3:3 + P * 3].reshape(B, P, 3).long()
+            s = [act[:, 0].long(), act[:, 1].long(), act[:, 2].long(), per[..., 0], per[..., 1], per[..., 2]]
+        pick = [l.gather(-1, a.unsqueeze(-1)).squeeze(-1) for l, a in zip(lg, s)]
+        ent = [-(l.exp() * l).sum(-1) for l in lg]
+        on = s[3].float()
+        logp = pick[0] + pick[1] * legs + pick[2] * gyro + (gated * pick[3] + aimed * on * (pick[4] + pick[5])).sum(1)
+        p_on = lg[3][..., 1].exp()
+        entropy = ent[0] + ent[1] * legs + ent[2] * gyro + (gated * ent[3] + aimed * p_on * (ent[4] + ent[5])).sum(1)
+        if act is None:
+            full = torch.zeros(B, 3 + self.dims['MAXP'] * 3, dtype=torch.int8, device=ty.device)
+            full[:, 0], full[:, 1], full[:, 2] = s[0], s[1], s[2]
+            full[:, 3:3 + P * 3] = torch.stack([s[3] * gated.long(), s[4], s[5]], -1).reshape(B, P * 3)
+            act = full
+        return act, logp, entropy
+
+    @torch.no_grad()
+    def act(self, o, h):
+        tok, ty, om, x = self.encode(o); h = self.gru(x, h); mv, pt, v = self.heads(tok, h)
+        a, logp, _ = self.dist(mv, pt, ty, om)
+        return a, logp, v, h
+
+    def evaluate(self, o, h0, first, act):
+        """o: dict of [T, B, ...]; h0 [B, core]; first [T, B] is 1 where a new fight starts; act [T, B, ACT]."""
+        T, B = first.shape
+        tok, ty, om, x = self.encode({k: v.flatten(0, 1) for k, v in o.items()})
+        x = x.view(T, B, -1); h = h0; hs = []
+        for t in range(T): h = self.gru(x[t], h * (1.0 - first[t]).unsqueeze(-1)); hs.append(h)
+        mv, pt, v = self.heads(tok, torch.stack(hs).flatten(0, 1))
+        _, logp, ent = self.dist(mv, pt, ty, om, act.flatten(0, 1))
+        return logp.view(T, B), ent.view(T, B), v.view(T, B)
