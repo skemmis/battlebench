@@ -1,0 +1,227 @@
+[
+  {
+    "name": "Ram-V3",
+    "idea": "Swapped one spike for a forward flamer to pop airships and melt enemy ice walls while keeping sumo control.",
+    "parts": [
+      {
+        "t": "core",
+        "x": 0,
+        "y": -1,
+        "dir": 0
+      },
+      {
+        "t": "gyro",
+        "x": 0,
+        "y": -2,
+        "dir": 0
+      },
+      {
+        "t": "glove",
+        "x": 1,
+        "y": -1,
+        "dir": 0
+      },
+      {
+        "t": "flamer",
+        "x": 2,
+        "y": -1,
+        "dir": 0
+      },
+      {
+        "t": "glove",
+        "x": -1,
+        "y": -1,
+        "dir": 180
+      },
+      {
+        "t": "ballast",
+        "x": 0,
+        "y": 0,
+        "dir": 0
+      },
+      {
+        "t": "frame",
+        "x": -1,
+        "y": 0,
+        "dir": 0
+      },
+      {
+        "t": "scoop",
+        "x": 2,
+        "y": 0,
+        "dir": 0
+      },
+      {
+        "t": "scoop",
+        "x": -2,
+        "y": 0,
+        "dir": 180
+      },
+      {
+        "t": "wheel",
+        "x": -1,
+        "y": 1,
+        "dir": 0
+      },
+      {
+        "t": "wheel",
+        "x": 0,
+        "y": 1,
+        "dir": 0
+      },
+      {
+        "t": "wheel",
+        "x": 1,
+        "y": 1,
+        "dir": 0
+      }
+    ],
+    "model": "demo:brawler",
+    "cost": 55,
+    "special": 9
+  },
+  {
+    "name": "Harpoon-V3",
+    "idea": "Balanced hook-and-drill bruiser with a defensive bubble shield and forward spike.",
+    "parts": [
+      {
+        "t": "core",
+        "x": 0,
+        "y": 0,
+        "dir": 0
+      },
+      {
+        "t": "frame",
+        "x": 1,
+        "y": 0,
+        "dir": 0
+      },
+      {
+        "t": "frame",
+        "x": -1,
+        "y": 0,
+        "dir": 0
+      },
+      {
+        "t": "hook",
+        "x": 0,
+        "y": -1,
+        "dir": -20
+      },
+      {
+        "t": "drill",
+        "x": 2,
+        "y": 0,
+        "dir": 0
+      },
+      {
+        "t": "flamer",
+        "x": 2,
+        "y": -1,
+        "dir": 0
+      },
+      {
+        "t": "bubble",
+        "x": -3,
+        "y": 0,
+        "dir": 0
+      },
+      {
+        "t": "gyro",
+        "x": -1,
+        "y": -1,
+        "dir": 0
+      },
+      {
+        "t": "wheel",
+        "x": -1,
+        "y": 1,
+        "dir": 0
+      },
+      {
+        "t": "wheel",
+        "x": 0,
+        "y": 1,
+        "dir": 0
+      },
+      {
+        "t": "wheel",
+        "x": 1,
+        "y": 1,
+        "dir": 0
+      }
+    ],
+    "model": "demo:sniper",
+    "cost": 52,
+    "special": 8
+  },
+  {
+    "name": "Skiff-V3",
+    "idea": "Hybrid air-ground driller with a single lift balloon for floaty hops, front drill, and boxing glove.",
+    "parts": [
+      {
+        "t": "core",
+        "x": 0,
+        "y": 0,
+        "dir": 0
+      },
+      {
+        "t": "balloon",
+        "x": -1,
+        "y": -1,
+        "dir": 0
+      },
+      {
+        "t": "gyro",
+        "x": 1,
+        "y": -1,
+        "dir": 0
+      },
+      {
+        "t": "drill",
+        "x": 1,
+        "y": 0,
+        "dir": 0
+      },
+      {
+        "t": "glove",
+        "x": -1,
+        "y": 0,
+        "dir": 180
+      },
+      {
+        "t": "frame",
+        "x": -2,
+        "y": 0,
+        "dir": 0
+      },
+      {
+        "t": "flamer",
+        "x": 2,
+        "y": -1,
+        "dir": 0
+      },
+      {
+        "t": "wheel",
+        "x": -1,
+        "y": 1,
+        "dir": 0
+      },
+      {
+        "t": "wheel",
+        "x": 0,
+        "y": 1,
+        "dir": 0
+      },
+      {
+        "t": "wheel",
+        "x": 1,
+        "y": 1,
+        "dir": 0
+      }
+    ],
+    "model": "demo:skycraft",
+    "cost": 50,
+    "special": 8
+  }
+]

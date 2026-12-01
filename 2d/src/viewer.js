@@ -1,7 +1,8 @@
 // Browser viewer. Paper cut-out look built from texture swatches in art/ (flat placeholder shapes if they are missing).
-import { W, H, PR, PARTS, DECIDE_EVERY, MAP_TYPES, MAX_SPECIAL, createFight, step, decide, validateBuild } from './sim.js';
-import { ROSTER } from './bots.js';
-const ALL = ROSTER;
+import { W, H, PR, PARTS, DECIDE_EVERY, MAP_TYPES, MAX_SPECIAL, GX, GY, BUDGET, cellsOf, createFight, step, decide, validateBuild } from './sim.js';
+import { ROSTER, genericPilot } from './bots.js';
+const CHALLENGERS = (globalThis.__CHALLENGERS || []).map(c => ({ name: `${c.name} [${c.model || 'challenger'}]`, style: c.model || 'challenger', idea: c.idea || 'Model-designed challenger bot.', parts: c.parts, program: genericPilot }));
+const ALL = [...ROSTER, ...CHALLENGERS];
 
 const S = 3, cv = document.getElementById('cv'), g = cv.getContext('2d');
 cv.width = W * S; cv.height = H * S;
@@ -125,6 +126,7 @@ function start() {
   $('ideaB').textContent = tag(B);
 }
 $('go').onclick = start;
+$('human').onchange = start;
 $('next').onclick = () => { $('seed').value = (+$('seed').value || 0) + 1; start(); };
 $('pause').onclick = () => { paused = !paused; $('pause').textContent = paused ? 'Resume' : 'Pause'; };
 $('speed').onchange = () => { speed = +$('speed').value; };
@@ -324,6 +326,76 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 // parts table
-$('parts').innerHTML = Object.entries(PARTS).map(([k, d]) => `<tr><td><span class="sw" style="background:${COL[k]}"></span>${k}</td><td>${d.group}</td><td>${d.cost}</td><td>${d.mass}</td><td>${d.hp}</td><td>${d.drain ? d.drain + ' a second' : d.energy ? d.energy + ' a shot' : ''}</td><td>${{ big: '2 by 2', long: '2 long', tall: '2 wide', down: '2 tall' }[d.shape] || ''}</td><td>${d.what}</td></tr>`).join('');
+$('parts').innerHTML = Object.entries(PARTS).map(([k, d]) => `<tr><td><span class="sw" style="background:${COL[k]}"></span>${k}</td><td>${d.group}</td><td>${d.cost}</td><td>${d.mass}</td><td>${d.hp}</td><td>${d.drain ? d.drain + '/s' : d.energy ? d.energy + '/shot' : ''}</td><td>${{ big: '2×2', long: '2 long', tall: '2 tall', down: '2 down' }[d.shape] || '1×1'}</td><td>${d.what}</td></tr>`).join('');
+
+// ----- Interactive Homemade Bot Workshop -----
+if ($('ws-grid')) {
+  let wsParts = ROSTER[0].parts.map(p => ({ ...p })), selPart = 'lobber', selDir = 0, eraseMode = false;
+  const pal = $('ws-pal'), grid = $('ws-grid'), status = $('ws-status'), tipEl = $('ws-tip');
+  const setTip = t => { const d = PARTS[t]; tipEl.textContent = d ? `${t} (cost ${d.cost}, mass ${d.mass}): ${d.what}` : 'Click any part on the grid to remove it (except the core).'; };
+  for (const [k, d] of Object.entries(PARTS)) {
+    if (k === 'core') continue;
+    const btn = document.createElement('button'); btn.className = 'pbtn' + (k === selPart ? ' sel' : '');
+    const src = (globalThis.__ART || {})['p_' + k];
+    btn.innerHTML = `${src ? `<img src="${src}">` : ''}<span>${k} (${d.cost})</span>`;
+    btn.onclick = () => { selPart = k; eraseMode = false; pal.querySelectorAll('.pbtn').forEach(b => b.classList.remove('sel')); btn.classList.add('sel'); setTip(k); };
+    pal.appendChild(btn);
+  }
+  document.querySelectorAll('.dirbtn').forEach(b => {
+    b.onclick = () => {
+      if (b.dataset.d === 'erase') { eraseMode = true; setTip(''); }
+      else { eraseMode = false; selDir = +b.dataset.d; setTip(selPart); }
+      document.querySelectorAll('.dirbtn').forEach(x => x.style.borderColor = x === b ? '#ffd27d' : '');
+    };
+  });
+  function renderWS() {
+    grid.innerHTML = '';
+    const occ = new Map();
+    wsParts.forEach((p, idx) => cellsOf(p).forEach(([ox, oy], k) => occ.set((p.x + ox) + ',' + (p.y + oy), { p, idx, root: k === 0 })));
+    for (let y = -GY; y <= GY; y++) for (let x = -GX; x <= GX; x++) {
+      const cell = document.createElement('div'), hit = occ.get(x + ',' + y);
+      cell.className = 'cell' + (hit ? (hit.p.t === 'core' ? ' occ core' : ' occ') : '');
+      if (hit) {
+        const src = (globalThis.__ART || {})['p_' + hit.p.t];
+        if (src && hit.root) cell.innerHTML = `<img src="${src}" style="transform:rotate(${hit.p.dir || 0}deg)"><span class="tag">${hit.p.t.slice(0, 4)}</span>`;
+        else cell.innerHTML = `<span class="tag">${hit.p.t.slice(0, 4)}</span>`;
+      }
+      cell.onclick = () => {
+        if (eraseMode || (hit && hit.p.t !== 'core' && !eraseMode && hit.p.t === selPart)) {
+          if (hit && hit.p.t !== 'core') { wsParts.splice(hit.idx, 1); renderWS(); }
+          return;
+        }
+        const cand = { t: selPart, x, y, dir: selDir };
+        const needed = new Set(cellsOf(cand).map(([ox, oy]) => (x + ox) + ',' + (y + oy)));
+        for (const k of needed) { const [cx, cy] = k.split(',').map(Number); if (Math.abs(cx) > GX || Math.abs(cy) > GY) return; }
+        const coreCell = wsParts.find(p => p.t === 'core');
+        if (coreCell && needed.has(coreCell.x + ',' + coreCell.y)) return;
+        wsParts = wsParts.filter(p => !cellsOf(p).some(([ox, oy]) => needed.has((p.x + ox) + ',' + (p.y + oy))));
+        wsParts.push(cand);
+        renderWS();
+      };
+      grid.appendChild(cell);
+    }
+    const v = validateBuild({ parts: wsParts }), mass = wsParts.reduce((s, p) => s + PARTS[p.t].mass, 0);
+    status.className = 'ws-status ' + (v.ok ? 'ok' : 'bad');
+    status.textContent = v.ok
+      ? `Valid build! Cost ${v.cost}/${BUDGET} · Specialty ${v.special}/${MAX_SPECIAL} · Mass ${mass.toFixed(1)}`
+      : `Needs fix: ${v.errors.join(' · ')} (Cost ${v.cost}/${BUDGET})`;
+  }
+  $('ws-copy').onclick = () => { const cur = ALL[+$('a').value]; wsParts = cur.parts.map(p => ({ ...p })); $('ws-name').value = cur.name.split(' [')[0] + ' Custom'; renderWS(); };
+  $('ws-clear').onclick = () => { wsParts = [{ t: 'core', x: 0, y: 0, dir: 0 }]; renderWS(); };
+  $('ws-fight').onclick = () => {
+    const v = validateBuild({ parts: wsParts }); if (!v.ok) return;
+    const name = ($('ws-name').value.trim() || 'Custom Bot') + ' [custom]';
+    const entry = { name, style: 'custom workshop', idea: 'Hand-built in the workshop!', parts: wsParts.map(p => ({ ...p })), program: genericPilot };
+    const existing = ALL.findIndex(x => x.name === name);
+    let idx = existing;
+    if (existing >= 0) ALL[existing] = entry;
+    else { idx = ALL.length; ALL.push(entry); for (const s of [$('a'), $('b')]) { const o = document.createElement('option'); o.value = idx; o.textContent = name; s.appendChild(o); } }
+    $('a').value = idx; start();
+  };
+  setTip(selPart); renderWS();
+}
+
 window.__bb = { get f() { return f; }, start, set paused(v) { paused = v; }, step: n => { for (let i = 0; i < n && !f.result; i++) { if (f.tick % DECIDE_EVERY === 0) decide(f, bots); step(f); eat(f.events); } } };
 start(); requestAnimationFrame(frame);
