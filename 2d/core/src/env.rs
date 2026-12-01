@@ -26,7 +26,7 @@ pub fn decode(f: &mut Fight, side: usize, a: &[i8]) {
     b.act.jump = a[1] > 0;
     b.act.tilt = sg * (a[2] as f64 - 2.0) * 0.3;
     for i in 0..MAXP {
-        if i >= b.parts.len() { break; }
+        if i >= b.roots { break; }
         let p = b.parts[i]; let (g, ab, pb) = (a[3 + i * 3], a[4 + i * 3] as f64, a[5 + i * 3] as f64);
         let mut u = Use { on: g > 0, aim: f64::NAN, power: f64::NAN };
         if u.on {
@@ -35,7 +35,7 @@ pub fn decode(f: &mut Fight, side: usize, a: &[i8]) {
                 let (dx, dy) = (fx - p.wx, fy - p.wy);
                 u.aim = dy.atan2(dx) - (if dx >= 0.0 { 1.0 } else { -1.0 }) * (ab - 5.0) * 0.3; // higher bins loft the shot upward
                 u.power = (pb + 1.0) / POW_BINS as f64;
-            } else if p.t == BLINK || p.t == GIRDER {
+            } else if p.t == ICER || p.t == GIRDER {
                 let m = -PI + ab * TAU / AIM_BINS as f64; u.aim = if side == 0 { m } else { PI - m };
                 u.power = (pb + 1.0) / POW_BINS as f64;
             }
@@ -58,8 +58,8 @@ pub fn observe(f: &Fight, side: usize, glob: &mut [f32], own: &mut [f32], own_m:
         let alive = b.parts.iter().filter(|p| p.alive).count() as f64 / b.parts.len().max(1) as f64;
         put((mx(b.b.x) / W as f64) as f32); put((b.b.y / H as f64) as f32); put(c1(sg * b.b.vx / 200.0)); put(c1(b.b.vy / 200.0));
         put((sg * b.b.a).sin() as f32); put(b.b.a.cos() as f32); put(c1(sg * b.b.w / 5.0));
-        put((b.parts[b.core].hp.max(0.0) / 100.0) as f32); put(clamp1(b.m0 / 100.0, 0.0, 2.0)); put((b.fuel / 100.0) as f32); put((b.shield / 40.0) as f32); put((b.over / 35.0) as f32); put((b.rapid.max(0.0) / 7.0) as f32);
-        put(b.grounded as u8 as f32); put(b.anchored as u8 as f32); put((b.jump_cd.max(0.0) * 2.0) as f32); put(b.boosts as f32 / 2.0); put(alive as f32);
+        put((b.parts[b.core].hp.max(0.0) / 100.0) as f32); put(clamp1(b.m0 / 100.0, 0.0, 2.0)); put((b.energy / 150.0) as f32); put((b.shield / 40.0) as f32); put((b.energy_max / 150.0) as f32); put(clamp1(b.shield_t / 0.7, 0.0, 1.0));
+        put(b.grounded as u8 as f32); put(b.shield_on as u8 as f32); put((b.jump_cd.max(0.0) * 2.0) as f32); put(b.boosts as f32 / 2.0); put(alive as f32);
         if i == 1 { put(c1(sg * (b.b.x - me.b.x) / 300.0)); put(c1((b.b.y - me.b.y) / 200.0)); }
     }
     let probe = |x: f64, y: f64, ry: f64| clamp1((floor_at(&f.terrain, x, y - 30.0) - ry) / 100.0, -1.0, 2.5);
@@ -74,33 +74,32 @@ pub fn observe(f: &Fight, side: usize, glob: &mut [f32], own: &mut [f32], own_m:
 
     for i in 0..MAXP {
         let o = &mut own[i * OWN_F..(i + 1) * OWN_F]; o.fill(0.0); own_m[i] = 0;
-        if i >= me.parts.len() || !me.parts[i].alive { continue; }
+        if i >= me.roots || !me.parts[i].alive { continue; } // one token per part; extra cells of big parts are skipped
         let p = &me.parts[i]; let def = &PARTS[p.t as usize]; let d = me.b.a + p.dir; own_m[i] = 1;
-        o[0] = p.t as f32 + 1.0; o[1] = (sg * p.lx / 18.0) as f32; o[2] = (p.ly / 12.0) as f32; o[3] = c1(sg * (p.wx - me.b.x) / 20.0); o[4] = c1((p.wy - me.b.y) / 20.0);
+        o[0] = p.t as f32 + 1.0; o[1] = (sg * (p.lx + p.sx) / 24.0) as f32; o[2] = ((p.ly + p.sy) / 12.0) as f32; o[3] = c1(sg * (p.wx - me.b.x) / 20.0); o[4] = c1((p.wy - me.b.y) / 20.0);
         o[5] = d.sin() as f32; o[6] = (sg * d.cos()) as f32; o[7] = (p.hp.max(0.0) / def.hp) as f32; o[8] = if def.cd > 0.0 { clamp1(p.cd / def.cd, 0.0, 1.0) } else { 0.0 };
-        o[9] = if def.ammo > 0 { p.ammo as f32 / def.ammo as f32 } else { 1.0 }; o[10] = (p.cd <= 0.0 && (def.ammo == 0 || p.ammo > 0)) as u8 as f32; o[11] = (p.touch > 0) as u8 as f32; o[12] = p.on as u8 as f32;
+        o[9] = p.n as f32 / 4.0; o[10] = (p.cd <= 0.0 && me.energy >= def.energy) as u8 as f32; o[11] = (p.touch > 0) as u8 as f32; o[12] = p.on as u8 as f32;
     }
     for i in 0..MAXP {
         let o = &mut foe[i * FOE_F..(i + 1) * FOE_F]; o.fill(0.0); foe_m[i] = 0;
         if i >= en.parts.len() || !en.parts[i].alive || !en.alive { continue; }
-        let p = &en.parts[i]; let def = &PARTS[p.t as usize]; let d = en.b.a + p.dir; foe_m[i] = 1;
+        let p = &en.parts[i]; let rp = if p.root != usize::MAX { &en.parts[p.root] } else { p }; let def = &PARTS[p.t as usize]; let d = en.b.a + p.dir; foe_m[i] = 1;
         o[0] = p.t as f32 + 1.0; o[1] = clamp1(sg * (p.wx - me.b.x) / 150.0, -2.0, 2.0); o[2] = clamp1((p.wy - me.b.y) / 150.0, -2.0, 2.0); o[3] = d.sin() as f32; o[4] = (sg * d.cos()) as f32;
-        o[5] = (p.hp.max(0.0) / def.hp) as f32; o[6] = (p.cd <= 0.0 && (def.ammo == 0 || p.ammo > 0)) as u8 as f32; o[7] = p.on as u8 as f32;
+        o[5] = (rp.hp.max(0.0) / def.hp) as f32; o[6] = (rp.cd <= 0.0 && en.energy >= def.energy) as u8 as f32; o[7] = rp.on as u8 as f32;
     }
-    // Loose things in the arena, nearest first. Kind ids: 1..7 shells, 8 mine, 9 keg, 10 boulder, 11..14 crates, 15 fan, 16 vent, 17 incoming anvil.
+    // Loose things in the arena, nearest first. Kind ids: 1 shell, 2 grenade, 3 hook, 8 mine, 9 keg, 10 boulder, 11 health crate, 12 energy crate, 15 fan, 16 vent.
     let mut c: Vec<(f64, [f32; OBJ_F])> = Vec::with_capacity(32);
     let mut add = |kind: u8, x: f64, y: f64, vx: f64, vy: f64, owner: i32, extra: f64| {
         let (dx, dy) = (sg * (x - me.b.x), y - me.b.y);
         let own = if owner < 0 { 0.0 } else if owner as usize == side { 1.0 } else { -1.0 };
         c.push((dx * dx + dy * dy, [kind as f32, clamp1(dx / 150.0, -3.0, 3.0), clamp1(dy / 150.0, -3.0, 3.0), c1(sg * vx / 300.0), c1(vy / 300.0), own, extra as f32]));
     };
-    for q in &f.shells { add(1 + q.kind, q.x, q.y, q.vx, q.vy, q.owner, if q.kind == GRENADE_S { (q.fuse - q.age) / 2.5 } else { 0.0 }); }
+    for q in &f.shells { add(1 + q.kind, q.x, q.y, q.vx, q.vy, q.owner, if q.kind == S_GRENADE { (q.fuse - q.age) / 2.5 } else { 0.0 }); }
     for m in &f.mines { if !m.dead { add(8, m.x, m.y, 0.0, 0.0, m.owner, (m.age < 1.0) as u8 as f64); } }
     for p in &f.props { if p.alive { add(9 + p.kind, p.b.x, p.b.y, p.b.vx, p.b.vy, -1, 0.0); } }
     for q in &f.crates { if !q.dead { add(11 + q.kind, q.x, q.y, 0.0, if q.drop { 35.0 } else { 0.0 }, -1, 0.0); } }
     for z in &f.fans { add(15, (z.x0 + z.x1) / 2.0, me.b.y, 0.0, 0.0, -1, sg * z.ax.signum()); }
     for v in &f.vents { add(16, v.x, v.y, 0.0, 0.0, -1, v.on as u8 as f64); }
-    for p in &f.pending { if !p.done { add(17, p.x, me.b.y - 60.0, 0.0, 0.0, p.owner, p.t - f.t); } }
     c.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal));
     for i in 0..MAX_OBJ { let o = &mut obj[i * OBJ_F..(i + 1) * OBJ_F]; if i < c.len() { o.copy_from_slice(&c[i].1); obj_m[i] = 1; } else { o.fill(0.0); obj_m[i] = 0; } }
 }

@@ -1,7 +1,7 @@
 // Starter bots. Each is a build (parts on a 9 by 5 grid, drawn facing right) plus a program.
 // A program is called 10 times a second: program(me, foe, world, mem) returns
 // { drive: -1..1, jump: bool, tilt: radians, use: { partIndex: true | { aim, power } } }.
-import { wrap, GRAV } from './sim.js';
+import { wrap, GRAV, SWING } from './sim.js';
 
 const P = (t, x, y, dir) => ({ t, x, y, dir: dir || 0 });
 
@@ -63,7 +63,7 @@ const incoming = (w, me, R) => w.shells.some(s => s.owner !== me.side && Math.hy
 const nearestPart = (from, bot) => { let b = null, bd = 1e9; for (const q of bot.parts) { const d = Math.hypot(q.x - from.x, q.y - from.y); if (d < bd) { bd = d; b = q; } } return { part: b, d: bd }; };
 const useAll = (act, me, t, v) => { for (const p of me.parts) if (p.t === t) act.use[p.i] = v === undefined ? true : v; };
 function lobAt(act, me, foe, w, types, powers) {
-  for (const p of me.parts) if (types.includes(p.t) && p.ready) { const s = solveShot(w, p.mx + Math.cos(p.dir) * 5, p.my + Math.sin(p.dir) * 5, foe.x + foe.vx * 0.4, foe.y, powers, a => Math.abs(wrap(a - p.dir)) < 1.4 && !selfBlocked(me, p.i, p.mx, p.my, a)); if (s) act.use[p.i] = s; }
+  for (const p of me.parts) if (types.includes(p.t) && p.ready) { const s = solveShot(w, p.mx + Math.cos(p.dir) * 5, p.my + Math.sin(p.dir) * 5, foe.x + foe.vx * 0.4, foe.y, powers, a => Math.abs(wrap(a - p.dir)) < SWING && !selfBlocked(me, p.i, p.mx, p.my, a)); if (s) act.use[p.i] = s; }
 }
 function punch(act, me, foe) {
   for (const p of me.parts) if (p.t === 'glove' && p.ready) {
@@ -78,10 +78,10 @@ function thrust(act, me, ex, ey, min) { const l = Math.hypot(ex, ey) || 1; for (
 // Drills run when there is ground or an enemy part right in front of them.
 function drillAhead(act, me, foe, w) { for (const p of me.parts) if (p.t === 'drill') { const x = p.mx + Math.cos(p.dir) * 7, y = p.my + Math.sin(p.dir) * 7; if (w.solid(x, y) || foe.parts.some(q => Math.hypot(q.x - x, q.y - y) < 12)) act.use[p.i] = true; } }
 // Flamethrowers light up whenever an enemy part is inside the flame.
-function flame(act, me, foe) { for (const p of me.parts) if (p.t === 'flamer') { const n = nearestPart(p, { parts: foe.cells }); if (n.d < 36) { const aim = Math.atan2(n.part.y - p.y, n.part.x - p.x); if (Math.abs(wrap(aim - p.dir)) < 1.4) act.use[p.i] = { aim }; } } }
+function flame(act, me, foe) { for (const p of me.parts) if (p.t === 'flamer') for (const q of foe.cells) { const d = Math.hypot(q.x - p.x, q.y - p.y); if (d < 36 && Math.abs(wrap(Math.atan2(q.y - p.y, q.x - p.x) - p.dir)) < 0.38) { act.use[p.i] = true; break; } } }
 // Hooks fire when there is a clear line to an enemy at middle range.
 function hookFoe(act, me, foe, w, lo, hi) { const dist = Math.hypot(foe.x - me.x, foe.y - me.y); if (dist < (lo || 35) || dist > (hi || 170)) return false; let shot = false;
-  for (const p of me.parts) if (p.t === 'hook' && p.ready) { const aim = Math.atan2(foe.y - p.y, foe.x - p.x); if (Math.abs(wrap(aim - p.dir)) < 1.4 && !selfBlocked(me, p.i, p.x, p.y, aim) && w.ray(p.x, p.y, aim, dist) >= dist - 10) { act.use[p.i] = { aim }; shot = true; } } return shot; }
+  for (const p of me.parts) if (p.t === 'hook' && p.ready) { const aim = Math.atan2(foe.y - p.y, foe.x - p.x); if (Math.abs(wrap(aim - p.dir)) < SWING && !selfBlocked(me, p.i, p.x, p.y, aim) && w.ray(p.x, p.y, aim, dist) >= dist - 10) { act.use[p.i] = { aim }; shot = true; } } return shot; }
 // Ice makers wall off the side the enemy is on when shells are flying, at most one wall every few seconds.
 function wall(act, me, foe, w, mem) { const p = me.parts.find(p => p.t === 'icer' && p.ready); if (!p || me.energy < 30 || !me.grounded || w.t < (mem.wallT || 0)) return; const d = Math.sign(foe.x - me.x) || 1;
   if (Math.abs(foe.x - me.x) > 70 && w.ray(me.x, me.y - 8, d > 0 ? 0 : Math.PI, 60) >= 60) { act.use[p.i] = { aim: d > 0 ? -0.25 : Math.PI + 0.25, power: 0.3 }; mem.wallT = w.t + 5; } }
@@ -220,7 +220,7 @@ export const ROSTER = [
   },
   {
     name: 'Angler', style: 'hook and flame', idea: 'Hook and cook. Hooks the enemy from range, reels it onto a row of spikes and holds a flame on it. Ballast keeps it planted while it pulls.',
-    parts: [P('core', 0, 0), P('hook', 0, -1, -20), P('flamer', 1, -1, 0), P('armor', 1, 0), P('spike', 2, 0), P('spike', 2, -1), P('ballast', -1, 0), P('battery', -1, -1), P('flamer', -2, 0, 180),
+    parts: [P('core', 0, 0), P('hook', 0, -1, -20), P('frame', 1, -1), P('flamer', 2, -1, 0), P('armor', 1, 0), P('spike', 2, 0), P('ballast', -1, 0), P('battery', -1, -1), P('flamer', -2, 0, 180),
       P('wheel', -1, 1), P('wheel', 0, 1), P('wheel', 1, 1)],
     program(me, foe, w) {
       const act = { use: {} }, dx = foe.x - me.x, dist = Math.hypot(dx, foe.y - me.y);

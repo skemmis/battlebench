@@ -2,7 +2,7 @@
 // Units: 1 terrain cell = 1 unit. y points down. Angles in radians, 0 = +x, -PI/2 = up.
 
 export const W = 640, H = 360, CELL = 6, PR = 3, HZ = 60, DT = 1 / 60, GRAV = 220;
-export const BUDGET = 100, GX = 4, GY = 2, DECIDE_EVERY = 6, MAX_SPECIAL = 10;
+export const BUDGET = 100, GX = 4, GY = 2, DECIDE_EVERY = 6, MAX_SPECIAL = 10, SWING = 0.45;
 const TAU = Math.PI * 2;
 const DX = [], DY = [];
 for (let k = 0; k < 8; k++) { DX.push(Math.cos(k * TAU / 8)); DY.push(Math.sin(k * TAU / 8)); }
@@ -20,7 +20,7 @@ export function rng(seed) {
 }
 
 // mode: passive parts always work; hold parts work while used; fire parts trigger then cool down.
-// dir: the part has a facing. aim: it can aim up to 80 degrees either side of its facing.
+// dir: the part has a facing. aim: it can swing a little (SWING, about 25 degrees) either side of its facing. Everything else points where it is mounted.
 // drain: battery used per second while on. energy: battery used per shot. shape: big = 2 by 2, long = 2 cells along its facing,
 // tall = 2 cells across its facing, down = 2 cells downward. Structure parts are unlimited; a bot may carry at most MAX_SPECIAL others.
 export const PARTS = {
@@ -41,7 +41,7 @@ export const PARTS = {
   grenade:  { cost: 9,  mass: 2,   hp: 30,  group: 'shoot', mode: 'fire', cd: 2.5, energy: 14, dir: true, aim: true, what: 'Bounces, big blast after 2.5 s or on a bot.' },
   hook:     { cost: 7,  mass: 2,   hp: 30,  group: 'shoot', mode: 'fire', cd: 2.5, energy: 10, dir: true, aim: true, what: 'Grappling hook. Yanks an enemy, keg, boulder or crate toward you, or pulls you toward the ground it bites.' },
   // hand to hand
-  flamer:   { cost: 8,  mass: 2,   hp: 30,  group: 'melee', mode: 'hold', drain: 14, dir: true, aim: true, what: 'Short flamethrower. Steady damage up close, lights kegs, melts ice.' },
+  flamer:   { cost: 8,  mass: 2,   hp: 30,  group: 'melee', mode: 'hold', drain: 14, dir: true, what: 'Short flamethrower, fixed where it points. Steady damage up close, lights kegs, melts ice, and burns your own parts if they are in the way.' },
   glove:    { cost: 7,  mass: 2,   hp: 40,  group: 'melee', mode: 'fire', cd: 1.2, energy: 7, dir: true, what: 'Close-range punch. Little damage, huge shove.' },
   spike:    { cost: 4,  mass: 1.5, hp: 50,  group: 'melee', what: 'Hurts on contact, more at speed.' },
   scoop:    { cost: 5,  mass: 2.5, hp: 50,  group: 'melee', shape: 'long', what: 'Wide wedge. Slides on ground and flips up whatever it touches.' },
@@ -423,6 +423,7 @@ function hold(f, b, p, ang, foe) {
     case 'flamer': {
       let best = null, bd = 1e9; if (foe.alive) for (const q of foe.parts) if (q.alive) { const d = inCone(q.wx, q.wy, 38, 0.4); if (d >= 0 && d < bd) { bd = d; best = q; } }
       if (best) { damage(f, foe, best, 28 * DT, b.side); }
+      for (const q of b.parts) if (q.alive && q !== p && inCone(q.wx, q.wy, 38, 0.4) >= 0) { damage(f, b, q, 14 * DT, -1); break; } // its own part is in the flame
       for (const q of f.props) if (q.alive && q.kind === 'keg' && inCone(q.x, q.y, 38, 0.4) >= 0) { q.hp -= 20 * DT; if (q.hp <= 0) { q.alive = false; f.booms.push({ x: q.x, y: q.y, R: 20, D: 22, K: 2000, owner: b.side, delay: 0 }); } }
       if (f.tick % 4 === 0) for (let t = 6; t < 38; t += 3) { const x = Math.floor(p.wx + c * t), y = Math.floor(p.wy + s * t); if (x >= 1 && x < W - 1 && y >= 1 && y < H - 1) { const T = f.terrain, i = y * W + x; if (T[i] === 4 || T[i + 1] === 4 || T[i - 1] === 4 || T[i + W] === 4 || T[i - W] === 4) { for (let yy = y - 2; yy <= y + 2; yy++) for (let xx = x - 2; xx <= x + 2; xx++) if (T[yy * W + xx] === 4) T[yy * W + xx] = 0; f.terrainDirty = true; break; } if (T[i]) break; } }
       p.ang = ang; break;
@@ -448,7 +449,7 @@ function stepBot(f, b) {
     p.on = false;
     const u = use[p.i]; if (!u) continue;
     const def = p.def, md = b.a + p.dir; let ang = md, pw = 1;
-    if (typeof u === 'object') { if (def.aim && isFinite(u.aim)) ang = md + clamp(wrap(u.aim - md), -1.4, 1.4); if (isFinite(u.power)) pw = clamp(u.power, 0, 1); }
+    if (typeof u === 'object') { if (def.aim && isFinite(u.aim)) ang = md + clamp(wrap(u.aim - md), -SWING, SWING); if (isFinite(u.power)) pw = clamp(u.power, 0, 1); }
     // every active part draws on the one shared battery
     if (b.shieldBusy && (def.group === 'shoot' || def.group === 'melee')) continue;
     if (def.mode === 'hold') { const need = def.drain * DT; if (b.energy >= need) { b.energy -= need; p.on = true; hold(f, b, p, ang, foe); } }

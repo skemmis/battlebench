@@ -1,4 +1,4 @@
-> **Out of date as of 2026-11-30.** The game rules changed (trimmed parts list, shared battery, bigger parts, 9 by 5 grid). The Rust core in `2d/core` and everything here still implement the old rules and need porting before any new training run. `scripts/parity*.mjs`, `scripts/evalleague.mjs`, `scripts/evalrl.mjs` and `scripts/train*.mjs` are stale for the same reason.
+> Ported to the trim-and-tidy rules on 2026-12-01 (22 parts, shared battery, bigger parts, 9 by 5 grid, one health bar, fixed flamethrower). `rl/parity.py` and `rl/parity_net.py` pass. `scripts/evalleague.mjs`, `scripts/evalrl.mjs` and `scripts/train*.mjs` have not been re-checked, and the page no longer bundles learned pilots.
 
 # League training for BattleBench 2D
 
