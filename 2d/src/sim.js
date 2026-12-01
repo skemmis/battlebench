@@ -27,30 +27,30 @@ export const PARTS = {
   core:     { cost: 0,  mass: 3,   hp: 100, group: 'core', what: 'The brain, with a small battery and two booster kicks. Its 100 health is the health of the whole bot.' },
   // structure: as many as the grid and budget allow
   frame:    { cost: 1,  mass: 1,   hp: 30,  group: 'structure', what: 'Cheap light filler that joins parts.' },
-  armor:    { cost: 3,  mass: 4,   hp: 60,  group: 'structure', what: 'Soaks up hits itself instead of the bot losing health, until it breaks off. Shields what sits behind it from blasts.' },
-  ballast:  { cost: 2,  mass: 10,  hp: 60,  group: 'structure', what: 'Dead weight. Lowers the balance point and resists shoves, but slows you down.' },
+  armor:    { cost: 3,  mass: 4,   hp: 60,  group: 'structure', shape: 'tall', what: 'Soaks up hits itself instead of the bot losing health, until it breaks off. Shields what sits behind it from blasts.' },
+  ballast:  { cost: 2,  mass: 10,  hp: 60,  group: 'structure', shape: 'long', what: 'Dead weight. Lowers the balance point and resists shoves, but slows you down.' },
   // getting around
   wheel:    { cost: 5,  mass: 1.5, hp: 35,  group: 'move', what: 'Drives along any surface it touches. More weight per wheel means slower.' },
   leg:      { cost: 5,  mass: 1.5, hp: 35,  group: 'move', shape: 'down', what: 'Walks slowly and hops high. Heavy bots hop lower.' },
-  thruster: { cost: 7,  mass: 1.5, hp: 25,  group: 'move', mode: 'hold', drain: 22, dir: true, what: 'Pushes where it points, from where it is mounted. Hungry for battery.' },
+  thruster: { cost: 7,  mass: 1.5, hp: 25,  group: 'move', mode: 'hold', drain: 22, dir: true, shape: 'long', what: 'Pushes where it points, from where it is mounted. Hungry for battery.' },
   balloon:  { cost: 7,  mass: 0.6, hp: 14,  group: 'move', shape: 'big', what: 'Lifts 15 mass. Big, pops easily, and the wind pushes it.' },
   gyro:     { cost: 5,  mass: 2,   hp: 30,  group: 'move', what: 'Holds the body firmly at any angle you ask for. Without one the core only leans gently upright.' },
   drill:    { cost: 7,  mass: 3,   hp: 50,  group: 'move', mode: 'hold', drain: 10, dir: true, shape: 'long', what: 'Chews through ground and whatever else is in front of it.' },
   // shooting
   lobber:   { cost: 10, mass: 3.5, hp: 40,  group: 'shoot', mode: 'fire', cd: 1.5, energy: 10, dir: true, aim: true, shape: 'long', what: 'Arcing shell, medium blast. Kicks back hard where it is mounted.' },
   grenade:  { cost: 9,  mass: 2,   hp: 30,  group: 'shoot', mode: 'fire', cd: 2.5, energy: 14, dir: true, aim: true, what: 'Bounces, big blast after 2.5 s or on a bot.' },
-  hook:     { cost: 7,  mass: 2,   hp: 30,  group: 'shoot', mode: 'fire', cd: 2.5, energy: 10, dir: true, aim: true, what: 'Grappling hook. Yanks an enemy, keg, boulder or crate toward you, or pulls you toward the ground it bites.' },
+  hook:     { cost: 7,  mass: 2,   hp: 30,  group: 'shoot', mode: 'fire', cd: 2.5, energy: 10, dir: true, aim: true, shape: 'long', what: 'Grappling hook. Yanks an enemy, keg, boulder or crate toward you, or pulls you toward the ground it bites.' },
   // hand to hand
-  flamer:   { cost: 8,  mass: 2,   hp: 30,  group: 'melee', mode: 'hold', drain: 14, dir: true, what: 'Short flamethrower, fixed where it points. Steady damage up close, lights kegs, melts ice, and burns your own parts if they are in the way.' },
+  flamer:   { cost: 8,  mass: 2,   hp: 30,  group: 'melee', mode: 'hold', drain: 14, dir: true, shape: 'long', what: 'Short flamethrower, fixed where it points. Steady damage up close, lights kegs, melts ice, and burns your own parts if they are in the way.' },
   glove:    { cost: 7,  mass: 2,   hp: 40,  group: 'melee', mode: 'fire', cd: 1.2, energy: 7, dir: true, what: 'Close-range punch. Little damage, huge shove.' },
   spike:    { cost: 4,  mass: 1.5, hp: 50,  group: 'melee', what: 'Hurts on contact, more at speed.' },
   scoop:    { cost: 5,  mass: 2.5, hp: 50,  group: 'melee', shape: 'long', what: 'Wide wedge. Slides on ground and flips up whatever it touches.' },
   // building and defence
-  girder:   { cost: 6,  mass: 1.5, hp: 25,  group: 'build', mode: 'fire', cd: 4, energy: 18, free: true, what: 'Places a beam of new ground: a bridge, a wall or a roof.' },
-  icer:     { cost: 6,  mass: 2,   hp: 30,  group: 'build', mode: 'fire', cd: 2.5, energy: 14, free: true, what: 'Freezes a wall of ice where you aim. Ice is slippery and shatters under fire.' },
+  girder:   { cost: 6,  mass: 1.5, hp: 25,  group: 'build', mode: 'fire', cd: 4, energy: 18, free: true, shape: 'long', what: 'Places a beam of new ground: a bridge, a wall or a roof.' },
+  icer:     { cost: 6,  mass: 2,   hp: 30,  group: 'build', mode: 'fire', cd: 2.5, energy: 14, free: true, shape: 'tall', what: 'Freezes a wall of ice where you aim. Ice is slippery and shatters under fire.' },
   plate:    { cost: 6,  mass: 3,   hp: 80,  group: 'defend', dir: true, shape: 'tall', what: 'Wide shield. Bounces shells back the way it faces and soaks hits like armor.' },
-  bubble:   { cost: 8,  mass: 1.5, hp: 30,  group: 'defend', mode: 'hold', drain: 12, what: 'Soaks up 40 damage for the whole bot. Takes 0.7 s to come up, and no weapon works while it is charging or up.' },
-  battery:  { cost: 5,  mass: 3,   hp: 30,  group: 'power', what: 'Adds 50 to the shared battery and recharges it faster. Heavy.' },
+  bubble:   { cost: 8,  mass: 1.5, hp: 30,  group: 'defend', mode: 'hold', drain: 12, shape: 'big', what: 'Soaks up 40 damage for the whole bot. Takes 0.7 s to come up, and no weapon works while it is charging or up.' },
+  battery:  { cost: 5,  mass: 3,   hp: 30,  group: 'power', shape: 'tall', what: 'Adds 50 to the shared battery and recharges it faster. Heavy.' },
 };
 const axis = deg => { const d = (deg || 0) * Math.PI / 180, c = Math.cos(d), s = Math.sin(d); return Math.abs(c) >= Math.abs(s) - 1e-9 ? [c >= 0 ? 1 : -1, 0] : [0, s > 0 ? 1 : -1]; };
 // Grid cells a part fills, as offsets from where it is placed (bot drawn facing right).
@@ -416,16 +416,16 @@ function fire(f, b, p, ang, pw, u, foe) {
 
 function hold(f, b, p, ang, foe) {
   const c = Math.cos(ang), s = Math.sin(ang);
-  const inCone = (x, y, range, half) => { const dx = x - p.wx, dy = y - p.wy, d = Math.hypot(dx, dy); return d < range && d > 0.01 && (dx * c + dy * s) / d > Math.cos(half) ? d : -1; };
+  const [fx, fy] = tip(b, p), inCone = (x, y, range, half) => { const dx = x - fx, dy = y - fy, d = Math.hypot(dx, dy); return d < range && d > 0.01 && (dx * c + dy * s) / d > Math.cos(half) ? d : -1; };
   switch (p.t) {
     case 'thruster': impulse(b, c * 4000 * DT, s * 4000 * DT, p.wx, p.wy); break;
     case 'bubble': b.shieldWant = true; break;
     case 'flamer': {
       let best = null, bd = 1e9; if (foe.alive) for (const q of foe.parts) if (q.alive) { const d = inCone(q.wx, q.wy, 38, 0.4); if (d >= 0 && d < bd) { bd = d; best = q; } }
       if (best) { damage(f, foe, best, 28 * DT, b.side); }
-      for (const q of b.parts) if (q.alive && q !== p && inCone(q.wx, q.wy, 38, 0.4) >= 0) { damage(f, b, q, 14 * DT, -1); break; } // its own part is in the flame
+      for (const q of b.parts) if (q.alive && q !== p && q.root !== p && inCone(q.wx, q.wy, 38, 0.4) >= 0) { damage(f, b, q, 14 * DT, -1); break; } // its own part is in the flame
       for (const q of f.props) if (q.alive && q.kind === 'keg' && inCone(q.x, q.y, 38, 0.4) >= 0) { q.hp -= 20 * DT; if (q.hp <= 0) { q.alive = false; f.booms.push({ x: q.x, y: q.y, R: 20, D: 22, K: 2000, owner: b.side, delay: 0 }); } }
-      if (f.tick % 4 === 0) for (let t = 6; t < 38; t += 3) { const x = Math.floor(p.wx + c * t), y = Math.floor(p.wy + s * t); if (x >= 1 && x < W - 1 && y >= 1 && y < H - 1) { const T = f.terrain, i = y * W + x; if (T[i] === 4 || T[i + 1] === 4 || T[i - 1] === 4 || T[i + W] === 4 || T[i - W] === 4) { for (let yy = y - 2; yy <= y + 2; yy++) for (let xx = x - 2; xx <= x + 2; xx++) if (T[yy * W + xx] === 4) T[yy * W + xx] = 0; f.terrainDirty = true; break; } if (T[i]) break; } }
+      if (f.tick % 4 === 0) for (let t = 6; t < 38; t += 3) { const x = Math.floor(fx + c * t), y = Math.floor(fy + s * t); if (x >= 1 && x < W - 1 && y >= 1 && y < H - 1) { const T = f.terrain, i = y * W + x; if (T[i] === 4 || T[i + 1] === 4 || T[i - 1] === 4 || T[i + W] === 4 || T[i - W] === 4) { for (let yy = y - 2; yy <= y + 2; yy++) for (let xx = x - 2; xx <= x + 2; xx++) if (T[yy * W + xx] === 4) T[yy * W + xx] = 0; f.terrainDirty = true; break; } if (T[i]) break; } }
       p.ang = ang; break;
     }
     case 'drill': { const [ox, oy] = tip(b, p), x = ox + c * 5, y = oy + s * 5; if (sol(f, x, y)) carve(f, x, y, 4.5);

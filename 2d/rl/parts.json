@@ -41,7 +41,7 @@
   "cd": 0,
   "energy": 0,
   "drain": 0,
-  "shape": "",
+  "shape": "tall",
   "group": "structure"
  },
  {
@@ -56,7 +56,7 @@
   "cd": 0,
   "energy": 0,
   "drain": 0,
-  "shape": "",
+  "shape": "long",
   "group": "structure"
  },
  {
@@ -101,7 +101,7 @@
   "cd": 0,
   "energy": 0,
   "drain": 22,
-  "shape": "",
+  "shape": "long",
   "group": "move"
  },
  {
@@ -191,7 +191,7 @@
   "cd": 2.5,
   "energy": 10,
   "drain": 0,
-  "shape": "",
+  "shape": "long",
   "group": "shoot"
  },
  {
@@ -206,7 +206,7 @@
   "cd": 0,
   "energy": 0,
   "drain": 14,
-  "shape": "",
+  "shape": "long",
   "group": "melee"
  },
  {
@@ -266,7 +266,7 @@
   "cd": 4,
   "energy": 18,
   "drain": 0,
-  "shape": "",
+  "shape": "long",
   "group": "build"
  },
  {
@@ -281,7 +281,7 @@
   "cd": 2.5,
   "energy": 14,
   "drain": 0,
-  "shape": "",
+  "shape": "tall",
   "group": "build"
  },
  {
@@ -311,7 +311,7 @@
   "cd": 0,
   "energy": 0,
   "drain": 12,
-  "shape": "",
+  "shape": "big",
   "group": "defend"
  },
  {
@@ -326,7 +326,7 @@
   "cd": 0,
   "energy": 0,
   "drain": 0,
-  "shape": "",
+  "shape": "tall",
   "group": "power"
  }
 ]

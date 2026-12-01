@@ -21,7 +21,7 @@ function partShape(t, ox, oy) {
 }
 const SPR_UP = { glove: 1, grenade: 1, flamer: 1 };
 // drawn width and height of each cut-out, in arena units (a grid cell is 6)
-const SPR_WH = { balloon: [19, 19], core: [8.8, 8.8], lobber: [15, 15], thruster: [9.5, 9.5], girder: [9, 9], spike: [9, 9], plate: [7.5, 13.5], leg: [9, 14], scoop: [14, 12], battery: [8.6, 8.6], hook: [11, 11], flamer: [9, 9], icer: [9, 9] };
+const SPR_WH = { balloon: [19, 19], core: [8.8, 8.8], lobber: [15, 15], thruster: [14.5, 9], girder: [14.5, 8.6], armor: [8.4, 14.4], bubble: [14.5, 14.5], spike: [9, 9], plate: [7.5, 13.5], leg: [9, 14], scoop: [14, 12], battery: [8.6, 14.4], hook: [15, 10], flamer: [8.6, 15], icer: [9, 14.4], ballast: [14.4, 8.4] };
 const PART_TEX = { wheel: 'cap', leg: 'cork', frame: 'wood', girder: 'wood', scoop: 'wood', core: 'box' };
 // One part as a glued-on paper piece: its own slight tilt, a per-frame wobble, a soft shadow, a texture and a wash of its colour.
 function paperPart(b, p, x, y, t) {

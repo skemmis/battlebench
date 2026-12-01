@@ -431,17 +431,17 @@ fn fire(f: &mut Fight, bi: usize, pi: usize, ang: f64, pw: f64, u: Use) -> bool 
 
 fn hold(f: &mut Fight, bi: usize, pi: usize, ang: f64) {
     let fi = 1 - bi; let (c, s) = (ang.cos(), ang.sin()); let p = f.bots[bi].parts[pi]; let side = f.bots[bi].side as i32;
-    let in_cone = |x: f64, y: f64, range: f64, half: f64| -> f64 { let (dx, dy) = (x - p.wx, y - p.wy); let d = hyp(dx, dy); if d < range && d > 0.01 && (dx * c + dy * s) / d > half.cos() { d } else { -1.0 } };
+    let (fx, fy) = tip(&f.bots[bi], pi); let in_cone = |x: f64, y: f64, range: f64, half: f64| -> f64 { let (dx, dy) = (x - fx, y - fy); let d = hyp(dx, dy); if d < range && d > 0.01 && (dx * c + dy * s) / d > half.cos() { d } else { -1.0 } };
     match p.t {
         THRUSTER => { let b = &mut f.bots[bi]; imp(&mut b.b, c * 4000.0 * DT, s * 4000.0 * DT, p.wx, p.wy); }
         BUBBLE => f.bots[bi].shield_want = true,
         FLAMER => {
             let (mut best, mut bd) = (NONE, 1e9); if f.bots[fi].alive { for (qi, q) in f.bots[fi].parts.iter().enumerate() { if q.alive { let d = in_cone(q.wx, q.wy, 38.0, 0.4); if d >= 0.0 && d < bd { bd = d; best = qi; } } } }
             if best != NONE { damage(f, fi, best, 28.0 * DT, side); }
-            let mut own = NONE; for (qi, q) in f.bots[bi].parts.iter().enumerate() { if q.alive && qi != pi && in_cone(q.wx, q.wy, 38.0, 0.4) >= 0.0 { own = qi; break; } }
+            let mut own = NONE; for (qi, q) in f.bots[bi].parts.iter().enumerate() { if q.alive && qi != pi && q.root != pi && in_cone(q.wx, q.wy, 38.0, 0.4) >= 0.0 { own = qi; break; } }
             if own != NONE { damage(f, bi, own, 14.0 * DT, -1); } // its own part is in the flame
             for i in 0..f.props.len() { let q = f.props[i]; if q.alive && q.kind == 0 && in_cone(q.b.x, q.b.y, 38.0, 0.4) >= 0.0 { f.props[i].hp -= 20.0 * DT; if f.props[i].hp <= 0.0 { f.props[i].alive = false; f.booms.push(Boom { x: q.b.x, y: q.b.y, r: 20.0, d: 22.0, k: 2000.0, owner: side, delay: 0.0 }); } } }
-            if f.tick % 4 == 0 { let mut t = 6.0; while t < 38.0 { let (x, y) = ((p.wx + c * t).floor() as i32, (p.wy + s * t).floor() as i32);
+            if f.tick % 4 == 0 { let mut t = 6.0; while t < 38.0 { let (x, y) = ((fx + c * t).floor() as i32, (fy + s * t).floor() as i32);
                 if x >= 1 && x < W - 1 && y >= 1 && y < H - 1 { let tr = &mut f.terrain; let i = (y * W + x) as usize; let w = W as usize;
                     if tr[i] == 4 || tr[i + 1] == 4 || tr[i - 1] == 4 || tr[i + w] == 4 || tr[i - w] == 4 { for yy in y - 2..=y + 2 { for xx in x - 2..=x + 2 { let k = (yy * W + xx) as usize; if tr[k] == 4 { tr[k] = 0; } } } break; }
                     if tr[i] != 0 { break; } }
