@@ -1,0 +1,2 @@
+{ "name": "battlebench-2d", "private": true, "type": "module",
+  "scripts": { "test": "node scripts/test.mjs", "bench": "node scripts/bench.mjs", "league": "node scripts/league.mjs", "build": "node scripts/build.mjs" } }
