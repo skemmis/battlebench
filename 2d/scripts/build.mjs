@@ -2,7 +2,7 @@
 import { readFileSync, writeFileSync, mkdirSync, readdirSync, existsSync } from 'node:fs';
 const strip = s => s.replace(/^import .*$/gm, '').replace(/^export /gm, '');
 const tdir = new URL('../trained/', import.meta.url), trained = {};
-if (existsSync(tdir)) for (const fn of readdirSync(tdir)) if (fn.endsWith('.json')) { const t = JSON.parse(readFileSync(new URL(fn, tdir), 'utf8')); trained[t.base] = { base: t.base, gens: t.gens, theta: t.theta }; }
+if (existsSync(tdir) && !process.env.NO_TRAINED) for (const fn of readdirSync(tdir)) if (fn.endsWith('.json')) { const t = JSON.parse(readFileSync(new URL(fn, tdir), 'utf8')); trained[t.base] = { base: t.base, gens: t.gens, theta: t.theta }; }
 const js = 'globalThis.__TRAINED = ' + JSON.stringify(trained) + ';\n' + ['sim', 'bots', 'policy', 'viewer'].map(n => strip(readFileSync(new URL(`../src/${n}.js`, import.meta.url), 'utf8'))).join('\n');
 const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>BattleBench 2D</title>
 <style>body{margin:0;background:#16181d;color:#e8e8ea;font:14px/1.45 system-ui,sans-serif}main{max-width:1280px;margin:0 auto;padding:12px 16px}
