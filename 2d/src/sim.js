@@ -183,7 +183,7 @@ function genMap(f, forceType) {
   if (f.noHazards) { f.hazards = []; f.wind = 0; }
   const spot = () => { for (let k = 0; k < 20; k++) { const u = .08 + r() * .84, x = at(u) | 0; if (Math.abs(u - spawn[0]) > .07 && Math.abs(u - spawn[1]) > .07 && surf(x) < H - 20) return x; } return at(.5) | 0; };
   const prop = (kind, x) => {
-    const k = kind === 'keg' ? { r: 4.5, m: 5, hp: 8 } : { r: 8, m: 45, hp: 1e9 };
+    const k = kind === 'keg' ? { r: 4.5, m: 5, hp: 8 } : { r: 7, m: 14, hp: 1e9 };
     f.props.push({ kind, x, y: surf(x) - k.r - 1, vx: 0, vy: 0, a: 0, w: 0, m: k.m, I: k.m * k.r * k.r / 2, r: k.r, hp: k.hp, alive: true });
   };
   for (const h of f.hazards) {
@@ -209,7 +209,7 @@ function makeBot(f, build, side) {
     return { i, t: p.t, def, gx: side ? -p.x : p.x, gy: p.y, dir: side ? Math.PI - d : d, hp: def.hp, cd: 0, ammo: def.ammo || 0, hit: 0, touch: 0, on: false, alive: true, lx: 0, ly: 0, wx: 0, wy: 0 };
   });
   const b = { side, name: build.name || ('Bot ' + side), parts, core: parts.find(p => p.t === 'core'), x: 0, y: 0, vx: 0, vy: 0, a: 0, w: 0, m: 1, I: 1, m0: 1, I0: 1, rad: 1, cx: 0, cy: 0,
-    fuel: 100, fired: {}, rapid: 0, over: 0, picked: 0, shield: 0, shieldMax: 0, shieldOn: false, anchored: false, grounded: false, jumpCd: 0, padCd: 0, alive: true, cause: '', dirty: false, act: {}, err: null };
+    fuel: 100, fired: {}, rapid: 0, over: 0, picked: 0, shield: 0, shieldMax: 0, shieldOn: false, anchored: false, grounded: false, jumpCd: 0, padCd: 0, coyote: 0, alive: true, cause: '', dirty: false, act: {}, err: null };
   recompute(f, b, true);
   b.shield = b.shieldMax;
   let low = 0; for (const p of parts) low = Math.max(low, p.ly);
@@ -458,7 +458,8 @@ function stepBot(f, b) {
   // forces
   b.vy += GRAV * DT;
   if (gyros) { const tgt = isFinite(act.tilt) ? act.tilt : 0, want = 60 * wrap(tgt - b.a) - 10 * b.w; b.w += clamp(want * b.I0, -gyros * 150000, gyros * 150000) / b.I * DT; }
-  if (act.jump && legsDown && b.jumpCd <= 0) { const J = 2200 * legsDown / b.m; b.vx += Math.sin(b.a) * J; b.vy -= Math.cos(b.a) * J; b.jumpCd = 0.5; f.events.push({ e: 'hop', x: b.x, y: b.y }); }
+  if (b.grounded) b.coyote = 9; else if (b.coyote > 0) b.coyote--;
+  if (act.jump && (legsDown || b.coyote > 0) && b.jumpCd <= 0) { b.coyote = 0; const J = 2200 * legsDown / b.m, dj = clamp(+act.drive || 0, -1, 1) * 55; b.vx += Math.sin(b.a) * J + dj; b.vy -= Math.cos(b.a) * J + (legsDown ? 0 : 125); b.jumpCd = 0.5; f.events.push({ e: 'hop', x: b.x, y: b.y }); }
   zoneForces(f, b, 0.3);
   b.vx *= b.anchored ? 0.8 : 0.998; b.vy *= 0.999; b.w *= b.anchored ? 0.8 : 0.985;
   b.x += b.vx * DT; b.y += b.vy * DT; b.a = wrap(b.a + b.w * DT);
@@ -542,7 +543,7 @@ function stepProps(f) {
     if (!q.alive) continue;
     q.vy += GRAV * DT; zoneForces(f, q, 1); q.vx *= 0.998; q.w *= 0.995;
     q.x += q.vx * DT; q.y += q.vy * DT; q.a += q.w * DT;
-    for (let it = 0; it < 2; it++) hitTerrain(f, q, null, q.x, q.y, q.r, q.kind === 'boulder' ? 0.9 : 0.5, 0);
+    for (let it = 0; it < 2; it++) hitTerrain(f, q, null, q.x, q.y, q.r, q.kind === 'boulder' ? 0.4 : 0.5, 0);
     if (q.y > f.gooY || q.x < -40 || q.x > W + 40) q.alive = false;
     for (const b of f.bots) {
       if (!b.alive || Math.hypot(b.x - q.x, b.y - q.y) > b.rad + q.r) continue;

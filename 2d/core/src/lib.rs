@@ -47,7 +47,7 @@ impl Default for Act { fn default() -> Self { Act { drive: 0.0, jump: false, til
 pub struct Bot {
     pub side: usize, pub parts: Vec<Part>, pub core: usize, pub b: Body, pub m0: f64, pub i0: f64, pub rad: f64, pub cx: f64, pub cy: f64,
     pub fuel: f64, pub rapid: f64, pub over: f64, pub picked: i32, pub shield: f64, pub shield_max: f64, pub shield_on: bool, pub anchored: bool, pub grounded: bool,
-    pub jump_cd: f64, pub alive: bool, pub cause: u8, pub dirty: bool, anchor_want: bool, shield_want: bool, pub act: Act, pub fired: u32,
+    pub jump_cd: f64, pub coyote: i32, pub alive: bool, pub cause: u8, pub dirty: bool, anchor_want: bool, shield_want: bool, pub act: Act, pub fired: u32,
 }
 #[derive(Clone, Copy)]
 pub struct Prop { pub kind: u8, pub b: Body, pub r: f64, pub hp: f64, pub alive: bool } // kind 0 keg, 1 boulder
@@ -210,7 +210,7 @@ impl Fight {
         trunc(x0 + 0.5 * span) as f64
     }
     fn add_prop(&mut self, kind: u8, x: f64) {
-        let (r, m, hp) = if kind == 0 { (4.5, 5.0, 8.0) } else { (8.0, 45.0, 1e9) };
+        let (r, m, hp) = if kind == 0 { (4.5, 5.0, 8.0) } else { (7.0, 14.0, 1e9) };
         let y = self.surf(x) - r - 1.0;
         self.props.push(Prop { kind, b: Body { x, y, vx: 0.0, vy: 0.0, a: 0.0, w: 0.0, m, i: m * r * r / 2.0 }, r, hp, alive: true });
     }
@@ -220,7 +220,7 @@ impl Fight {
             Part { t: p.t, gx: if side == 1 { -p.x } else { p.x }, gy: p.y, dir: if side == 1 { PI - d } else { d }, hp: def.hp, cd: 0.0, ammo: def.ammo, hit: 0.0, touch: 0, on: false, alive: true, lx: 0.0, ly: 0.0, wx: 0.0, wy: 0.0 } }).collect();
         let core = parts.iter().position(|p| p.t == CORE).unwrap_or(0);
         let mut b = Bot { side, parts, core, b: Body { m: 1.0, i: 1.0, ..Default::default() }, m0: 1.0, i0: 1.0, rad: 1.0, cx: 0.0, cy: 0.0, fuel: 100.0, rapid: 0.0, over: 0.0, picked: 0, shield: 0.0, shield_max: 0.0,
-            shield_on: false, anchored: false, grounded: false, jump_cd: 0.0, alive: true, cause: 0, dirty: false, anchor_want: false, shield_want: false, act: Act::default(), fired: 0 };
+            shield_on: false, anchored: false, grounded: false, jump_cd: 0.0, coyote: 0, alive: true, cause: 0, dirty: false, anchor_want: false, shield_want: false, act: Act::default(), fired: 0 };
         recompute(&mut b, true); b.shield = b.shield_max;
         let mut low = 0.0f64; for p in &b.parts { low = low.max(p.ly); }
         b.b.x = self.spawn_x[side]; b.b.y = self.surf(b.b.x) - low - PR - 3.0;
@@ -465,8 +465,9 @@ fn step_bot(f: &mut Fight, bi: usize) {
       let k = if b.anchored { 6.0 } else { 1.0 }; b.b.m = b.m0 * k; b.b.i = b.i0 * k;
       b.b.vy += GRAV * DT;
       if gyros > 0 { let tgt = if b.act.tilt.is_finite() { b.act.tilt } else { 0.0 }; let want = 60.0 * wrap(tgt - b.b.a) - 10.0 * b.b.w; let g = gyros as f64; b.b.w += clamp(want * b.i0, -g * 150000.0, g * 150000.0) / b.b.i * DT; }
-      if b.act.jump && legs_down > 0 && b.jump_cd <= 0.0 { let j = 2200.0 * legs_down as f64 / b.b.m; b.b.vx += b.b.a.sin() * j; b.b.vy -= b.b.a.cos() * j; b.jump_cd = 0.5; }
-      drive = clamp(if b.act.drive.is_finite() { b.act.drive } else { 0.0 }, -1.0, 1.0); }
+      drive = clamp(if b.act.drive.is_finite() { b.act.drive } else { 0.0 }, -1.0, 1.0);
+      if b.grounded { b.coyote = 9; } else if b.coyote > 0 { b.coyote -= 1; }
+      if b.act.jump && (legs_down > 0 || b.coyote > 0) && b.jump_cd <= 0.0 { b.coyote = 0; let j = 2200.0 * legs_down as f64 / b.b.m; b.b.vx += b.b.a.sin() * j + drive * 55.0; b.b.vy -= b.b.a.cos() * j + if legs_down > 0 { 0.0 } else { 125.0 }; b.jump_cd = 0.5; } }
     { let (x, y) = (f.bots[bi].b.x, f.bots[bi].b.y); let (mut vx, mut vy) = (f.bots[bi].b.vx, f.bots[bi].b.vy); zone(f, x, y, &mut vx, &mut vy, 0.3); f.bots[bi].b.vx = vx; f.bots[bi].b.vy = vy; }
     { let b = &mut f.bots[bi]; let an = b.anchored;
       b.b.vx *= if an { 0.8 } else { 0.998 }; b.b.vy *= 0.999; b.b.w *= if an { 0.8 } else { 0.985 };
@@ -550,7 +551,7 @@ fn step_props(f: &mut Fight) {
         if !f.props[qi].alive { continue; }
         { let (x, y) = (f.props[qi].b.x, f.props[qi].b.y); let (mut vx, mut vy) = (f.props[qi].b.vx, f.props[qi].b.vy + GRAV * DT); zone(f, x, y, &mut vx, &mut vy, 1.0);
           let q = &mut f.props[qi]; q.b.vx = vx * 0.998; q.b.vy = vy; q.b.w *= 0.995; q.b.x += q.b.vx * DT; q.b.y += q.b.vy * DT; q.b.a += q.b.w * DT; }
-        for _ in 0..2 { let q = f.props[qi]; hit_terrain(&f.terrain, &f.dxs, &f.dys, &mut f.props[qi].b, q.b.x, q.b.y, q.r, if q.kind == 1 { 0.9 } else { 0.5 }, 0.0); }
+        for _ in 0..2 { let q = f.props[qi]; hit_terrain(&f.terrain, &f.dxs, &f.dys, &mut f.props[qi].b, q.b.x, q.b.y, q.r, if q.kind == 1 { 0.4 } else { 0.5 }, 0.0); }
         { let q = &mut f.props[qi]; if q.b.y > f.goo_y || q.b.x < -40.0 || q.b.x > (W + 40) as f64 { q.alive = false; } }
         for bi in 0..2 {
             let q = f.props[qi];

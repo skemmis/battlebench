@@ -28,11 +28,22 @@ const noGround = (w, x, y) => w.floor(x, (y === undefined ? 0 : y) - 14) > w.goo
 // Nearest power-up worth a detour: close, and at about the same height.
 function crateNear(me, w, R) { let b = null, bd = R; for (const c of w.crates) { const d = Math.abs(c.x - me.x); if (d < bd && Math.abs(c.y - me.y) < 30) { bd = d; b = c; } } return b; }
 // Drive toward tx but never off an edge. Detours for a nearby power-up.
-function go(me, w, tx, slack) {
+// Where to drive to reach tx. Also decides when to hop: over a gap that has land on the far side, or when driving but stuck
+// (a boulder, a crater wall, a step). The hop itself is added to the action by the wrapper at the bottom of this file.
+export function go(me, w, tx, slack) {
+  const st = (w.__nav || (w.__nav = [{ stuck: 0 }, { stuck: 0 }]))[me.side];
   const c = crateNear(me, w, 70); if (c && w.t < w.floodAt) { tx = c.x; slack = 1; }
-  if (Math.abs(me.vx) > 15 && me.grounded && noGround(w, me.x + me.vx * 0.5 + Math.sign(me.vx) * me.rad, me.y)) return -Math.sign(me.vx);
-  const dx = tx - me.x; if (Math.abs(dx) < (slack || 5)) return 0;
-  const d = Math.sign(dx); return noGround(w, me.x + d * (me.rad + 8), me.y) ? 0 : d;
+  const lands = d => { for (let r = 30; r <= 80; r += 10) { const x = me.x + d * (me.rad + r), fy = w.floor(x, me.y - 40); if (fy < me.y + 30 && fy < w.gooY - 8) return true; } return false; };
+  if (Math.abs(me.vx) > 15 && me.grounded && noGround(w, me.x + me.vx * 0.5 + Math.sign(me.vx) * me.rad, me.y)) {
+    const d = Math.sign(me.vx); if (d === Math.sign(tx - me.x) && lands(d)) { st.hop = true; return d; }
+    return -d;
+  }
+  const dx = tx - me.x; if (Math.abs(dx) < (slack || 5)) { st.stuck = 0; return 0; }
+  const d = Math.sign(dx);
+  if (noGround(w, me.x + d * (me.rad + 8), me.y)) { if (Math.abs(dx) > 40 && lands(d)) { st.hop = true; return d; } st.stuck = 0; return 0; }
+  // stuck = wanting to move but no real progress over the last 0.6 s
+  if (st.stuck === 0 || Math.abs(me.x - st.x0) > 7) { st.x0 = me.x; st.stuck = 1; } else if (++st.stuck > 6) { st.hop = !noGround(w, me.x + d * (me.rad + 45), me.y) && !noGround(w, me.x + d * (me.rad + 75), me.y); st.stuck = 0; }
+  return d;
 }
 function highGround(w, me) {
   let bx = me.x, by = 1e9;
@@ -178,3 +189,7 @@ export const ROSTER = [
     },
   },
 ];
+
+// Adds the hop that go() asked for to a program's action.
+export const withHop = inner => (me, foe, w, mem) => { const act = inner(me, foe, w, mem) || {}; const st = w.__nav && w.__nav[me.side]; if (st && st.hop) { st.hop = false; act.jump = true; } return act; };
+for (const b of ROSTER) b.program = withHop(b.program);
