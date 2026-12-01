@@ -35,14 +35,14 @@ export function go(me, w, tx, slack) {
   const c = crateNear(me, w, 70); if (c && w.t < w.floodAt) { tx = c.x; slack = 1; }
   const lands = d => { for (let r = 30; r <= 80; r += 10) { const x = me.x + d * (me.rad + r), fy = w.floor(x, me.y - 40); if (fy < me.y + 30 && fy < w.gooY - 8) return true; } return false; };
   if (Math.abs(me.vx) > 15 && me.grounded && noGround(w, me.x + me.vx * 0.5 + Math.sign(me.vx) * me.rad, me.y)) {
-    const d = Math.sign(me.vx); if (d === Math.sign(tx - me.x) && lands(d)) { st.hop = true; return d; }
+    const d = Math.sign(me.vx); if (d === Math.sign(tx - me.x) && lands(d)) { st.hop = 6; return d; }
     return -d;
   }
   const dx = tx - me.x; if (Math.abs(dx) < (slack || 5)) { st.stuck = 0; return 0; }
   const d = Math.sign(dx);
-  if (noGround(w, me.x + d * (me.rad + 8), me.y)) { if (Math.abs(dx) > 40 && lands(d)) { st.hop = true; return d; } st.stuck = 0; return 0; }
+  if (noGround(w, me.x + d * (me.rad + 8), me.y)) { if (Math.abs(dx) > 40 && lands(d)) { st.hop = 6; return d; } st.stuck = 0; return 0; }
   // stuck = wanting to move but no real progress over the last 0.6 s
-  if (st.stuck === 0 || Math.abs(me.x - st.x0) > 7) { st.x0 = me.x; st.stuck = 1; } else if (++st.stuck > 6) { st.hop = !noGround(w, me.x + d * (me.rad + 45), me.y) && !noGround(w, me.x + d * (me.rad + 75), me.y); st.stuck = 0; }
+  if (st.stuck === 0 || Math.abs(me.x - st.x0) > 7) { st.x0 = me.x; st.stuck = 1; } else if (++st.stuck > 6) { st.hop = !noGround(w, me.x + d * (me.rad + 45), me.y) && !noGround(w, me.x + d * (me.rad + 75), me.y) ? 1 : 0; st.stuck = 0; }
   return d;
 }
 function highGround(w, me) {
@@ -191,7 +191,7 @@ export const ROSTER = [
 ];
 
 // Adds the hop that go() asked for to a program's action.
-export const withHop = inner => (me, foe, w, mem) => { const act = inner(me, foe, w, mem) || {}; const st = w.__nav && w.__nav[me.side]; if (st) { if (st.hop) { st.hop = false; st.burn = 5; } if (st.burn > 0) { st.burn--; act.jump = true; } }
+export const withHop = inner => (me, foe, w, mem) => { const act = inner(me, foe, w, mem) || {}; const st = w.__nav && w.__nav[me.side]; if (st) { if (st.hop) { st.burn = st.hop; st.hop = 0; } if (st.burn > 0) { st.burn--; act.jump = true; } }
   // Recovery: nothing but goo below, so fly back toward the nearest land.
-  if (!me.grounded && me.fuel > 0 && w.floor(me.x, me.y) > w.gooY - 4) { let d = 0; for (let r = 10; r <= 200 && !d; r += 10) { if (w.floor(me.x - r, 0) < w.gooY - 8) d = -1; else if (w.floor(me.x + r, 0) < w.gooY - 8) d = 1; } if (d) { act.jump = true; act.drive = d; } } return act; };
+  if (!me.grounded && me.boosts > 0 && w.floor(me.x, me.y) > w.gooY - 4) { let d = 0; for (let r = 10; r <= 200 && !d; r += 10) { if (w.floor(me.x - r, 0) < w.gooY - 8) d = -1; else if (w.floor(me.x + r, 0) < w.gooY - 8) d = 1; } if (d) { act.jump = true; act.drive = d; } } return act; };
 for (const b of ROSTER) b.program = withHop(b.program);

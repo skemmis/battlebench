@@ -47,7 +47,7 @@ impl Default for Act { fn default() -> Self { Act { drive: 0.0, jump: false, til
 pub struct Bot {
     pub side: usize, pub parts: Vec<Part>, pub core: usize, pub b: Body, pub m0: f64, pub i0: f64, pub rad: f64, pub cx: f64, pub cy: f64,
     pub fuel: f64, pub rapid: f64, pub over: f64, pub picked: i32, pub shield: f64, pub shield_max: f64, pub shield_on: bool, pub anchored: bool, pub grounded: bool,
-    pub jump_cd: f64, pub coyote: i32, pub jet: bool, pub alive: bool, pub cause: u8, pub dirty: bool, anchor_want: bool, shield_want: bool, pub act: Act, pub fired: u32,
+    pub jump_cd: f64, pub coyote: i32, pub boosts: i32, pub boost_t: f64, pub alive: bool, pub cause: u8, pub dirty: bool, anchor_want: bool, shield_want: bool, pub act: Act, pub fired: u32,
 }
 #[derive(Clone, Copy)]
 pub struct Prop { pub kind: u8, pub b: Body, pub r: f64, pub hp: f64, pub alive: bool } // kind 0 keg, 1 boulder
@@ -220,7 +220,7 @@ impl Fight {
             Part { t: p.t, gx: if side == 1 { -p.x } else { p.x }, gy: p.y, dir: if side == 1 { PI - d } else { d }, hp: def.hp, cd: 0.0, ammo: def.ammo, hit: 0.0, touch: 0, on: false, alive: true, lx: 0.0, ly: 0.0, wx: 0.0, wy: 0.0 } }).collect();
         let core = parts.iter().position(|p| p.t == CORE).unwrap_or(0);
         let mut b = Bot { side, parts, core, b: Body { m: 1.0, i: 1.0, ..Default::default() }, m0: 1.0, i0: 1.0, rad: 1.0, cx: 0.0, cy: 0.0, fuel: 100.0, rapid: 0.0, over: 0.0, picked: 0, shield: 0.0, shield_max: 0.0,
-            shield_on: false, anchored: false, grounded: false, jump_cd: 0.0, coyote: 0, jet: false, alive: true, cause: 0, dirty: false, anchor_want: false, shield_want: false, act: Act::default(), fired: 0 };
+            shield_on: false, anchored: false, grounded: false, jump_cd: 0.0, coyote: 0, boosts: 2, boost_t: 0.0, alive: true, cause: 0, dirty: false, anchor_want: false, shield_want: false, act: Act::default(), fired: 0 };
         recompute(&mut b, true); b.shield = b.shield_max;
         let mut low = 0.0f64; for p in &b.parts { low = low.max(p.ly); }
         b.b.x = self.spawn_x[side]; b.b.y = self.surf(b.b.x) - low - PR - 3.0;
@@ -458,7 +458,7 @@ fn step_bot(f: &mut Fight, bi: usize) {
     }
     let drive;
     { let b = &mut f.bots[bi];
-      if !b.jet { b.fuel = 100f64.min(b.fuel + 12.0 * DT); }
+      b.fuel = 100f64.min(b.fuel + 12.0 * DT);
       b.shield_on = b.shield_want && b.shield > 0.0;
       b.shield = if b.shield_on { b.shield - 4.0 * DT } else { b.shield_max.min(b.shield + 5.0 * DT) };
       b.anchored = b.anchor_want && b.grounded;
@@ -468,8 +468,8 @@ fn step_bot(f: &mut Fight, bi: usize) {
       drive = clamp(if b.act.drive.is_finite() { b.act.drive } else { 0.0 }, -1.0, 1.0);
       if b.grounded { b.coyote = 9; } else if b.coyote > 0 { b.coyote -= 1; }
       if b.act.jump && (legs_down > 0 || b.coyote > 0) && b.jump_cd <= 0.0 { b.coyote = 0; let j = 2200.0 * legs_down as f64 / b.b.m; b.b.vx += b.b.a.sin() * j + drive * 55.0; b.b.vy -= b.b.a.cos() * j + if legs_down > 0 { 0.0 } else { 125.0 }; b.jump_cd = 0.5; }
-      b.jet = b.act.jump && b.jump_cd <= 0.35 && b.fuel > 0.0 && !b.anchored;
-      if b.jet { b.fuel -= 45.0 * DT; b.b.vy -= GRAV * 1.6 * DT; b.b.vx += drive * 140.0 * DT; b.b.w += (-14.0 * b.b.a - 5.0 * b.b.w) * DT; } }
+      else if b.act.jump && b.jump_cd <= 0.0 && b.boosts > 0 && !b.anchored { b.boosts -= 1; b.jump_cd = 0.45; b.b.vy = b.b.vy.min(40.0) - 150.0; b.b.vx += drive * 60.0; b.b.w = -4.0 * wrap(b.b.a); }
+      if b.grounded && b.boosts < 2 { b.boost_t += DT; if b.boost_t >= 1.5 { b.boosts += 1; b.boost_t = 0.0; } } }
     { let (x, y) = (f.bots[bi].b.x, f.bots[bi].b.y); let (mut vx, mut vy) = (f.bots[bi].b.vx, f.bots[bi].b.vy); zone(f, x, y, &mut vx, &mut vy, 0.3); f.bots[bi].b.vx = vx; f.bots[bi].b.vy = vy; }
     { let b = &mut f.bots[bi]; let an = b.anchored;
       b.b.vx *= if an { 0.8 } else { 0.998 }; b.b.vy *= 0.999; b.b.w *= if an { 0.8 } else { 0.985 };

@@ -3,7 +3,7 @@
 use crate::parts::*;
 use crate::*;
 
-pub const G: usize = 84; // global features
+pub const G: usize = 86; // global features
 pub const OWN_F: usize = 13;
 pub const FOE_F: usize = 8;
 pub const MAX_OBJ: usize = 24;
@@ -59,7 +59,7 @@ pub fn observe(f: &Fight, side: usize, glob: &mut [f32], own: &mut [f32], own_m:
         put((mx(b.b.x) / W as f64) as f32); put((b.b.y / H as f64) as f32); put(c1(sg * b.b.vx / 200.0)); put(c1(b.b.vy / 200.0));
         put((sg * b.b.a).sin() as f32); put(b.b.a.cos() as f32); put(c1(sg * b.b.w / 5.0));
         put((b.parts[b.core].hp.max(0.0) / 100.0) as f32); put(clamp1(b.m0 / 100.0, 0.0, 2.0)); put((b.fuel / 100.0) as f32); put((b.shield / 40.0) as f32); put((b.over / 35.0) as f32); put((b.rapid.max(0.0) / 7.0) as f32);
-        put(b.grounded as u8 as f32); put(b.anchored as u8 as f32); put((b.jump_cd.max(0.0) * 2.0) as f32); put(alive as f32);
+        put(b.grounded as u8 as f32); put(b.anchored as u8 as f32); put((b.jump_cd.max(0.0) * 2.0) as f32); put(b.boosts as f32 / 2.0); put(alive as f32);
         if i == 1 { put(c1(sg * (b.b.x - me.b.x) / 300.0)); put(c1((b.b.y - me.b.y) / 200.0)); }
     }
     let probe = |x: f64, y: f64, ry: f64| clamp1((floor_at(&f.terrain, x, y - 30.0) - ry) / 100.0, -1.0, 2.5);

@@ -1,7 +1,7 @@
 // What a learned policy sees: the same numbers, in the same order, as observe() in core/src/env.rs.
 // Everything is mirrored for side 1 so a policy always sees itself facing right.
 import { W, H, PARTS, MAP_TYPES, floorAt } from './sim.js';
-export const DIMS = { G: 84, MAXP: 35, OWN_F: 13, FOE_F: 8, MAX_OBJ: 24, OBJ_F: 7 };
+export const DIMS = { G: 86, MAXP: 35, OWN_F: 13, FOE_F: 8, MAX_OBJ: 24, OBJ_F: 7 };
 const RL_TYPE_ID = {}; Object.keys(PARTS).forEach((n, i) => { RL_TYPE_ID[n] = i; });
 const RL_SHELLS = ['shell', 'popcorn', 'grenade', 'bomblet', 'hook', 'flare', 'anvil'], RL_CRATES = ['health', 'ammo', 'rapid', 'shield'];
 const RL_TAU = Math.PI * 2, rlCl = (v, lo, hi) => v < lo ? lo : v > hi ? hi : v, rlC1 = v => rlCl(v, -1, 1);
@@ -19,7 +19,7 @@ export function observeRL(f, side) {
     let alive = 0; for (const p of b.parts) if (p.alive) alive++;
     put(mx(b.x) / W); put(b.y / H); put(rlC1(sg * b.vx / 200)); put(rlC1(b.vy / 200)); put(Math.sin(sg * b.a)); put(Math.cos(b.a)); put(rlC1(sg * b.w / 5));
     put(Math.max(b.core.hp, 0) / 100); put(rlCl(b.m0 / 100, 0, 2)); put(b.fuel / 100); put(b.shield / 40); put(b.over / 35); put(Math.max(b.rapid, 0) / 7);
-    put(b.grounded ? 1 : 0); put(b.anchored ? 1 : 0); put(Math.max(b.jumpCd, 0) * 2); put(alive / Math.max(b.parts.length, 1));
+    put(b.grounded ? 1 : 0); put(b.anchored ? 1 : 0); put(Math.max(b.jumpCd, 0) * 2); put(b.boosts / 2); put(alive / Math.max(b.parts.length, 1));
     if (i === 1) { put(rlC1(sg * (b.x - me.x) / 300)); put(rlC1((b.y - me.y) / 200)); }
   });
   const probe = (x, y, ry) => rlCl((floorAt(f, x, y - 30) - ry) / 100, -1, 2.5);
