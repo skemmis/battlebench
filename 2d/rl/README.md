@@ -1,3 +1,5 @@
+> **Out of date as of 2026-11-30.** The game rules changed (trimmed parts list, shared battery, bigger parts, 9 by 5 grid). The Rust core in `2d/core` and everything here still implement the old rules and need porting before any new training run. `scripts/parity*.mjs`, `scripts/evalleague.mjs`, `scripts/evalrl.mjs` and `scripts/train*.mjs` are stale for the same reason.
+
 # League training for BattleBench 2D
 
 One network learns to pilot any build by fighting itself and its own past versions.
