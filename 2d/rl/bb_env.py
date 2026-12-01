@@ -24,14 +24,17 @@ class BBEnv:
         lib.bb_add_build.restype = C.c_int
         for f in (lib.bb_free, lib.bb_reset, lib.bb_step, lib.bb_observe, lib.bb_state, lib.bb_terrain, lib.bb_dims, lib.bb_add_build):
             f.argtypes = None
-        d = np.zeros(12, np.int32); lib.bb_dims(_ptr(d, C.c_int))
-        (self.G, self.MAXP, self.OWN_F, self.FOE_F, self.MAX_OBJ, self.OBJ_F, self.ACT, self.AIM_BINS, self.POW_BINS, self.REW, self.N_PARTS, self.SKIP) = map(int, d)
+        d = np.zeros(16, np.int32); lib.bb_dims(_ptr(d, C.c_int))
+        (self.G, self.MAXP, self.OWN_F, self.FOE_F, self.MAX_OBJ, self.OBJ_F, self.ACT, self.AIM_BINS,
+         self.POW_BINS, self.REW, self.N_PARTS, self.SKIP, self.MAP_C, self.MAP_H, self.MAP_W, self.PRIV) = map(int, d)
         self.n, self.threads = n, threads or os.cpu_count() or 1
         self.h = C.c_void_p(lib.bb_new(C.c_int(n)))
         self.glob = np.zeros((n, 2, self.G), np.float32)
         self.own = np.zeros((n, 2, self.MAXP, self.OWN_F), np.float32); self.own_m = np.zeros((n, 2, self.MAXP), np.uint8)
         self.foe = np.zeros((n, 2, self.MAXP, self.FOE_F), np.float32); self.foe_m = np.zeros((n, 2, self.MAXP), np.uint8)
         self.obj = np.zeros((n, 2, self.MAX_OBJ, self.OBJ_F), np.float32); self.obj_m = np.zeros((n, 2, self.MAX_OBJ), np.uint8)
+        self.map = np.zeros((n, 2, self.MAP_C, self.MAP_H, self.MAP_W), np.float32)
+        self.priv = np.zeros((n, 2, self.PRIV), np.float32)
         self.rew = np.zeros((n, 2, self.REW), np.float32); self.done = np.zeros(n, np.uint8); self.info = np.zeros((n, 4), np.float32)
         self.builds = []
 
@@ -56,9 +59,12 @@ class BBEnv:
         return self.rew, self.done, self.info
 
     def observe(self):
-        self.lib.bb_observe(self.h, _ptr(self.glob, C.c_float), _ptr(self.own, C.c_float), _ptr(self.own_m, C.c_uint8), _ptr(self.foe, C.c_float), _ptr(self.foe_m, C.c_uint8),
-                            _ptr(self.obj, C.c_float), _ptr(self.obj_m, C.c_uint8), C.c_int(self.threads))
-        return self.glob, self.own, self.own_m, self.foe, self.foe_m, self.obj, self.obj_m
+        self.lib.bb_observe(
+            self.h, _ptr(self.glob, C.c_float), _ptr(self.own, C.c_float), _ptr(self.own_m, C.c_uint8),
+            _ptr(self.foe, C.c_float), _ptr(self.foe_m, C.c_uint8), _ptr(self.obj, C.c_float), _ptr(self.obj_m, C.c_uint8),
+            _ptr(self.map, C.c_float), _ptr(self.priv, C.c_float), C.c_int(self.threads),
+        )
+        return self.glob, self.own, self.own_m, self.foe, self.foe_m, self.obj, self.obj_m, self.map, self.priv
 
     def state(self, env):
         o = np.zeros(22, np.float64); self.lib.bb_state(self.h, C.c_int(env), _ptr(o, C.c_double)); return o

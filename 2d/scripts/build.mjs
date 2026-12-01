@@ -3,7 +3,7 @@ import { readFileSync, writeFileSync, mkdirSync, readdirSync, existsSync } from 
 import { PARTS } from '../src/sim.js';
 const strip = s => s.replace(/^import .*$/gm, '').replace(/^export /gm, '');
 const adir = new URL('../art/', import.meta.url), art = {};
-if (existsSync(adir) && !process.env.NO_ART) for (const fn of readdirSync(adir)) if ((fn.endsWith('.jpg') || fn.endsWith('.png')) && (!fn.startsWith('p_') || PARTS[fn.slice(2, -4)] || fn === 'p_chute.png')) art[fn.slice(0, -4)] = 'data:image/' + (fn.endsWith('.png') ? 'png' : 'jpeg') + ';base64,' + readFileSync(new URL(fn, adir)).toString('base64');
+if (existsSync(adir) && !process.env.NO_ART) for (const fn of readdirSync(adir)) if ((fn.endsWith('.jpg') || fn.endsWith('.png')) && (!fn.startsWith('p_') || PARTS[fn.slice(2, -4)] || fn === 'p_chute.png' || fn === 'p_keg.png' || fn === 'p_boulder.png')) art[fn.slice(0, -4)] = 'data:image/' + (fn.endsWith('.png') ? 'png' : 'jpeg') + ';base64,' + readFileSync(new URL(fn, adir)).toString('base64');
 const js = 'globalThis.__ART = ' + JSON.stringify(art) + ';\n' + ['sim', 'bots', 'viewer'].map(n => strip(readFileSync(new URL(`../src/${n}.js`, import.meta.url), 'utf8'))).join('\n');
 const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>BattleBench 2D</title>
 <style>body{margin:0;background:#16181d;color:#e8e8ea;font:14px/1.45 system-ui,sans-serif}main{max-width:1280px;margin:0 auto;padding:12px 16px}

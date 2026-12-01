@@ -24,7 +24,7 @@ export function rng(seed) {
 // drain: battery used per second while on. energy: battery used per shot. shape: big = 2 by 2, long = 2 cells along its facing,
 // tall = 2 cells across its facing, down = 2 cells downward. Structure parts are unlimited; a bot may carry at most MAX_SPECIAL others.
 export const PARTS = {
-  core:     { cost: 0,  mass: 3,   hp: 100, group: 'core', what: 'The brain, with a small battery and two booster kicks. Its 100 health is the health of the whole bot.' },
+  core:     { cost: 0,  mass: 3,   hp: 150, group: 'core', what: 'The brain, with a small battery and two booster kicks. Its 150 health is the health of the whole bot.' },
   // structure: as many as the grid and budget allow
   frame:    { cost: 1,  mass: 1,   hp: 30,  group: 'structure', what: 'Cheap light filler that joins parts.' },
   armor:    { cost: 3,  mass: 4,   hp: 60,  group: 'structure', shape: 'tall', what: 'Soaks up hits itself instead of the bot losing health, until it breaks off. Shields what sits behind it from blasts.' },
@@ -33,7 +33,7 @@ export const PARTS = {
   wheel:    { cost: 5,  mass: 1.5, hp: 35,  group: 'move', what: 'Drives along any surface it touches. More weight per wheel means slower.' },
   leg:      { cost: 5,  mass: 1.5, hp: 35,  group: 'move', shape: 'down', what: 'Walks slowly and hops high. Heavy bots hop lower.' },
   thruster: { cost: 7,  mass: 1.5, hp: 25,  group: 'move', mode: 'hold', drain: 22, dir: true, shape: 'long', what: 'Pushes where it points, from where it is mounted. Hungry for battery.' },
-  balloon:  { cost: 7,  mass: 0.6, hp: 14,  group: 'move', shape: 'big', what: 'Lifts 15 mass. Big, pops easily, and the wind pushes it.' },
+  balloon:  { cost: 7,  mass: 0.6, hp: 14,  group: 'move', shape: 'big', what: 'Lifts 15 mass. Big, pops easily (especially to fire), and the wind pushes it.' },
   gyro:     { cost: 5,  mass: 2,   hp: 30,  group: 'move', what: 'Holds the body firmly at any angle you ask for. Without one the core only leans gently upright.' },
   drill:    { cost: 7,  mass: 3,   hp: 50,  group: 'move', mode: 'hold', drain: 10, dir: true, shape: 'long', what: 'Chews through ground and whatever else is in front of it.' },
   // shooting
@@ -41,13 +41,13 @@ export const PARTS = {
   grenade:  { cost: 9,  mass: 2,   hp: 30,  group: 'shoot', mode: 'fire', cd: 2.5, energy: 14, dir: true, aim: true, what: 'Bounces, big blast after 2.5 s or on a bot.' },
   hook:     { cost: 7,  mass: 2,   hp: 30,  group: 'shoot', mode: 'fire', cd: 2.5, energy: 10, dir: true, aim: true, shape: 'long', what: 'Grappling hook. Yanks an enemy, keg, boulder or crate toward you, or pulls you toward the ground it bites.' },
   // hand to hand
-  flamer:   { cost: 8,  mass: 2,   hp: 30,  group: 'melee', mode: 'hold', drain: 14, dir: true, shape: 'long', what: 'Short flamethrower, fixed where it points. Steady damage up close, lights kegs, melts ice, and burns your own parts if they are in the way.' },
+  flamer:   { cost: 8,  mass: 2,   hp: 30,  group: 'melee', mode: 'hold', drain: 14, dir: true, shape: 'long', what: 'Short flamethrower, fixed where it points. Steady damage up close, pops balloons fast, lights kegs, melts ice, and burns your own parts if they are in the way.' },
   glove:    { cost: 7,  mass: 2,   hp: 40,  group: 'melee', mode: 'fire', cd: 1.2, energy: 7, dir: true, what: 'Close-range punch. Little damage, huge shove.' },
   spike:    { cost: 4,  mass: 1.5, hp: 50,  group: 'melee', what: 'Hurts on contact, more at speed.' },
   scoop:    { cost: 5,  mass: 2.5, hp: 50,  group: 'melee', shape: 'long', what: 'Wide wedge. Slides on ground and flips up whatever it touches.' },
   // building and defence
-  girder:   { cost: 6,  mass: 1.5, hp: 25,  group: 'build', mode: 'fire', cd: 4, energy: 18, free: true, shape: 'long', what: 'Places a beam of new ground: a bridge, a wall or a roof.' },
-  icer:     { cost: 6,  mass: 2,   hp: 30,  group: 'build', mode: 'fire', cd: 2.5, energy: 14, free: true, shape: 'tall', what: 'Freezes a wall of ice where you aim. Ice is slippery and shatters under fire.' },
+  girder:   { cost: 6,  mass: 1.5, hp: 25,  group: 'build', mode: 'fire', cd: 3, energy: 14, free: true, shape: 'long', what: 'Places an angled beam of new ground: aim ahead/down for a bridge or ramp, aim up for an angled roof.' },
+  icer:     { cost: 6,  mass: 2,   hp: 30,  group: 'build', mode: 'fire', cd: 2, energy: 11, free: true, shape: 'tall', what: 'Freezes an ice wall ahead, or aim down to freeze a slick skating patch on the floor. Ice shatters and melts under fire.' },
   plate:    { cost: 6,  mass: 3,   hp: 80,  group: 'defend', dir: true, shape: 'tall', what: 'Wide shield. Bounces shells back the way it faces and soaks hits like armor.' },
   bubble:   { cost: 8,  mass: 1.5, hp: 30,  group: 'defend', mode: 'hold', drain: 12, shape: 'big', what: 'Soaks up 40 damage for the whole bot. Takes 0.7 s to come up, and no weapon works while it is charging or up.' },
   battery:  { cost: 5,  mass: 3,   hp: 30,  group: 'power', shape: 'tall', what: 'Adds 50 to the shared battery and recharges it faster. Heavy.' },
@@ -262,8 +262,8 @@ function impulse(b, jx, jy, px, py) { b.vx += jx / b.m; b.vy += jy / b.m; b.w +=
 
 function damage(f, b, p, d, from) {
   if (p.root) p = p.root;
-  // One health bar: a hit on armor or a plate wears that piece down; a hit anywhere else comes off the bot's health.
-  if (p.t !== 'armor' && p.t !== 'plate') p = b.core;
+  // Armor, plates, and balloons take hits themselves until they break/pop. Hits on other limbs transfer 0.7x to the core; direct core hits deal 1.0x.
+  if (p.t !== 'armor' && p.t !== 'plate' && p.t !== 'balloon') { if (p.t !== 'core') d *= 0.7; p = b.core; }
   if (!p.alive || d <= 0 || !b.alive) return;
   if (b.shieldOn && b.shield > 0) { const a = Math.min(b.shield, d); b.shield -= a; d -= a; if (d <= 0) return; }
   p.hp -= d; if (from >= 0 && from !== b.side) f.dmg[from] += d;
@@ -350,7 +350,7 @@ function explode(f, x, y, R, D, K, owner) {
       if (!p.alive) continue;
       const fall = 1 - Math.hypot(p.wx - x, p.wy - y) / (R + PR); if (fall <= 0) continue;
       if (fall > best) { best = fall; bp = p; }
-      const r = p.root || p, k = fall * shade(b, p, x, y), soak = r.t === 'armor' || r.t === 'plate' ? r : b.core; if (k > soak.bl) soak.bl = k;
+      const r = p.root || p, k = fall * shade(b, p, x, y), soak = r.t === 'armor' || r.t === 'plate' || r.t === 'balloon' ? r : b.core; if (k > soak.bl) soak.bl = k;
     }
     for (const p of b.parts) if (p.bl > 0) { const k = p.bl; p.bl = 0; damage(f, b, p, D * k, owner); }
     if (bp) {
@@ -380,14 +380,28 @@ function fire(f, b, p, ang, pw, u, foe) {
     case 'grenade': shell('grenade', lobSpeed(pw), { fuse: 2.5 }); break;
     case 'hook': shell('hook', 380); break;
     case 'icer': {
-      const a = (typeof u === 'object' && isFinite(u.aim)) ? u.aim : (b.side ? Math.PI : 0), d = 16 + 20 * pw;
+      const a = (typeof u === 'object' && isFinite(u.aim)) ? u.aim : (b.side ? Math.PI : 0), d = 16 + 24 * pw;
       const gx = Math.round(b.x + Math.cos(a) * (b.rad + d)), gy = Math.round(b.y + Math.sin(a) * (b.rad + d)); let made = 0;
-      // the wall stands on the ground if there is ground just below where you aimed, otherwise it hangs where you put it
-      const base = floorAt(f, gx, gy - 15), top = base - gy < 110 ? base - 28 : gy - 14;
-      for (let x = gx - 4; x < gx + 4; x++) for (let y = top; y < top + 28; y++) {
-        if (x < 0 || x >= W || y < 0 || y >= H || f.terrain[y * W + x]) continue;
-        let free = true; for (const o of f.bots) if (o.alive && Math.abs(o.x - x) < o.rad + 2 && Math.abs(o.y - y) < o.rad + 2) for (const q of o.parts) if (q.alive && Math.abs(q.wx - x) < PR + 1 && Math.abs(q.wy - y) < PR + 1) { free = false; break; }
-        if (free) { f.terrain[y * W + x] = 4; made++; }
+      const base = floorAt(f, gx, gy - 15);
+      if (Math.sin(a) > 0.35 && base - gy < 110) {
+        // Aimed downward near ground: freeze a slick horizontal ice patch on the floor surface.
+        for (let x = gx - 16; x < gx + 16; x++) {
+          const fy = floorAt(f, x, base - 16); if (fy >= H) continue;
+          for (let y = fy - 2; y < fy + 4; y++) {
+            if (x < 0 || x >= W || y < 0 || y >= H) continue;
+            const t = f.terrain[y * W + x]; if (t === 2 || t === 4) continue;
+            let free = true; for (const o of f.bots) if (o.alive && Math.abs(o.x - x) < o.rad + 2 && Math.abs(o.y - y) < o.rad + 2) for (const q of o.parts) if (q.alive && Math.abs(q.wx - x) < PR + 1 && Math.abs(q.wy - y) < PR + 1) { free = false; break; }
+            if (free && (t === 1 || t === 3 || y >= fy - 1)) { f.terrain[y * W + x] = 4; made++; }
+          }
+        }
+      } else {
+        // Standing ice wall on the ground below the aim point (or floating if over a gap).
+        const top = base - gy < 110 ? base - 28 : gy - 14;
+        for (let x = gx - 4; x < gx + 4; x++) for (let y = top; y < top + 28; y++) {
+          if (x < 0 || x >= W || y < 0 || y >= H || f.terrain[y * W + x]) continue;
+          let free = true; for (const o of f.bots) if (o.alive && Math.abs(o.x - x) < o.rad + 2 && Math.abs(o.y - y) < o.rad + 2) for (const q of o.parts) if (q.alive && Math.abs(q.wx - x) < PR + 1 && Math.abs(q.wy - y) < PR + 1) { free = false; break; }
+          if (free) { f.terrain[y * W + x] = 4; made++; }
+        }
       }
       if (!made) return false;
       f.terrainDirty = true; f.events.push({ e: 'ice', x: gx, y: gy }); break;
@@ -403,7 +417,14 @@ function fire(f, b, p, ang, pw, u, foe) {
     case 'girder': {
       const a = (typeof u === 'object' && isFinite(u.aim)) ? u.aim : (b.side ? Math.PI : 0);
       const gx = Math.round(b.x + Math.cos(a) * 30), gy = Math.round(b.y + Math.sin(a) * 30);
-      for (let x = gx - 18; x < gx + 18; x++) for (let y = gy - 2; y < gy + 2; y++) {
+      // Aim up -> angled roof perpendicular to aim; aim ahead/down -> bridge or climbable ramp along aim.
+      let ba;
+      if (Math.sin(a) < -0.35) ba = a + Math.PI / 2;
+      else { const ca = Math.cos(a) >= 0 ? a : wrap(a - Math.PI); ba = clamp(ca, -0.55, 0.55); }
+      const bc = Math.cos(ba), bs = Math.sin(ba);
+      for (let ui = -36; ui <= 36; ui++) for (let vi = -3; vi <= 3; vi++) {
+        const u_ = ui * 0.5, v_ = vi * 0.5;
+        const x = Math.round(gx + u_ * bc - v_ * bs), y = Math.round(gy + u_ * bs + v_ * bc);
         if (x < 0 || x >= W || y < 0 || y >= H || f.terrain[y * W + x]) continue;
         let free = true; for (const o of f.bots) if (o.alive) for (const q of o.parts) if (q.alive && Math.abs(q.wx - x) < PR + 1 && Math.abs(q.wy - y) < PR + 1) free = false;
         if (free) f.terrain[y * W + x] = 3;
@@ -422,7 +443,7 @@ function hold(f, b, p, ang, foe) {
     case 'bubble': b.shieldWant = true; break;
     case 'flamer': {
       let best = null, bd = 1e9; if (foe.alive) for (const q of foe.parts) if (q.alive) { const d = inCone(q.wx, q.wy, 38, 0.4); if (d >= 0 && d < bd) { bd = d; best = q; } }
-      if (best) { damage(f, foe, best, 28 * DT, b.side); }
+      if (best) { damage(f, foe, best, (best.t === 'balloon' ? 56 : 28) * DT, b.side); }
       for (const q of b.parts) if (q.alive && q !== p && q.root !== p && inCone(q.wx, q.wy, 38, 0.4) >= 0) { damage(f, b, q, 14 * DT, -1); break; } // its own part is in the flame
       for (const q of f.props) if (q.alive && q.kind === 'keg' && inCone(q.x, q.y, 38, 0.4) >= 0) { q.hp -= 20 * DT; if (q.hp <= 0) { q.alive = false; f.booms.push({ x: q.x, y: q.y, R: 20, D: 22, K: 2000, owner: b.side, delay: 0 }); } }
       if (f.tick % 4 === 0) for (let t = 6; t < 38; t += 3) { const x = Math.floor(fx + c * t), y = Math.floor(fy + s * t); if (x >= 1 && x < W - 1 && y >= 1 && y < H - 1) { const T = f.terrain, i = y * W + x; if (T[i] === 4 || T[i + 1] === 4 || T[i - 1] === 4 || T[i + W] === 4 || T[i - W] === 4) { for (let yy = y - 2; yy <= y + 2; yy++) for (let xx = x - 2; xx <= x + 2; xx++) if (T[yy * W + xx] === 4) T[yy * W + xx] = 0; f.terrainDirty = true; break; } if (T[i]) break; } }
@@ -443,7 +464,7 @@ function stepBot(f, b) {
     if (!p.alive) continue;
     if (p.cd > 0) p.cd -= DT; if (p.hit > 0) p.hit -= DT;
     if (p.touch > 0) { p.touch--; if (p.t === 'leg') { const r = p.root || p; if (!r.dn) { r.dn = 1; legsDown++; } } }
-    if (p.t === 'balloon') { const fade = clamp((p.wy - 30) / 60, 0, 1); impulse(b, f.wind * 1.2 * DT, -3.75 * GRAV * fade * DT, p.wx, p.wy); }
+    if (p.t === 'balloon') { const fade = clamp((p.wy - 85) / 65, 0, 1); impulse(b, f.wind * 1.2 * DT, -3.75 * GRAV * fade * DT, p.wx, p.wy); }
     if (p.root) continue;
     if (p.t === 'gyro') gyros++;
     p.on = false;
@@ -632,7 +653,7 @@ export function step(f, actA, actB) {
     if (!sol(f, c.x, c.y + 4)) c.y += (c.drop ? 35 : 90) * DT; if (c.y > f.gooY) { c.dead = true; continue; }
     for (const b of f.bots) if (b.alive && Math.hypot(b.x - c.x, b.y - c.y) < b.rad + 6) {
       c.dead = true; f.events.push({ e: 'pickup', x: c.x, y: c.y, kind: c.kind, side: b.side }); b.picked++;
-      if (c.kind === 'health') { b.core.hp = Math.min(100, b.core.hp + 30); for (const p of b.parts) if (p.alive && p !== b.core) p.hp = Math.min(p.def.hp, p.hp + 15); }
+      if (c.kind === 'health') { b.core.hp = Math.min(PARTS.core.hp, b.core.hp + 45); for (const p of b.parts) if (p.alive && p !== b.core) p.hp = Math.min(p.def.hp, p.hp + 15); }
       if (c.kind === 'energy') { b.energy = b.energyMax; b.boosts = 2; }
       break;
     }

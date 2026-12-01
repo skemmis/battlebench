@@ -1,26 +1,32 @@
-> Ported to the trim-and-tidy rules on 2026-12-01 (22 parts, shared battery, bigger parts, 9 by 5 grid, one health bar, fixed flamethrower). `rl/parity.py` and `rl/parity_net.py` pass. `scripts/evalleague.mjs`, `scripts/evalrl.mjs` and `scripts/train*.mjs` have not been re-checked, and the page no longer bundles learned pilots.
+# League Training & Model-Build Benchmark for BattleBench 2D
 
-# League training for BattleBench 2D
+One generalist policy learns to pilot any legal bot build by fighting itself, past versions, dedicated Exploiters, and co-evolved builds. Then any candidate bot (e.g. designed by an LLM) can be benchmarked fairly with a short per-bot specialization burst.
 
-One network learns to pilot any build by fighting itself and its own past versions.
+## What's inside
 
-- `../core/` is the sim in Rust (a port of `../src/sim.js`), with a batched environment behind a C interface.
-- `bb_env.py` wraps it for Python. `parity.py` replays the same fights in the JS and Rust sims and compares them.
-- `model.py` is the policy: every part of the bot, every enemy part and every loose object is a token; a transformer
-  mixes them, a recurrent core carries memory, and each own part gets its own action head (use, aim, power).
-- `train.py` is recurrent PPO with a self-play league: half the fights against the current self, half against past
-  versions picked in proportion to how often the learner still loses to them. Bodies (the 8 starter builds plus random
-  legal builds), maps and hazards change every fight.
-- `export.py` writes a checkpoint as JSON; `../src/rlnet.js` runs it in the page. `parity_net.py` checks that the page's
-  observations and network outputs match training.
+- `../core/` — batched Rust simulator (parity-checked against `../src/sim.js`).
+- `bb_env.py` — Python ctypes wrapper (`glob`, `own`, `foe`, `obj`, 2D 4-channel `map` vision, and training-only `priv` critic features).
+- `model.py` — entity-attention transformer + 2D arena CNN + GRU core + valid-action masking + coupled `(aim -> power)` head + asymmetric privileged critic.
+- `train.py` — recurrent PPO with:
+  - **Main Agent** (self-play + PFSP over past versions and frozen Exploiters),
+  - **Main Exploiter** (trained solely to break Main, promoted into the league pool when strong, then reset),
+  - **Closed-loop Build Co-Evolution** (periodic Quality-Diversity mutations evaluated by the live RL pilot),
+  - **Clean reward schedule** (zero-sum pickups, shaping annealed to `0.0`).
+- `benchmark.py` — evaluates a folder of candidate bot JSONs (or the built-in roster) by starting from a trained generalist pilot, running a short per-bot specialization burst, and scoring against a frozen gauntlet + head-to-head round-robin.
+- `export.py` — writes a checkpoint's actor weights as JSON for `../src/rlnet.js`.
+- `parity.py` & `parity_net.py` — verify exact JS↔Rust simulator, observation, and policy parity.
 
-```
-./setup.sh                                                   # build, install, check
-.venv/bin/python train.py --name main --envs 512 --updates 3000   # add --resume to continue
+## Quick start (Apple Silicon Mac Mini or CUDA GPU)
+
+```bash
+./setup.sh
+
+# 1. Train the generalist league pilot (uses Apple Silicon MPS or CUDA automatically)
+.venv/bin/python train.py --name main --envs 512 --steps 128 --updates 3000   # add --resume to continue
+
+# 2. Export for the browser viewer
 .venv/bin/python export.py runs/main/latest.pt ../trained/league/main.json
-node ../scripts/evalleague.mjs                               # network vs hand-written vs does-nothing, per build
-node ../scripts/build.mjs                                    # page with "<Bot> (league)" entries
-```
 
-Progress is printed every 5 updates and logged to `runs/<name>/log.jsonl` (fight length, how fights end, damage, win
-rate against the pool, rating).
+# 3. Benchmark candidate bot JSONs (with fast per-bot RL specialization)
+.venv/bin/python benchmark.py --pilot runs/main/latest.pt --bots path/to/submissions/ --finetune-updates 60
+```

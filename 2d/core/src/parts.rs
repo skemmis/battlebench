@@ -26,7 +26,7 @@ pub const BUBBLE: u8 = 20;
 pub const BATTERY: u8 = 21;
 pub const N_PARTS: usize = 22;
 pub const PARTS: [PartDef; 22] = [
-    PartDef { cost: 0, mass: 3.0, hp: 100.0, mode: 0, cd: 0.0, energy: 0.0, drain: 0.0, dir: false, aim: false, free: false, shape: 0, group: 0 }, // core
+    PartDef { cost: 0, mass: 3.0, hp: 150.0, mode: 0, cd: 0.0, energy: 0.0, drain: 0.0, dir: false, aim: false, free: false, shape: 0, group: 0 }, // core
     PartDef { cost: 1, mass: 1.0, hp: 30.0, mode: 0, cd: 0.0, energy: 0.0, drain: 0.0, dir: false, aim: false, free: false, shape: 0, group: 1 }, // frame
     PartDef { cost: 3, mass: 4.0, hp: 60.0, mode: 0, cd: 0.0, energy: 0.0, drain: 0.0, dir: false, aim: false, free: false, shape: 3, group: 1 }, // armor
     PartDef { cost: 2, mass: 10.0, hp: 60.0, mode: 0, cd: 0.0, energy: 0.0, drain: 0.0, dir: false, aim: false, free: false, shape: 2, group: 1 }, // ballast
@@ -43,8 +43,8 @@ pub const PARTS: [PartDef; 22] = [
     PartDef { cost: 7, mass: 2.0, hp: 40.0, mode: 2, cd: 1.2, energy: 7.0, drain: 0.0, dir: true, aim: false, free: false, shape: 0, group: 4 }, // glove
     PartDef { cost: 4, mass: 1.5, hp: 50.0, mode: 0, cd: 0.0, energy: 0.0, drain: 0.0, dir: false, aim: false, free: false, shape: 0, group: 4 }, // spike
     PartDef { cost: 5, mass: 2.5, hp: 50.0, mode: 0, cd: 0.0, energy: 0.0, drain: 0.0, dir: false, aim: false, free: false, shape: 2, group: 4 }, // scoop
-    PartDef { cost: 6, mass: 1.5, hp: 25.0, mode: 2, cd: 4.0, energy: 18.0, drain: 0.0, dir: false, aim: false, free: true, shape: 2, group: 5 }, // girder
-    PartDef { cost: 6, mass: 2.0, hp: 30.0, mode: 2, cd: 2.5, energy: 14.0, drain: 0.0, dir: false, aim: false, free: true, shape: 3, group: 5 }, // icer
+    PartDef { cost: 6, mass: 1.5, hp: 25.0, mode: 2, cd: 3.0, energy: 14.0, drain: 0.0, dir: false, aim: false, free: true, shape: 2, group: 5 }, // girder
+    PartDef { cost: 6, mass: 2.0, hp: 30.0, mode: 2, cd: 2.0, energy: 11.0, drain: 0.0, dir: false, aim: false, free: true, shape: 3, group: 5 }, // icer
     PartDef { cost: 6, mass: 3.0, hp: 80.0, mode: 0, cd: 0.0, energy: 0.0, drain: 0.0, dir: true, aim: false, free: false, shape: 3, group: 6 }, // plate
     PartDef { cost: 8, mass: 1.5, hp: 30.0, mode: 1, cd: 0.0, energy: 0.0, drain: 12.0, dir: false, aim: false, free: false, shape: 1, group: 6 }, // bubble
     PartDef { cost: 5, mass: 3.0, hp: 30.0, mode: 0, cd: 0.0, energy: 0.0, drain: 0.0, dir: false, aim: false, free: false, shape: 3, group: 7 }, // battery

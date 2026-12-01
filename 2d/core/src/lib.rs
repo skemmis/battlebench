@@ -273,8 +273,8 @@ fn parts_world(b: &mut Bot) { let (c, s) = (b.b.a.cos(), b.b.a.sin()); let (x, y
 fn damage(f: &mut Fight, bi: usize, pi: usize, mut d: f64, from: i32) {
     let b = &mut f.bots[bi]; let mut pi = pi;
     if b.parts[pi].root != NONE { pi = b.parts[pi].root; }
-    // One health bar: armor and plates wear down themselves; a hit anywhere else comes off the bot's health.
-    if b.parts[pi].t != ARMOR && b.parts[pi].t != PLATE { pi = b.core; }
+    // Armor, plates, and balloons take hits themselves until they break/pop. Hits on other limbs transfer 0.7x to the core; direct core hits deal 1.0x.
+    if b.parts[pi].t != ARMOR && b.parts[pi].t != PLATE && b.parts[pi].t != BALLOON { if b.parts[pi].t != CORE { d *= 0.7; } pi = b.core; }
     if !b.parts[pi].alive || d <= 0.0 || !b.alive { return; }
     if b.shield_on && b.shield > 0.0 { let a = b.shield.min(d); b.shield -= a; d -= a; if d <= 0.0 { return; } }
     b.parts[pi].hp -= d; if from >= 0 && from as usize != b.side { f.dmg[from as usize] += d; }
@@ -367,7 +367,7 @@ fn explode(f: &mut Fight, x: f64, y: f64, r: f64, d: f64, k: f64, owner: i32) {
             let fall = 1.0 - hyp(p.wx - x, p.wy - y) / (r + PR); if fall <= 0.0 { continue; }
             if fall > best { best = fall; bp = pi; }
             let b = &mut f.bots[bi]; let rt = if p.root != NONE { p.root } else { pi }; let kk = fall * shade(b, pi, x, y);
-            let soak = if b.parts[rt].t == ARMOR || b.parts[rt].t == PLATE { rt } else { b.core }; if kk > b.parts[soak].bl { b.parts[soak].bl = kk; }
+            let soak = if b.parts[rt].t == ARMOR || b.parts[rt].t == PLATE || b.parts[rt].t == BALLOON { rt } else { b.core }; if kk > b.parts[soak].bl { b.parts[soak].bl = kk; }
         }
         for pi in 0..f.bots[bi].parts.len() { let kk = f.bots[bi].parts[pi].bl; if kk > 0.0 { f.bots[bi].parts[pi].bl = 0.0; damage(f, bi, pi, d * kk, owner); } }
         if bp != NONE {
@@ -397,15 +397,29 @@ fn fire(f: &mut Fight, bi: usize, pi: usize, ang: f64, pw: f64, u: Use) -> bool 
         GRENADE => shell(f, S_GRENADE, lob_speed(pw), 2.5),
         HOOK => shell(f, S_HOOK, 380.0, 0.0),
         ICER => {
-            let a = if u.aim.is_finite() { u.aim } else if side == 1 { PI } else { 0.0 }; let d = 16.0 + 20.0 * pw; let b = &f.bots[bi];
+            let a = if u.aim.is_finite() { u.aim } else if side == 1 { PI } else { 0.0 }; let d = 16.0 + 24.0 * pw; let b = &f.bots[bi];
             let gx = (b.b.x + a.cos() * (b.rad + d) + 0.5).floor() as i32; let gy = (b.b.y + a.sin() * (b.rad + d) + 0.5).floor() as i32; let mut made = 0;
-            let base = floor_at(&f.terrain, gx as f64, (gy - 15) as f64) as i32; let top = if base - gy < 110 { base - 28 } else { gy - 14 };
-            for x in gx - 4..gx + 4 { for y in top..top + 28 {
-                if x < 0 || x >= W || y < 0 || y >= H || f.terrain[(y * W + x) as usize] != 0 { continue; }
-                let mut free = true; let (xf, yf) = (x as f64, y as f64);
-                for o in &f.bots { if o.alive && (o.b.x - xf).abs() < o.rad + 2.0 && (o.b.y - yf).abs() < o.rad + 2.0 { for q in &o.parts { if q.alive && (q.wx - xf).abs() < PR + 1.0 && (q.wy - yf).abs() < PR + 1.0 { free = false; break; } } } }
-                if free { f.terrain[(y * W + x) as usize] = 4; made += 1; }
-            } }
+            let base = floor_at(&f.terrain, gx as f64, (gy - 15) as f64) as i32;
+            if a.sin() > 0.35 && base - gy < 110 {
+                for x in gx - 16..gx + 16 {
+                    let fy = floor_at(&f.terrain, x as f64, (base - 16) as f64) as i32; if fy >= H { continue; }
+                    for y in fy - 2..fy + 4 {
+                        if x < 0 || x >= W || y < 0 || y >= H { continue; }
+                        let t = f.terrain[(y * W + x) as usize]; if t == 2 || t == 4 { continue; }
+                        let mut free = true; let (xf, yf) = (x as f64, y as f64);
+                        for o in &f.bots { if o.alive && (o.b.x - xf).abs() < o.rad + 2.0 && (o.b.y - yf).abs() < o.rad + 2.0 { for q in &o.parts { if q.alive && (q.wx - xf).abs() < PR + 1.0 && (q.wy - yf).abs() < PR + 1.0 { free = false; break; } } } }
+                        if free && (t == 1 || t == 3 || y >= fy - 1) { f.terrain[(y * W + x) as usize] = 4; made += 1; }
+                    }
+                }
+            } else {
+                let top = if base - gy < 110 { base - 28 } else { gy - 14 };
+                for x in gx - 4..gx + 4 { for y in top..top + 28 {
+                    if x < 0 || x >= W || y < 0 || y >= H || f.terrain[(y * W + x) as usize] != 0 { continue; }
+                    let mut free = true; let (xf, yf) = (x as f64, y as f64);
+                    for o in &f.bots { if o.alive && (o.b.x - xf).abs() < o.rad + 2.0 && (o.b.y - yf).abs() < o.rad + 2.0 { for q in &o.parts { if q.alive && (q.wx - xf).abs() < PR + 1.0 && (q.wy - yf).abs() < PR + 1.0 { free = false; break; } } } }
+                    if free { f.terrain[(y * W + x) as usize] = 4; made += 1; }
+                } }
+            }
             if made == 0 { return false; }
         }
         GLOVE => {
@@ -418,7 +432,12 @@ fn fire(f: &mut Fight, bi: usize, pi: usize, ang: f64, pw: f64, u: Use) -> bool 
         GIRDER => {
             let a = if u.aim.is_finite() { u.aim } else if side == 1 { PI } else { 0.0 };
             let gx = (f.bots[bi].b.x + a.cos() * 30.0 + 0.5).floor() as i32; let gy = (f.bots[bi].b.y + a.sin() * 30.0 + 0.5).floor() as i32;
-            for x in gx - 18..gx + 18 { for y in gy - 2..gy + 2 {
+            let ba = if a.sin() < -0.35 { a + PI / 2.0 } else { let ca = if a.cos() >= 0.0 { a } else { wrap(a - PI) }; clamp(ca, -0.55, 0.55) };
+            let (bc, bs) = (ba.cos(), ba.sin());
+            for ui in -36..=36 { for vi in -3..=3 {
+                let (u_, v_) = (ui as f64 * 0.5, vi as f64 * 0.5);
+                let x = (gx as f64 + u_ * bc - v_ * bs + 0.5).floor() as i32;
+                let y = (gy as f64 + u_ * bs + v_ * bc + 0.5).floor() as i32;
                 if x < 0 || x >= W || y < 0 || y >= H || f.terrain[(y * W + x) as usize] != 0 { continue; }
                 let mut free = true; for o in &f.bots { if o.alive { for q in &o.parts { if q.alive && (q.wx - x as f64).abs() < PR + 1.0 && (q.wy - y as f64).abs() < PR + 1.0 { free = false; } } } }
                 if free { f.terrain[(y * W + x) as usize] = 3; }
@@ -437,7 +456,7 @@ fn hold(f: &mut Fight, bi: usize, pi: usize, ang: f64) {
         BUBBLE => f.bots[bi].shield_want = true,
         FLAMER => {
             let (mut best, mut bd) = (NONE, 1e9); if f.bots[fi].alive { for (qi, q) in f.bots[fi].parts.iter().enumerate() { if q.alive { let d = in_cone(q.wx, q.wy, 38.0, 0.4); if d >= 0.0 && d < bd { bd = d; best = qi; } } } }
-            if best != NONE { damage(f, fi, best, 28.0 * DT, side); }
+            if best != NONE { let dps = if f.bots[fi].parts[best].t == BALLOON { 56.0 } else { 28.0 }; damage(f, fi, best, dps * DT, side); }
             let mut own = NONE; for (qi, q) in f.bots[bi].parts.iter().enumerate() { if q.alive && qi != pi && q.root != pi && in_cone(q.wx, q.wy, 38.0, 0.4) >= 0.0 { own = qi; break; } }
             if own != NONE { damage(f, bi, own, 14.0 * DT, -1); } // its own part is in the flame
             for i in 0..f.props.len() { let q = f.props[i]; if q.alive && q.kind == 0 && in_cone(q.b.x, q.b.y, 38.0, 0.4) >= 0.0 { f.props[i].hp -= 20.0 * DT; if f.props[i].hp <= 0.0 { f.props[i].alive = false; f.booms.push(Boom { x: q.b.x, y: q.b.y, r: 20.0, d: 22.0, k: 2000.0, owner: side, delay: 0.0 }); } } }
@@ -468,7 +487,7 @@ fn step_bot(f: &mut Fight, bi: usize) {
           { let p = &mut b.parts[pi]; if p.cd > 0.0 { p.cd -= DT; } if p.hit > 0.0 { p.hit -= DT; } }
           if b.parts[pi].touch > 0 { b.parts[pi].touch -= 1; if b.parts[pi].t == LEG { let r = if b.parts[pi].root != NONE { b.parts[pi].root } else { pi }; if !b.parts[r].dn { b.parts[r].dn = true; legs_down += 1; } } }
           let p = b.parts[pi];
-          if p.t == BALLOON { let fade = clamp((p.wy - 30.0) / 60.0, 0.0, 1.0); imp(&mut b.b, wind * 1.2 * DT, -3.75 * GRAV * fade * DT, p.wx, p.wy); }
+          if p.t == BALLOON { let fade = clamp((p.wy - 85.0) / 65.0, 0.0, 1.0); imp(&mut b.b, wind * 1.2 * DT, -3.75 * GRAV * fade * DT, p.wx, p.wy); }
           if p.root != NONE { continue; }
           if p.t == GYRO { gyros += 1; }
           b.parts[pi].on = false; u = b.act.uses[pi]; }
@@ -642,7 +661,7 @@ pub fn step(f: &mut Fight) {
         for bi in 0..2 { let b = &mut f.bots[bi]; if b.alive && hyp(b.b.x - c.x, b.b.y - c.y) < b.rad + 6.0 {
             f.crates[ci].dead = true; b.picked += 1; let core = b.core;
             match c.kind {
-                0 => { b.parts[core].hp = 100f64.min(b.parts[core].hp + 30.0); for (i, p) in b.parts.iter_mut().enumerate() { if p.alive && i != core { p.hp = PARTS[p.t as usize].hp.min(p.hp + 15.0); } } }
+                0 => { b.parts[core].hp = PARTS[CORE as usize].hp.min(b.parts[core].hp + 45.0); for (i, p) in b.parts.iter_mut().enumerate() { if p.alive && i != core { p.hp = PARTS[p.t as usize].hp.min(p.hp + 15.0); } } }
                 _ => { b.energy = b.energy_max; b.boosts = 2; }
             }
             break; } }
