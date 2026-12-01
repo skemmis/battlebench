@@ -13,7 +13,7 @@ from model import Policy
 
 p = argparse.ArgumentParser()
 p.add_argument('--name', default='main'); p.add_argument('--envs', type=int, default=256); p.add_argument('--steps', type=int, default=64)
-p.add_argument('--updates', type=int, default=1000); p.add_argument('--epochs', type=int, default=3); p.add_argument('--minibatches', type=int, default=4)
+p.add_argument('--updates', type=int, default=1000); p.add_argument('--epochs', type=int, default=3); p.add_argument('--mb-seqs', type=int, default=32, help='fights-sides per gradient step; memory use scales with this times --steps')
 p.add_argument('--lr', type=float, default=3e-4); p.add_argument('--gamma', type=float, default=0.997); p.add_argument('--lam', type=float, default=0.95)
 p.add_argument('--clip', type=float, default=0.2); p.add_argument('--ent', type=float, default=0.01); p.add_argument('--vf', type=float, default=0.5)
 p.add_argument('--random-builds', type=int, default=120); p.add_argument('--self-frac', type=float, default=0.5); p.add_argument('--opp-slots', type=int, default=3)
@@ -139,7 +139,7 @@ while state['update'] < a.updates:
     net.train()
     for e in range(a.epochs):
         perm = cols[torch.randperm(len(cols), device=dev)]
-        for mb in perm.chunk(a.minibatches):
+        for mb in perm.split(a.mb_seqs):
             lp, en, v = net.evaluate({kk: vv[:, mb] for kk, vv in obs.items()}, h0[mb], firsts[:, mb], acts[:, mb])
             w = lmask[:, mb]; wn = w.sum().clamp(min=1.0); ratio = (lp - old_logp[:, mb]).exp(); ad = adv_n[:, mb]
             pl = -(torch.min(ratio * ad, ratio.clamp(1 - a.clip, 1 + a.clip) * ad) * w).sum() / wn
