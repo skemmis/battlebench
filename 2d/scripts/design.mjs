@@ -25,7 +25,7 @@ export function randomPile(r, movers) {
 }
 const fly = b => ({ name: b.name, parts: b.parts, program: genericPilot });
 
-if (mode !== 'ablate') {
+if (!import.meta.url.endsWith(process.argv[1].split('/').pop())) { /* imported for randomPile only */ } else if (mode !== 'ablate') {
   let idleWins = 0, idleN = 0; const per = [];
   for (const a of ROSTER) { let w = 0, n = 0; for (const b of ROSTER) for (let s = 1; s <= seeds; s++) { const idle = { name: b.name, parts: b.parts, program: () => ({}) }; const r = s % 2 ? runFight(a, idle, s) : runFight(idle, a, s); n++; if (r.winner === (s % 2 ? 1 : 0)) w++; } per.push(a.name + ' ' + pct(w, n)); idleWins += w; idleN += n; }
   console.log(`1. An idle bot wins ${pct(idleWins, idleN)} of ${idleN} fights. Lost to an idle bot, by attacker: ${per.join(', ')}`);
