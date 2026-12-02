@@ -4,12 +4,20 @@
 // Built on 6 pure mechanical primitives:
 //   Rigid shapes (core, beam, block, wedge, wheel) + 3 active joints (hinge, piston, spring) + Clamp/Gripper.
 // Zero HP bars. Win only by Ring-out (Core into goo) or 8s Immobilization Count-out.
+//
+// Solver architecture (Box2D-style split-impulse):
+//   - Substepped 240 Hz (4 substeps/frame) with 12 Sequential Impulse velocity iterations
+//   - Accumulated impulse clamping on contacts, friction, motors, and joint limits
+//   - Separate positional projection (NGS) after integration -> ZERO Baumgarte energy explosions
+//   - Clipped SAT manifold contact points -> clean torque lever arms when beams cross
+//   - Local shock-propagated joint stress & mechanical-fuse snapping -> dramatic single-limb breaks, never confetti
 
 export const W = 800, H = 450, HZ = 60, SUBSTEPS = 4, DT = 1 / (HZ * SUBSTEPS), GRAV = 420;
 export const DECIDE_EVERY = 3; // 20 Hz control decisions for responsive raw-force swings & walks
 export const MAX_PARTS = 24, MAX_WEIGHT = 260;
 const TAU = Math.PI * 2;
-const ITER = 10; // sequential impulse iterations per substep
+const ITER = 12;     // sequential impulse velocity iterations per substep
+const POS_ITER = 4;  // direct positional projection iterations (adds zero fake velocity!)
 
 export function wrap(a) { while (a > Math.PI) a -= TAU; while (a < -Math.PI) a += TAU; return a; }
 export const clamp = (v, lo, hi) => v < lo ? lo : v > hi ? hi : v;
@@ -25,17 +33,17 @@ export function rng(seed) {
 
 // Materials: real physical trade-offs (density, grip, bounce, joint strength)
 export const MATERIALS = {
-  wood:   { density: 0.0085, mu: 0.55, e: 0.22, strength: 1.0,  label: 'Cardboard & Popsicle Wood' },
-  iron:   { density: 0.0280, mu: 0.45, e: 0.12, strength: 1.85, label: 'Duct-Taped Iron Weight' },
-  rubber: { density: 0.0115, mu: 1.55, e: 0.55, strength: 0.90, label: 'Craft Foam & Rubber' },
+  wood:   { density: 0.0085, mu: 0.52, e: 0.14, strength: 1.0,  label: 'Cardboard & Popsicle Wood' },
+  iron:   { density: 0.0260, mu: 0.45, e: 0.10, strength: 1.75, label: 'Duct-Taped Iron Weight' },
+  rubber: { density: 0.0115, mu: 1.50, e: 0.35, strength: 0.92, label: 'Craft Foam & Rubber' },
 };
 
-// Joint specs (base break strength in net force/torque units)
+// Joint specs — grounded tabletop mechanical forces & break thresholds (velocity-capped inside SI loop)
 export const JOINT_TYPES = {
-  fixed:  { breakF: 260000, breakT: 8500000, controllable: false },
-  hinge:  { breakF: 220000, breakT: 7000000, controllable: true, maxTorque: 480000, maxSpeed: 13.5 },
-  piston: { breakF: 240000, breakT: 7600000, controllable: true, maxForce: 20000, maxSpeed: 210 },
-  spring: { breakF: 220000, breakT: 7000000, controllable: true, maxTorque: 260000, maxSpeed: 16.0, k: 220000, damp: 9500 },
+  fixed:  { breakF: 34000, breakT: 700000, controllable: false },
+  hinge:  { breakF: 30000, breakT: 620000, controllable: true, maxTorque: 195000, maxSpeed: 9.5 },
+  piston: { breakF: 34000, breakT: 700000, controllable: true, maxForce: 22000, maxSpeed: 145 },
+  spring: { breakF: 30000, breakT: 620000, controllable: true, maxTorque: 190000, maxSpeed: 13.5, k: 140000, damp: 6000 },
 };
 
 export const STAGE_TIERS = [
@@ -76,7 +84,6 @@ export function validateBuild(b) {
   }
   if (cores !== 1) errors.push('needs exactly 1 core');
   if (weight > MAX_WEIGHT) errors.push(`weight ${weight.toFixed(1)} exceeds ${MAX_WEIGHT}`);
-  // Check tree connectivity (no cycles, every part reaches core)
   if (cores === 1) {
     const core = b.parts.find(p => p.shape === 'core');
     for (const p of b.parts) {
@@ -93,11 +100,10 @@ export function validateBuild(b) {
   return { ok: errors.length === 0, errors, weight: +weight.toFixed(1), parts: b.parts.length };
 }
 
-// ----- Geometry helpers (convex polygons in world space) -----
+// ----- Geometry helpers (convex polygons in world space, CW winding in y-down coords) -----
 function localVerts(body) {
   if (body.shape === 'wedge') {
     const hw = body.hw, hh = body.hh, flip = body.flipX ? -1 : 1;
-    // Right-facing ramp by default: low nose at (+hw, +hh), tall vertical back at (-hw, -hh..+hh)
     if (flip > 0) return [[-hw, -hh], [hw, hh], [-hw, hh]];
     return [[hw, -hh], [hw, hh], [-hw, hh]];
   }
@@ -129,7 +135,7 @@ function computeBounds(b) {
   b.minX = x0; b.maxX = x1; b.minY = y0; b.maxY = y1;
 }
 
-// ----- Collision detection: Circle-Circle, Circle-Poly, Poly-Poly (SAT) -----
+// ----- Collision detection: Circle-Circle, Circle-Poly, Clipped SAT Poly-Poly -----
 function collideCircleCircle(A, B) {
   const dx = B.x - A.x, dy = B.y - A.y, rSum = A.r + B.r, d2 = dx * dx + dy * dy;
   if (d2 >= rSum * rSum) return null;
@@ -140,13 +146,11 @@ function collideCircleCircle(A, B) {
 
 function collideCirclePoly(C, P, flipNorm) {
   const vs = P.wv, n = vs.length;
-  let bestDist = -1e9, bestNx = 0, bestNy = 0, bestPx = C.x, bestPy = C.y, inside = true;
-  // Find closest feature on polygon to circle center
+  let bestDist = -1e9, bestNx = 0, bestNy = 0, inside = true;
   let minEdgeD2 = 1e18, cPx = 0, cPy = 0;
   for (let i = 0; i < n; i++) {
     const a = vs[i], b = vs[(i + 1) % n];
     const ex = b[0] - a[0], ey = b[1] - a[1], len = Math.hypot(ex, ey) || 1;
-    // Outward normal for CW polygon in y-down screen coordinates: (ey, -ex)
     const nx = ey / len, ny = -ex / len;
     const dist = (C.x - a[0]) * nx + (C.y - a[1]) * ny;
     if (dist > C.r) return null;
@@ -159,7 +163,6 @@ function collideCirclePoly(C, P, flipNorm) {
   }
   let nx, ny, depth, px, py;
   if (inside) {
-    // Normal points from P to C; we want A -> B
     nx = -bestNx; ny = -bestNy; depth = C.r - bestDist; px = C.x + nx * C.r; py = C.y + ny * C.r;
   } else {
     const d = Math.sqrt(minEdgeD2);
@@ -172,16 +175,6 @@ function collideCirclePoly(C, P, flipNorm) {
   return [{ nx, ny, depth, px, py }];
 }
 
-function polyAxes(vs) {
-  const axes = [], n = vs.length;
-  for (let i = 0; i < n; i++) {
-    const a = vs[i], b = vs[(i + 1) % n];
-    const ex = b[0] - a[0], ey = b[1] - a[1], l = Math.hypot(ex, ey) || 1;
-    axes.push([ey / l, -ex / l]); // outward normal for CW y-down polygon
-  }
-  return axes;
-}
-
 function project(vs, ax, ay) {
   let lo = 1e18, hi = -1e18;
   for (let i = 0; i < vs.length; i++) {
@@ -191,31 +184,94 @@ function project(vs, ax, ay) {
   return [lo, hi];
 }
 
+// Clip a 2-point segment against half-plane (p · n <= offset)
+function clipSegment(pts, nx, ny, offset) {
+  if (pts.length < 2) return pts;
+  const out = [];
+  const d0 = pts[0][0] * nx + pts[0][1] * ny - offset;
+  const d1 = pts[1][0] * nx + pts[1][1] * ny - offset;
+  if (d0 <= 0) out.push(pts[0]);
+  if (d1 <= 0) out.push(pts[1]);
+  if ((d0 < 0 && d1 > 0) || (d0 > 0 && d1 < 0)) {
+    const t = d0 / (d0 - d1);
+    out.push([pts[0][0] + t * (pts[1][0] - pts[0][0]), pts[0][1] + t * (pts[1][1] - pts[0][1])]);
+  }
+  return out;
+}
+
 function collidePolyPoly(A, B) {
   const va = A.wv, vb = B.wv;
-  const axesA = polyAxes(va), axesB = polyAxes(vb);
   let minOverlap = 1e18, bestNx = 0, bestNy = 0, refIsA = true;
-  for (const [ax, ay] of axesA) {
+  for (let i = 0; i < va.length; i++) {
+    const p1 = va[i], p2 = va[(i + 1) % va.length];
+    const ex = p2[0] - p1[0], ey = p2[1] - p1[1], l = Math.hypot(ex, ey) || 1;
+    const ax = ey / l, ay = -ex / l;
     const [a0, a1] = project(va, ax, ay), [b0, b1] = project(vb, ax, ay);
     const ov = Math.min(a1, b1) - Math.max(a0, b0);
     if (ov <= 0) return null;
     if (ov < minOverlap) { minOverlap = ov; bestNx = ax; bestNy = ay; refIsA = true; }
   }
-  for (const [ax, ay] of axesB) {
+  for (let i = 0; i < vb.length; i++) {
+    const p1 = vb[i], p2 = vb[(i + 1) % vb.length];
+    const ex = p2[0] - p1[0], ey = p2[1] - p1[1], l = Math.hypot(ex, ey) || 1;
+    const ax = ey / l, ay = -ex / l;
     const [a0, a1] = project(va, ax, ay), [b0, b1] = project(vb, ax, ay);
     const ov = Math.min(a1, b1) - Math.max(a0, b0);
     if (ov <= 0) return null;
     if (ov < minOverlap) { minOverlap = ov; bestNx = ax; bestNy = ay; refIsA = false; }
   }
-  // Ensure normal points from A to B
-  if ((B.x - A.x) * bestNx + (B.y - A.y) * bestNy < 0) { bestNx = -bestNx; bestNy = -bestNy; }
-  // Contact points: deepest vertices of incident polygon inside reference polygon (up to 2 contacts for flat stability!)
-  const inc = refIsA ? vb : va;
-  const dir = refIsA ? -1 : 1; // direction into reference polygon
-  const scored = inc.map(v => ({ v, p: v[0] * bestNx * dir + v[1] * bestNy * dir })).sort((x, y) => y.p - x.p);
-  const pts = [scored[0].v];
-  if (scored.length > 1 && scored[0].p - scored[1].p < 2.5) pts.push(scored[1].v);
-  return pts.map(p => ({ nx: bestNx, ny: bestNy, depth: minOverlap, px: p[0], py: p[1] }));
+
+  // Always orient collision normal (nx, ny) from A -> B
+  let nx = bestNx, ny = bestNy;
+  if ((B.x - A.x) * nx + (B.y - A.y) * ny < 0) { nx = -nx; ny = -ny; }
+
+  // Outward normal of the reference face points toward the incident polygon
+  const refV = refIsA ? va : vb, incV = refIsA ? vb : va;
+  const rnx = refIsA ? nx : -nx, rny = refIsA ? ny : -ny;
+
+  // Pick the edge on refV whose outward normal best aligns with (rnx, rny) (never the back face!)
+  let refIdx = 0, maxDot = -1e9;
+  for (let i = 0; i < refV.length; i++) {
+    const p1 = refV[i], p2 = refV[(i + 1) % refV.length];
+    const ex = p2[0] - p1[0], ey = p2[1] - p1[1], l = Math.hypot(ex, ey) || 1;
+    const dot = (ey / l) * rnx + (-ex / l) * rny;
+    if (dot > maxDot) { maxDot = dot; refIdx = i; }
+  }
+  const r1 = refV[refIdx], r2 = refV[(refIdx + 1) % refV.length];
+  let rx = r2[0] - r1[0], ry = r2[1] - r1[1];
+  const rLen = Math.hypot(rx, ry) || 1;
+  rx /= rLen; ry /= rLen;
+
+  // Find most anti-parallel edge on incident polygon
+  let incIdx = 0, minDot = 1e9;
+  for (let i = 0; i < incV.length; i++) {
+    const q1 = incV[i], q2 = incV[(i + 1) % incV.length];
+    const qx = q2[0] - q1[0], qy = q2[1] - q1[1], ql = Math.hypot(qx, qy) || 1;
+    const qnx = qy / ql, qny = -qx / ql;
+    const dot = qnx * rnx + qny * rny;
+    if (dot < minDot) { minDot = dot; incIdx = i; }
+  }
+  let seg = [incV[incIdx], incV[(incIdx + 1) % incV.length]];
+
+  // Clip incident edge against reference face side planes
+  const side1 = r1[0] * rx + r1[1] * ry;
+  const side2 = r2[0] * rx + r2[1] * ry;
+  seg = clipSegment(seg, -rx, -ry, -side1);
+  seg = clipSegment(seg, rx, ry, side2);
+  if (!seg.length) return null;
+
+  // Keep points behind reference face plane
+  const refOffset = r1[0] * rnx + r1[1] * rny;
+  const out = [];
+  for (const p of seg) {
+    const sep = (p[0] * rnx + p[1] * rny) - refOffset;
+    if (sep <= 0.35) out.push({ nx, ny, depth: Math.max(0.01, -sep), px: p[0], py: p[1] });
+  }
+  if (!out.length) {
+    const m = seg.length === 2 ? [(seg[0][0] + seg[1][0]) * 0.5, (seg[0][1] + seg[1][1]) * 0.5] : seg[0];
+    out.push({ nx, ny, depth: minOverlap, px: m[0], py: m[1] });
+  }
+  return out;
 }
 
 function detectCollision(A, B) {
@@ -232,8 +288,8 @@ function detectCollision(A, B) {
 function makeStaticBox(x, y, w, h, a = 0, label = 'stage') {
   const b = {
     id: label, static: true, shape: 'block', mat: 'wood', x, y, vx: 0, vy: 0, a, w: 0,
-    m: 0, invM: 0, I: 0, invI: 0, hw: w / 2, hh: h / 2, r: 0, mu: 0.85, e: 0.15,
-    side: -1, treeId: -1, flipX: false,
+    m: 0, invM: 0, I: 0, invI: 0, hw: w / 2, hh: h / 2, r: 0, mu: 0.85, e: 0.12,
+    side: -1, treeId: -1, flipX: false, impactHeat: 0,
   };
   b.lv = localVerts(b);
   computeBounds(b);
@@ -244,8 +300,8 @@ function makeBoulder(x, y, r = 13, id = 'boulder') {
   const m = Math.PI * r * r * 0.022;
   const b = {
     id, static: false, shape: 'circle', mat: 'iron', kind: 'boulder', x, y, vx: 0, vy: 0, a: 0, w: 0,
-    m, invM: 1 / m, I: 0.5 * m * r * r, invI: 1 / (0.5 * m * r * r), hw: r, hh: r, r, mu: 0.65, e: 0.25,
-    side: -1, treeId: -2,
+    m, invM: 1 / m, I: 0.5 * m * r * r, invI: 1 / (0.5 * m * r * r), hw: r, hh: r, r, mu: 0.65, e: 0.22,
+    side: -1, treeId: -2, impactHeat: 0,
   };
   computeBounds(b);
   return b;
@@ -257,29 +313,24 @@ function buildStage(f, tier) {
   f.spawnX = [250, W - 250];
   f.stageEdges = [95, W - 95];
   if (tier === 0) {
-    // Clean, forgiving flat cardboard tabletop sumo ring
     f.stage.push(makeStaticBox(W / 2, 348, 610, 56, 0, 'table'));
     f.stageEdges = [W / 2 - 305, W / 2 + 305];
     f.spawnX = [255, W - 255];
   } else if (tier === 1) {
-    // Gentle rolling central ridge
     f.stage.push(makeStaticBox(W / 2, 355, 620, 50, 0, 'base'));
     f.stage.push(makeStaticBox(W / 2 - 75, 326, 170, 22, -0.14, 'slopeL'));
     f.stage.push(makeStaticBox(W / 2 + 75, 326, 170, 22, 0.14, 'slopeR'));
     f.stageEdges = [W / 2 - 310, W / 2 + 310];
     f.spawnX = [220, W - 220];
   } else if (tier === 2) {
-    // Stepped pyramid arena
     f.stage.push(makeStaticBox(W / 2, 360, 630, 44, 0, 'base'));
     f.stage.push(makeStaticBox(W / 2, 330, 380, 26, 0, 'step1'));
     f.stage.push(makeStaticBox(W / 2, 304, 170, 26, 0, 'step2'));
-    // Gentle side ramps onto step1
     f.stage.push(makeStaticBox(W / 2 - 220, 336, 75, 14, -0.26, 'rampL'));
     f.stage.push(makeStaticBox(W / 2 + 220, 336, 75, 14, 0.26, 'rampR'));
     f.stageEdges = [W / 2 - 315, W / 2 + 315];
     f.spawnX = [175, W - 175];
   } else {
-    // Tier 3: Boulder Yard — gentle bowl with loose throwable papier-mache boulders!
     f.stage.push(makeStaticBox(W / 2, 354, 620, 50, 0, 'base'));
     f.stage.push(makeStaticBox(W / 2 - 245, 330, 140, 20, 0.12, 'lipL'));
     f.stage.push(makeStaticBox(W / 2 + 245, 330, 140, 20, -0.12, 'lipR'));
@@ -304,9 +355,8 @@ function spawnBot(f, build, side) {
   const sg = side === 0 ? 1 : -1;
   const byId = new Map();
   const bodies = [], joints = [], clamps = [];
-  const baseTreeId = side + 1; // 1 for blue, 2 for red
+  const baseTreeId = side + 1;
 
-  // Topological order from core outward
   const coreDef = build.parts.find(p => p.shape === 'core');
   const ordered = [coreDef];
   const added = new Set([coreDef.id]);
@@ -328,12 +378,12 @@ function spawnBot(f, build, side) {
     else if (shape === 'clamp') { hw = 11; hh = 8; I = m * (hw * hw * 4 + hh * hh * 4) / 12; }
     else { hw = clamp(def.w || 36, 10, 120) / 2; hh = clamp(def.h || 10, 6, 48) / 2; I = m * (hw * hw * 4 + hh * hh * 4) / 12; }
 
-    let x = 0, y = 0, a = 0;
     const body = {
       id: def.id, partId: def.id, static: false, shape, mat: matName,
-      x, y, vx: 0, vy: 0, a, w: 0, m, invM: 1 / m, I: Math.max(I, 40), invI: 1 / Math.max(I, 40),
+      x: 0, y: 0, vx: 0, vy: 0, a: 0, w: 0, m, invM: 1 / m, I: Math.max(I, 60), invI: 1 / Math.max(I, 60),
       hw, hh, r, mu: mat.mu, e: mat.e, side, treeId: baseTreeId, flipX: side === 1,
       def, alive: true, detached: false, clampedJoint: null, clampOn: false,
+      impactHeat: 0, impactPeak: 0,
     };
     if (shape !== 'wheel' && shape !== 'circle') body.lv = localVerts(body);
 
@@ -341,7 +391,6 @@ function spawnBot(f, build, side) {
       body.x = 0; body.y = 0; body.a = 0;
     } else {
       const parent = byId.get(def.parent);
-      // Mirror attachment coordinates and angles cleanly for side 1!
       const pax = sg * (def.ax || 0), pay = def.ay || 0;
       const bax = sg * (def.bx || 0), bay = def.by || 0;
       const relAng = sg * ((def.angle || 0) * Math.PI / 180);
@@ -367,12 +416,11 @@ function spawnBot(f, build, side) {
         k: def.k || jSpec.k || 0, damp: def.damp || jSpec.damp || 0,
         maxTorque: (def.torque || 1) * (jSpec.maxTorque || 0),
         maxForce: (def.force || 1) * (jSpec.maxForce || 0),
-        maxSpeed: jSpec.maxSpeed || 14,
+        maxSpeed: (def.speed || 1) * (jSpec.maxSpeed || 10),
         breakF: jSpec.breakF * strMult,
         breakT: jSpec.breakT * strMult,
         wear: 0, stress: 0, broken: false, input: 0,
-        // warm-start impulses
-        jx: 0, jy: 0, jt: 0,
+        sumJx: 0, sumJy: 0, sumJt: 0, jMot: 0, jLim: 0,
       };
       joints.push(j);
       body.parentJoint = j;
@@ -382,16 +430,14 @@ function spawnBot(f, build, side) {
     if (shape === 'clamp') clamps.push(body);
   }
 
-  // Place entire bot cleanly above stage surface at spawnX[side]
   let lowY = -1e9;
   for (const b of bodies) { computeBounds(b); lowY = Math.max(lowY, b.maxY); }
   const sx = f.spawnX[side];
   const groundY = stageTopY(f, sx);
-  const dy = groundY - lowY - 3;
+  const dy = groundY - lowY - 2;
   for (const b of bodies) { b.x += sx; b.y += dy; computeBounds(b); f.bodies.push(b); }
   for (const j of joints) f.joints.push(j);
 
-  // Optional carried boulder pre-latched in a clamp (e.g., Trebuchet!)
   for (const cl of clamps) {
     if (cl.def.carry === 'boulder') {
       const [cx, cy] = toWorld(cl, sg * 12, 0);
@@ -411,24 +457,22 @@ function spawnBot(f, build, side) {
     initMass: bodies.reduce((s, b) => s + b.m, 0),
     alive: true, cause: '', act: {}, mem: {},
     stillT: 0, anchorX: core.x, anchorY: core.y,
-    hitT: -9,
+    hitT: -9, lastSnapT: -9,
   };
 }
 
 function makeClampJoint(cl, target) {
-  // Local anchor on target at clamp's world tip
   const c = Math.cos(-target.a), s = Math.sin(-target.a);
   const dx = cl.x - target.x, dy = cl.y - target.y;
   const bx = dx * c - dy * s, by = dx * s + dy * c;
   return {
     id: cl.id + '_grab', type: 'clamp', A: cl, B: target, side: cl.side,
     ax: 0, ay: 0, bx, by, refAngle: wrap(target.a - cl.a),
-    breakF: 180000, breakT: 5200000, wear: 0, stress: 0, broken: false, input: 0,
-    jx: 0, jy: 0, jt: 0,
+    breakF: 48000, breakT: 1400000, wear: 0, stress: 0, broken: false, input: 0,
+    sumJx: 0, sumJy: 0, sumJt: 0, jMot: 0, jLim: 0,
   };
 }
 
-// Recompute connectivity after any joint snaps so severed subtrees become loose physical debris!
 function updateDetached(f, bot) {
   const reach = new Set([bot.core]);
   let changed = true;
@@ -443,136 +487,306 @@ function updateDetached(f, bot) {
   for (const b of bot.bodies) {
     if (!reach.has(b) && !b.detached) {
       b.detached = true;
-      b.treeId = -(100 + f.nextDebrisId++); // now collides with everything, including former bot!
+      b.treeId = -(100 + f.nextDebrisId++);
       if (b.clampedJoint && !b.clampedJoint.broken) { b.clampedJoint.broken = true; b.clampedJoint = null; }
     }
   }
 }
 
-// ----- Physics Step (Substepped Sequential Impulse Solver) -----
+// ----- Box2D-Style Split-Impulse Velocity & Position Solvers -----
 function applyImpulse(B, jx, jy, rx, ry) {
   if (B.invM === 0) return;
   B.vx += jx * B.invM; B.vy += jy * B.invM; B.w += (rx * jy - ry * jx) * B.invI;
 }
 
-function solveContact(A, B, ct, f) {
-  const { nx, ny, depth, px, py } = ct;
+function prepContact(A, B, ct, f) {
+  const { nx, ny, px, py } = ct;
   const raX = px - A.x, raY = py - A.y, rbX = px - B.x, rbY = py - B.y;
   const rvx = (B.vx - B.w * rbY) - (A.vx - A.w * raY);
   const rvy = (B.vy + B.w * rbX) - (A.vy + A.w * raX);
-  const vn = rvx * nx + rvy * ny;
+  const vn0 = rvx * nx + rvy * ny;
   const rnA = raX * ny - raY * nx, rnB = rbX * ny - rbY * nx;
-  const kN = A.invM + B.invM + rnA * rnA * A.invI + rnB * rnB * B.invI;
-  if (kN <= 1e-12) return;
+  const tx = -ny, ty = nx;
+  const rtA = raX * ty - raY * tx, rtB = rbX * ty - rbY * tx;
+  ct.raX = raX; ct.raY = raY; ct.rbX = rbX; ct.rbY = rbY;
+  ct.kN = A.invM + B.invM + rnA * rnA * A.invI + rnB * rnB * B.invI;
+  ct.kT = A.invM + B.invM + rtA * rtA * A.invI + rtB * rtB * B.invI;
+  ct.mu = Math.sqrt(A.mu * B.mu);
+  // Restitution bias computed ONCE (no Baumgarte velocity explosion!)
+  ct.bias = vn0 < -65 ? -Math.min(A.e, B.e) * vn0 : 0;
+  ct.jn = 0; ct.jt = 0; ct.vn0 = vn0;
 
-  const slop = 0.25, baum = 0.28 * Math.max(0, depth - slop) / DT;
-  const rest = vn < -45 ? Math.min(A.e, B.e) : 0;
-  let jn = (-(1 + rest) * vn + baum) / kN;
-  if (jn < 0) jn = 0;
-  if (jn > 0) {
-    applyImpulse(A, -jn * nx, -jn * ny, raX, raY);
-    applyImpulse(B, jn * nx, jn * ny, rbX, rbY);
-    if (vn < -75 && A.side !== B.side) {
-      if (A.side >= 0 && (!B.static || vn < -180)) f.bots[A.side].hitT = f.t;
-      if (B.side >= 0 && (!A.static || vn < -180)) f.bots[B.side].hitT = f.t;
-      if (vn < -95 && f.sparkCd <= 0) {
-        f.sparkCd = 0.05;
-        f.events.push({ e: 'spark', x: px, y: py, mag: Math.min(1, -vn / 240) });
+  if (vn0 < -55 && A.side !== B.side) {
+    const enemyHit = !A.static && !B.static;
+    const hardSlam = vn0 < -150;
+    if (enemyHit || hardSlam) {
+      if (A.side >= 0) f.bots[A.side].hitT = f.t;
+      if (B.side >= 0) f.bots[B.side].hitT = f.t;
+      if (vn0 < -90 && f.sparkCd <= 0) {
+        f.sparkCd = 0.06;
+        f.events.push({ e: 'spark', x: px, y: py, mag: Math.min(1, -vn0 / 260) });
       }
     }
   }
-  // Friction impulse
+}
+
+function solveContactVel(A, B, ct) {
+  if (ct.kN <= 1e-12) return;
+  const { nx, ny, raX, raY, rbX, rbY } = ct;
+  const rvx = (B.vx - B.w * rbY) - (A.vx - A.w * raY);
+  const rvy = (B.vy + B.w * rbX) - (A.vy + A.w * raX);
+  const vn = rvx * nx + rvy * ny;
+  let djn = (-vn + ct.bias) / ct.kN;
+  const oldJn = ct.jn;
+  ct.jn = Math.max(0, oldJn + djn);
+  djn = ct.jn - oldJn;
+  if (djn !== 0) {
+    applyImpulse(A, -djn * nx, -djn * ny, raX, raY);
+    applyImpulse(B, djn * nx, djn * ny, rbX, rbY);
+  }
+  if (ct.kT <= 1e-12) return;
   const tx = -ny, ty = nx;
   const rvx2 = (B.vx - B.w * rbY) - (A.vx - A.w * raY);
   const rvy2 = (B.vy + B.w * rbX) - (A.vy + A.w * raX);
   const vt = rvx2 * tx + rvy2 * ty;
-  const rtA = raX * ty - raY * tx, rtB = rbX * ty - rbY * tx;
-  const kT = A.invM + B.invM + rtA * rtA * A.invI + rtB * rtB * B.invI;
-  if (kT <= 1e-12) return;
-  const mu = Math.sqrt(A.mu * B.mu);
-  const jt = clamp(-vt / kT, -mu * jn, mu * jn);
-  applyImpulse(A, -jt * tx, -jt * ty, raX, raY);
-  applyImpulse(B, jt * tx, jt * ty, rbX, rbY);
+  let djt = -vt / ct.kT;
+  const maxF = ct.mu * ct.jn;
+  const oldJt = ct.jt;
+  ct.jt = clamp(oldJt + djt, -maxF, maxF);
+  djt = ct.jt - oldJt;
+  if (djt !== 0) {
+    applyImpulse(A, -djt * tx, -djt * ty, raX, raY);
+    applyImpulse(B, djt * tx, djt * ty, rbX, rbY);
+  }
 }
 
-function solveJoint(j, f) {
+function solveJointVel(j) {
   if (j.broken) return;
   const A = j.A, B = j.B;
   const [pax, pay] = toWorld(A, j.ax, j.ay);
   const [pbx, pby] = toWorld(B, j.bx, j.by);
   const raX = pax - A.x, raY = pay - A.y, rbX = pbx - B.x, rbY = pby - B.y;
 
-  let linImp = 0, angImp = 0;
-
   if (j.type === 'piston') {
     const ca = Math.cos(A.a), sa = Math.sin(A.a);
     const ux = j.axisX * ca - j.axisY * sa, uy = j.axisX * sa + j.axisY * ca;
     const px = -uy, py = ux;
     const dx = pbx - pax, dy = pby - pay;
-    const perpErr = dx * px + dy * py;
     const axPos = dx * ux + dy * uy;
     const rvx = (B.vx - B.w * rbY) - (A.vx - A.w * raY);
     const rvy = (B.vy + B.w * rbX) - (A.vy + A.w * raX);
+
+    // 1. Perpendicular rail lock (pure velocity + tiny capped bias)
     const rpA = raX * py - raY * px, rpB = rbX * py - rbY * px;
     const kP = A.invM + B.invM + rpA * rpA * A.invI + rpB * rpB * B.invI;
     if (kP > 1e-12) {
       const vp = rvx * px + rvy * py;
-      const jp = -(vp + 0.35 * perpErr / DT) / kP;
+      const perpErr = dx * px + dy * py;
+      const bias = clamp(0.06 * perpErr / DT, -25, 25);
+      const jp = -(vp + bias) / kP;
       applyImpulse(A, -jp * px, -jp * py, raX, raY);
       applyImpulse(B, jp * px, jp * py, rbX, rbY);
       j.sumJx += jp * px; j.sumJy += jp * py;
     }
+
+    // 2. Integrated axial motor (solved INSIDE SI loop -> smooth, grounded push!)
     const ruA = raX * uy - raY * ux, ruB = rbX * uy - rbY * ux;
     const kU = A.invM + B.invM + ruA * ruA * A.invI + ruB * ruB * B.invI;
-    if (kU > 1e-12 && (axPos < j.minLen || axPos > j.maxLen)) {
-      const rvx2 = (B.vx - B.w * rbY) - (A.vx - A.w * raY);
-      const rvy2 = (B.vy + B.w * rbX) - (A.vy + A.w * raX);
-      const vu = rvx2 * ux + rvy2 * uy;
-      const err = axPos < j.minLen ? axPos - j.minLen : axPos - j.maxLen;
-      let ju = -(vu + 0.32 * err / DT) / kU;
-      if (axPos < j.minLen && ju < 0) ju = 0;
-      if (axPos > j.maxLen && ju > 0) ju = 0;
-      applyImpulse(A, -ju * ux, -ju * uy, raX, raY);
-      applyImpulse(B, ju * ux, ju * uy, rbX, rbY);
-      j.sumJx += ju * ux; j.sumJy += ju * uy;
+    if (kU > 1e-12) {
+      const u = clamp(j.input || 0, -1, 1);
+      if (u !== 0 && !A.detached && !B.detached) {
+        const rvxM = (B.vx - B.w * rbY) - (A.vx - A.w * raY);
+        const rvyM = (B.vy + B.w * rbX) - (A.vy + A.w * raX);
+        const vu = rvxM * ux + rvyM * uy;
+        const targetV = u * j.maxSpeed;
+        const maxImp = Math.abs(u) * j.maxForce * DT;
+        const old = j.jMot;
+        j.jMot = clamp(old + (targetV - vu) / kU, -maxImp, maxImp);
+        const djm = j.jMot - old;
+        applyImpulse(A, -djm * ux, -djm * uy, raX, raY);
+        applyImpulse(B, djm * ux, djm * uy, rbX, rbY);
+      }
+
+      // 3. Axial travel limits (accumulated impulse -> zero bounce explosion)
+      if (axPos < j.minLen || axPos > j.maxLen) {
+        const rvx2 = (B.vx - B.w * rbY) - (A.vx - A.w * raY);
+        const rvy2 = (B.vy + B.w * rbX) - (A.vy + A.w * raX);
+        const vu = rvx2 * ux + rvy2 * uy;
+        const dju = -vu / kU;
+        const old = j.jLim;
+        j.jLim = axPos < j.minLen ? Math.max(0, old + dju) : Math.min(0, old + dju);
+        const apply = j.jLim - old;
+        if (apply !== 0) {
+          applyImpulse(A, -apply * ux, -apply * uy, raX, raY);
+          applyImpulse(B, apply * ux, apply * uy, rbX, rbY);
+          j.sumJx += apply * ux; j.sumJy += apply * uy;
+        }
+      }
     }
+
+    // 4. Angular lock along piston rail
     const kAng = A.invI + B.invI;
     if (kAng > 1e-12) {
       const aErr = wrap((B.a - A.a) - j.refAngle);
-      const jAng = -((B.w - A.w) + 0.35 * aErr / DT) / kAng;
+      const aBias = clamp(0.06 * aErr / DT, -1.2, 1.2);
+      const jAng = -((B.w - A.w) + aBias) / kAng;
       A.w -= jAng * A.invI; B.w += jAng * B.invI;
       j.sumJt += jAng;
     }
-  } else {
-    const k11 = A.invM + B.invM + raY * raY * A.invI + rbY * rbY * B.invI;
-    const k22 = A.invM + B.invM + raX * raX * A.invI + rbX * rbX * B.invI;
-    const k12 = -raX * raY * A.invI - rbX * rbY * B.invI;
-    const det = k11 * k22 - k12 * k12;
-    if (det > 1e-12) {
-      const rvx = (B.vx - B.w * rbY) - (A.vx - A.w * raY);
-      const rvy = (B.vy + B.w * rbX) - (A.vy + A.w * raX);
-      const ex = (pbx - pax) * 0.35 / DT, ey = (pby - pay) * 0.35 / DT;
-      const bx_ = -(rvx + ex), by_ = -(rvy + ey);
-      const jx = (k22 * bx_ - k12 * by_) / det;
-      const jy = (-k12 * bx_ + k11 * by_) / det;
-      applyImpulse(A, -jx, -jy, raX, raY);
-      applyImpulse(B, jx, jy, rbX, rbY);
-      j.sumJx += jx; j.sumJy += jy;
+    return;
+  }
+
+  // Point-to-point anchor constraint (fixed, hinge, spring, clamp)
+  const k11 = A.invM + B.invM + raY * raY * A.invI + rbY * rbY * B.invI;
+  const k22 = A.invM + B.invM + raX * raX * A.invI + rbX * rbX * B.invI;
+  const k12 = -raX * raY * A.invI - rbX * rbY * B.invI;
+  const det = k11 * k22 - k12 * k12;
+  if (det > 1e-12) {
+    const rvx = (B.vx - B.w * rbY) - (A.vx - A.w * raY);
+    const rvy = (B.vy + B.w * rbX) - (A.vy + A.w * raX);
+    // Tiny velocity bias only (position correction does the heavy lifting with zero fake energy!)
+    const cap = j.type === 'clamp' ? 18 : 26;
+    const ex = clamp((pbx - pax) * 0.06 / DT, -cap, cap);
+    const ey = clamp((pby - pay) * 0.06 / DT, -cap, cap);
+    const bx_ = -(rvx + ex), by_ = -(rvy + ey);
+    let jx = (k22 * bx_ - k12 * by_) / det;
+    let jy = (-k12 * bx_ + k11 * by_) / det;
+    // Clamp grip has finite holding strength so it feels physical, never an infinite-force bomb
+    if (j.type === 'clamp') {
+      const lim = 55000 * DT;
+      const mag = Math.hypot(jx, jy);
+      if (mag > lim) { jx *= lim / mag; jy *= lim / mag; }
+    }
+    applyImpulse(A, -jx, -jy, raX, raY);
+    applyImpulse(B, jx, jy, rbX, rbY);
+    j.sumJx += jx; j.sumJy += jy;
+  }
+
+  // Angular constraint + integrated hinge/spring motor
+  const kAng = A.invI + B.invI;
+  if (kAng > 1e-12) {
+    const rel = wrap((B.a - A.a) - j.refAngle);
+    if (j.type === 'fixed' || j.type === 'clamp') {
+      const aBias = clamp(0.06 * rel / DT, -1.2, 1.2);
+      let jAng = -((B.w - A.w) + aBias) / kAng;
+      if (j.type === 'clamp') jAng = clamp(jAng, -900000 * DT, 900000 * DT);
+      A.w -= jAng * A.invI; B.w += jAng * B.invI;
+      j.sumJt += jAng;
+    } else {
+      // Motorized hinge or spring solved INSIDE SI loop!
+      const u = clamp(j.input || 0, -1, 1);
+      if (!A.detached && !B.detached && u !== 0) {
+        const targetW = u * j.maxSpeed;
+        const maxImp = Math.abs(u) * j.maxTorque * DT;
+        const old = j.jMot;
+        j.jMot = clamp(old + (targetW - (B.w - A.w)) / kAng, -maxImp, maxImp);
+        const djm = j.jMot - old;
+        A.w -= djm * A.invI; B.w += djm * B.invI;
+      }
+      // Angular stops (accumulated impulse -> crisp clunk, no violent rebound)
+      if (j.minA != null && j.maxA != null) {
+        if (rel < j.minA) {
+          const djl = -(B.w - A.w) / kAng;
+          const old = j.jLim;
+          j.jLim = Math.max(0, old + djl);
+          const apply = j.jLim - old;
+          if (apply !== 0) { A.w -= apply * A.invI; B.w += apply * B.invI; j.sumJt += apply; }
+        } else if (rel > j.maxA) {
+          const djl = -(B.w - A.w) / kAng;
+          const old = j.jLim;
+          j.jLim = Math.min(0, old + djl);
+          const apply = j.jLim - old;
+          if (apply !== 0) { A.w -= apply * A.invI; B.w += apply * B.invI; j.sumJt += apply; }
+        }
+      }
+    }
+  }
+}
+
+// Direct Positional Projection (adds ZERO kinetic energy — completely eliminates Baumgarte explosions!)
+function solvePositions(f, contacts) {
+  // 1. Separate overlapping contacts directly in position space
+  for (let i = 0; i < contacts.length; i++) {
+    const [A, B, ct] = contacts[i];
+    const corr = Math.min(2.2, Math.max(0, ct.depth - 0.35) * 0.28);
+    if (corr <= 0) continue;
+    const invSum = A.invM + B.invM;
+    if (invSum <= 1e-12) continue;
+    const s = corr / invSum;
+    A.x -= ct.nx * s * A.invM; A.y -= ct.ny * s * A.invM;
+    B.x += ct.nx * s * B.invM; B.y += ct.ny * s * B.invM;
+    // Refresh remaining depth approximately for next pos iter
+    ct.depth = Math.max(0, ct.depth - corr);
+  }
+
+  // 2. Pull drifted joints tightly back together in position space
+  for (let i = 0; i < f.joints.length; i++) {
+    const j = f.joints[i];
+    if (j.broken) continue;
+    const A = j.A, B = j.B;
+    const [pax, pay] = toWorld(A, j.ax, j.ay);
+    const [pbx, pby] = toWorld(B, j.bx, j.by);
+    const invSum = A.invM + B.invM;
+
+    if (j.type === 'piston') {
+      const ca = Math.cos(A.a), sa = Math.sin(A.a);
+      const ux = j.axisX * ca - j.axisY * sa, uy = j.axisX * sa + j.axisY * ca;
+      const px = -uy, py = ux;
+      const dx = pbx - pax, dy = pby - pay;
+      const perpErr = clamp(dx * px + dy * py, -4, 4) * 0.55;
+      if (invSum > 1e-12) {
+        const s = perpErr / invSum;
+        A.x += px * s * A.invM; A.y += py * s * A.invM;
+        B.x -= px * s * B.invM; B.y -= py * s * B.invM;
+      }
+      const axPos = dx * ux + dy * uy;
+      let axErr = 0;
+      if (axPos < j.minLen) axErr = axPos - j.minLen;
+      else if (axPos > j.maxLen) axErr = axPos - j.maxLen;
+      if (axErr !== 0 && invSum > 1e-12) {
+        const s = clamp(axErr, -4, 4) * 0.5 / invSum;
+        A.x += ux * s * A.invM; A.y += uy * s * A.invM;
+        B.x -= ux * s * B.invM; B.y -= uy * s * B.invM;
+      }
+      const kAng = A.invI + B.invI;
+      if (kAng > 1e-12) {
+        const aErr = clamp(wrap((B.a - A.a) - j.refAngle), -0.25, 0.25) * 0.55;
+        A.a = wrap(A.a + aErr * A.invI / kAng);
+        B.a = wrap(B.a - aErr * B.invI / kAng);
+      }
+      continue;
+    }
+
+    const dx = clamp(pbx - pax, -6, 6) * (j.type === 'clamp' ? 0.35 : 0.65);
+    const dy = clamp(pby - pay, -6, 6) * (j.type === 'clamp' ? 0.35 : 0.65);
+    if (invSum > 1e-12) {
+      const raX = pax - A.x, raY = pay - A.y, rbX = pbx - B.x, rbY = pby - B.y;
+      const k11 = A.invM + B.invM + raY * raY * A.invI + rbY * rbY * B.invI;
+      const k22 = A.invM + B.invM + raX * raX * A.invI + rbX * rbX * B.invI;
+      const k12 = -raX * raY * A.invI - rbX * rbY * B.invI;
+      const det = k11 * k22 - k12 * k12;
+      if (det > 1e-12) {
+        const lx = (k22 * dx - k12 * dy) / det;
+        const ly = (-k12 * dx + k11 * dy) / det;
+        A.x += lx * A.invM; A.y += ly * A.invM; A.a = wrap(A.a + (raX * ly - raY * lx) * A.invI);
+        B.x -= lx * B.invM; B.y -= ly * B.invM; B.a = wrap(B.a - (rbX * ly - rbY * lx) * B.invI);
+      }
     }
     const kAng = A.invI + B.invI;
     if (kAng > 1e-12) {
       const rel = wrap((B.a - A.a) - j.refAngle);
       if (j.type === 'fixed' || j.type === 'clamp') {
-        const jAng = -((B.w - A.w) + 0.35 * rel / DT) / kAng;
-        A.w -= jAng * A.invI; B.w += jAng * B.invI;
-        j.sumJt += jAng;
+        const aErr = clamp(rel, -0.25, 0.25) * (j.type === 'clamp' ? 0.3 : 0.6);
+        A.a = wrap(A.a + aErr * A.invI / kAng);
+        B.a = wrap(B.a - aErr * B.invI / kAng);
       } else if (j.minA != null && j.maxA != null) {
-        if (rel < j.minA) {
-          const jAng = Math.max(0, -((B.w - A.w) + 0.3 * (rel - j.minA) / DT) / kAng);
-          A.w -= jAng * A.invI; B.w += jAng * B.invI; j.sumJt += jAng;
-        } else if (rel > j.maxA) {
-          const jAng = Math.min(0, -((B.w - A.w) + 0.3 * (rel - j.maxA) / DT) / kAng);
-          A.w -= jAng * A.invI; B.w += jAng * B.invI; j.sumJt += jAng;
+        let aErr = 0;
+        if (rel < j.minA) aErr = rel - j.minA;
+        else if (rel > j.maxA) aErr = rel - j.maxA;
+        if (aErr !== 0) {
+          const c = clamp(aErr, -0.25, 0.25) * 0.5;
+          A.a = wrap(A.a + c * A.invI / kAng);
+          B.a = wrap(B.a - c * B.invI / kAng);
         }
       }
     }
@@ -583,45 +797,21 @@ function stepSub(f) {
   for (const b of f.bodies) {
     if (b.static) continue;
     b.vy += GRAV * DT;
-    b.vx *= 0.9994; b.vy *= 0.9994; b.w *= 0.998;
-    b.hitImp = 0;
+    b.vx *= 0.9992; b.vy *= 0.9992; b.w *= 0.997;
+    b.impactHeat *= 0.96;
+    b.impactPeak = 0;
   }
 
+  // Spring passive restoring torque (gentle, clamped so springs feel springy, never explosive)
   for (const j of f.joints) {
     if (j.broken) continue;
-    j.sumJx = 0; j.sumJy = 0; j.sumJt = 0;
-    const A = j.A, B = j.B;
-    if (A.detached || B.detached) continue;
-    const u = clamp(j.input || 0, -1, 1);
-    if (j.type === 'hinge') {
-      const relW = B.w - A.w;
-      let tau = u * j.maxTorque;
-      if (u > 0 && relW > j.maxSpeed) tau = 0;
-      if (u < 0 && relW < -j.maxSpeed) tau = 0;
-      if (u !== 0) {
-        A.w -= tau * DT * A.invI;
-        B.w += tau * DT * B.invI;
-      }
-    } else if (j.type === 'spring') {
-      const relA = wrap((B.a - A.a) - j.restAngle);
-      const relW = B.w - A.w;
-      const totalTau = -j.k * relA - j.damp * relW + u * j.maxTorque;
-      A.w -= totalTau * DT * A.invI;
-      B.w += totalTau * DT * B.invI;
-    } else if (j.type === 'piston') {
-      if (u !== 0) {
-        const ca = Math.cos(A.a), sa = Math.sin(A.a);
-        const ux = j.axisX * ca - j.axisY * sa, uy = j.axisX * sa + j.axisY * ca;
-        const [pax, pay] = toWorld(A, j.ax, j.ay), [pbx, pby] = toWorld(B, j.bx, j.by);
-        const rvx = (B.vx - B.w * (pby - B.y)) - (A.vx - A.w * (pay - A.y));
-        const rvy = (B.vy + B.w * (pbx - B.x)) - (A.vy + A.w * (pax - A.x));
-        const vu = rvx * ux + rvy * uy;
-        let force = u * j.maxForce;
-        if (u > 0 && vu > j.maxSpeed) force = 0;
-        if (u < 0 && vu < -j.maxSpeed) force = 0;
-        applyImpulse(A, -force * DT * ux, -force * DT * uy, pax - A.x, pay - A.y);
-        applyImpulse(B, force * DT * ux, force * DT * uy, pbx - B.x, pby - B.y);
-      }
+    j.sumJx = 0; j.sumJy = 0; j.sumJt = 0; j.jMot = 0; j.jLim = 0;
+    if (j.type === 'spring' && !j.A.detached && !j.B.detached) {
+      const relA = wrap((j.B.a - j.A.a) - j.restAngle);
+      const relW = j.B.w - j.A.w;
+      const tau = clamp(-j.k * relA - j.damp * relW, -j.maxTorque * 1.6, j.maxTorque * 1.6);
+      j.A.w -= tau * DT * j.A.invI;
+      j.B.w += tau * DT * j.B.invI;
     }
   }
 
@@ -644,33 +834,73 @@ function stepSub(f) {
     }
   }
 
+  for (let c = 0; c < contacts.length; c++) prepContact(contacts[c][0], contacts[c][1], contacts[c][2], f);
+
   for (let it = 0; it < ITER; it++) {
-    for (let c = 0; c < contacts.length; c++) solveContact(contacts[c][0], contacts[c][1], contacts[c][2], f);
-    for (let ji = 0; ji < f.joints.length; ji++) solveJoint(f.joints[ji], f);
+    for (let c = 0; c < contacts.length; c++) solveContactVel(contacts[c][0], contacts[c][1], contacts[c][2]);
+    for (let ji = 0; ji < f.joints.length; ji++) solveJointVel(f.joints[ji]);
   }
 
+  // Record localized impact heat ONLY on the specific bodies struck by enemy/boulder/hard slam
+  for (let c = 0; c < contacts.length; c++) {
+    const [A, B, ct] = contacts[c];
+    if (ct.jn <= 0 || A.side === B.side) continue;
+    const isEnemyOrBoulder = !A.static && !B.static;
+    const hardGroundSlam = (A.static || B.static) && ct.vn0 < -175;
+    if (!isEnemyOrBoulder && !hardGroundSlam) continue;
+    const imp = ct.jn;
+    if (!A.static && imp > 35) { A.impactHeat = Math.min(1, A.impactHeat + imp / 550); A.impactPeak = Math.max(A.impactPeak, imp); }
+    if (!B.static && imp > 35) { B.impactHeat = Math.min(1, B.impactHeat + imp / 550); B.impactPeak = Math.max(B.impactPeak, imp); }
+  }
+
+  // Integrate positions with soft velocity safety limits (keeps tabletop speeds physically grounded)
   for (const b of f.bodies) {
     if (b.static) continue;
+    const sp = Math.hypot(b.vx, b.vy);
+    if (sp > 620) { const s = 620 / sp; b.vx *= s; b.vy *= s; }
+    b.w = clamp(b.w, -22, 22);
     b.x += b.vx * DT; b.y += b.vy * DT; b.a = wrap(b.a + b.w * DT);
   }
 
-  // Physical joint stress & breakage (only from genuine external blows / violent slams, after 0.8s spawn settle)
+  // Direct positional projection (rock-solid joints & zero-explosion overlap separation!)
+  for (let pi = 0; pi < POS_ITER; pi++) solvePositions(f, contacts);
+
+  // Physical joint stress & mechanical-fuse breakage (dramatic single-limb snaps, NEVER confetti!)
   if (f.t > 0.8) {
     let snapped = false;
     for (const j of f.joints) {
       if (j.broken) continue;
+      // Physical clamp slip: if pulled > 16px away, the clothespin jaws slip off cleanly!
+      if (j.type === 'clamp') {
+        const [pax, pay] = toWorld(j.A, j.ax, j.ay), [pbx, pby] = toWorld(j.B, j.bx, j.by);
+        if (Math.hypot(pbx - pax, pby - pay) > 16) {
+          j.broken = true; j.A.clampedJoint = null; j.A.regrabCd = 0.35;
+          f.events.push({ e: 'release', x: pax, y: pay });
+          continue;
+        }
+      }
       const bot = j.side >= 0 ? f.bots[j.side] : null;
-      const shocked = !bot || (f.t - bot.hitT < 0.28) || j.type === 'clamp';
+      // Only accumulate breakage wear on joints directly touching a recently struck part!
+      const localHeat = Math.max(j.A.impactHeat || 0, j.B.impactHeat || 0);
+      const localPeak = Math.max(j.A.impactPeak || 0, j.B.impactPeak || 0);
       const netF = Math.hypot(j.sumJx, j.sumJy) / DT;
       const netT = Math.abs(j.sumJt) / DT;
       const load = Math.max(netF / j.breakF, netT / j.breakT);
-      j.stress = Math.max(j.stress * 0.90, shocked ? load : load * 0.25);
-      if (shocked) {
-        if (load > 2.3) j.wear = 1.0;
-        else if (load > 0.85) j.wear += (load - 0.85) * 0.45;
+
+      const shocked = (localHeat > 0.12) || (j.type === 'clamp' && load > 1.45);
+      j.stress = Math.max(j.stress * 0.92, shocked ? Math.min(1.5, load) : load * 0.15);
+
+      // Mechanical fuse: after a limb snaps on this bot, brief 0.45s load-relief prevents confetti explosions!
+      const canWear = shocked && (!bot || (f.t - bot.lastSnapT > 0.45));
+      if (canWear && load > 0.82) {
+        const impactBoost = localPeak > 200 ? 1.65 : 1.0;
+        const dw = Math.min(0.10, (load - 0.82) * 18.0 * impactBoost * DT);
+        j.wear = Math.min(1.0, j.wear + dw);
       }
+
       if (j.wear >= 1.0) {
         j.broken = true; snapped = true;
+        if (bot) bot.lastSnapT = f.t;
         const [sx, sy] = toWorld(j.A, j.ax, j.ay);
         f.events.push({ e: 'snap', x: sx, y: sy, side: j.side, type: j.type });
         if (j.type === 'clamp') j.A.clampedJoint = null;
@@ -683,18 +913,20 @@ function stepSub(f) {
 }
 
 function updateClamps(f) {
+  const dtFrame = 1 / HZ;
   for (const bot of f.bots) {
     for (const cl of bot.clamps) {
+      if (cl.regrabCd > 0) cl.regrabCd -= dtFrame;
       if (cl.detached) continue;
       const want = !!(bot.act.clamps && bot.act.clamps[cl.id]);
       cl.clampOn = want;
       if (!want && cl.clampedJoint && !cl.clampedJoint.broken) {
         cl.clampedJoint.broken = true;
         cl.clampedJoint = null;
+        cl.regrabCd = 0.35;
         f.events.push({ e: 'release', x: cl.x, y: cl.y });
-      } else if (want && (!cl.clampedJoint || cl.clampedJoint.broken)) {
-        // Grab nearest touching enemy body, loose boulder/debris, or stage edge!
-        let best = null, bd = 26;
+      } else if (want && !(cl.regrabCd > 0) && (!cl.clampedJoint || cl.clampedJoint.broken)) {
+        let best = null, bd = 24;
         for (const cand of f.bodies) {
           if (cand === cl || (cand.treeId > 0 && cand.treeId === cl.treeId)) continue;
           const rad = cand.shape === 'circle' || cand.shape === 'wheel' ? cand.r : Math.hypot(cand.hw, cand.hh);
@@ -758,14 +990,12 @@ export function step(f) {
   if (f.sparkCd > 0) f.sparkCd -= dtFrame;
   if (f.t > f.floodAt) f.gooY -= 8.5 * dtFrame;
 
-  // Apply current raw-force motor commands & clamps
   for (const bot of f.bots) {
     const sg = bot.side === 0 ? 1 : -1;
     const motors = bot.act.motors || {};
     for (const j of bot.joints) {
       if (j.broken || !JOINT_TYPES[j.type]?.controllable) continue;
       const raw = motors[j.id];
-      // Mirror hinge torque sign for side 1 so programs always write "facing right"!
       j.input = Number.isFinite(raw) ? (j.type === 'piston' ? raw : sg * raw) : 0;
     }
   }
@@ -773,12 +1003,10 @@ export function step(f) {
 
   for (let s = 0; s < SUBSTEPS; s++) stepSub(f);
 
-  // Clean up debris that fell far off-screen
   for (const b of f.bodies) {
     if (b.detached && b.y > H + 120) { b.vx = 0; b.vy = 0; b.w = 0; }
   }
 
-  // Check Ring-out & 8-second Immobilization Count-out
   for (const bot of f.bots) {
     if (!bot.alive) continue;
     const c = bot.core;
