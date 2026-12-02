@@ -29,8 +29,8 @@ ROSTER.forEach((b, i) => {
 STAGE_TIERS.forEach(t => {
   const o = document.createElement('option'); o.value = t.id; o.textContent = t.name; $('tier').appendChild(o);
 });
-$('a').value = 0; // Whacker
-$('b').value = 2; // Wrestler
+$('a').value = 0; // Starfish
+$('b').value = 1; // Inchworm
 
 function start() {
   const A = ROSTER[+$('a').value], B = ROSTER[+$('b').value];
@@ -68,15 +68,25 @@ function humanAct() {
   const drv = (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0);
   const arm = (keys.s || keys.arrowdown ? 1 : 0) - (keys.w || keys.arrowup ? 1 : 0);
   const motors = {}, clamps = {};
+  const cyc = (f.t * 2.3) % 1;
   for (const j of b.joints) {
     if (j.broken || !JOINT_TYPES[j.type]?.controllable) continue;
-    if (j.B.shape === 'wheel' || j.id.startsWith('leg')) {
-      motors[j.id] = j.id === 'legR' ? -drv * Math.sin(f.t * 6.5) : j.id === 'legL' ? drv * Math.sin(f.t * 6.5) : drv;
+    if (j.id.startsWith('leg')) {
+      motors[j.id] = drv;
+    } else if (/^p[0-3]$/.test(j.id)) {
+      const dx = j.B.x - b.core.x, dy = j.B.y - b.core.y;
+      motors[j.id] = drv ? (dy > 2 && dx * drv < 10 ? 1 : -1) : arm;
+    } else if (j.id === 'spine' || j.id === 'kick' || j.id === 'pogo') {
+      motors[j.id] = drv ? (cyc < 0.44 ? drv : -drv) : arm;
     } else {
       motors[j.id] = arm;
     }
   }
-  for (const cl of b.clamps) clamps[cl.id] = humanClamp;
+  for (const cl of b.clamps) {
+    if (cl.id === 'footB') clamps[cl.id] = drv ? (drv > 0 ? cyc < 0.5 : cyc >= 0.44) : humanClamp;
+    else if (cl.id === 'footF') clamps[cl.id] = drv ? (drv > 0 ? cyc >= 0.44 : cyc < 0.5) : humanClamp;
+    else clamps[cl.id] = humanClamp;
+  }
   return { motors, clamps };
 }
 
@@ -170,31 +180,18 @@ function drawBody(b) {
     g.restore(); return;
   }
 
-  if (b.shape === 'wheel') {
-    if (ART.p_wheel && ART.p_wheel.complete) {
-      g.drawImage(ART.p_wheel, -b.r * 1.06, -b.r * 1.06, b.r * 2.12, b.r * 2.12);
-    } else {
-      g.fillStyle = '#2c2c2c'; g.beginPath(); g.arc(0, 0, b.r, 0, 7); g.fill();
-      g.strokeStyle = '#ddd'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(-b.r * 0.6, 0); g.lineTo(b.r * 0.6, 0); g.stroke();
-    }
-    g.restore(); return;
-  }
-
   if (b.shape === 'clamp') {
     // Homemade wooden clothespin / gripping jaws
-    const open = b.clampOn ? 0.15 : 0.45;
+    const open = b.clampOn ? 0.14 : 0.45;
     g.fillStyle = b.clampedJoint && !b.clampedJoint.broken ? '#f5c542' : '#d8b27c';
     g.strokeStyle = '#4a331c'; g.lineWidth = 1.3;
     const sg = b.flipX ? -1 : 1;
-    // Upper jaw
     g.save(); g.rotate(-sg * open);
     g.beginPath(); g.roundRect(-8, -7, 20, 6, 2); g.fill(); g.stroke();
     g.restore();
-    // Lower jaw
     g.save(); g.rotate(sg * open);
     g.beginPath(); g.roundRect(-8, 1, 20, 6, 2); g.fill(); g.stroke();
     g.restore();
-    // Red tape grip pads
     g.shadowColor = 'transparent';
     g.fillStyle = b.clampOn ? '#ef4444' : '#7a6c5d';
     g.beginPath(); g.arc(0, 0, 3.8, 0, 7); g.fill();
@@ -207,7 +204,6 @@ function drawBody(b) {
     g.fillStyle = b.mat === 'iron' ? '#3d4147' : b.mat === 'rubber' ? '#2c2d31' : '#c99c66';
     g.fill();
     g.shadowColor = 'transparent';
-    // Silver duct-tape stripe across iron wedges, masking tape on wood
     g.save(); g.clip();
     g.fillStyle = b.mat === 'iron' ? 'rgba(198,205,214,.62)' : 'rgba(236,222,190,.65)';
     g.fillRect(-b.hw * 0.35, -b.hh, b.hw * 0.38, b.hh * 2);
@@ -216,14 +212,13 @@ function drawBody(b) {
     g.restore(); return;
   }
 
-  // Beam or Block: popsicle wood, duct-taped iron brick, or craft-foam rubber!
+  // Beam or Block: popsicle wood, duct-taped iron brick, or grippy treaded rubber pad!
   const hw = b.hw, hh = b.hh;
   const rad = b.shape === 'beam' ? Math.min(hw, hh) * 0.85 : 3;
   g.beginPath(); g.roundRect(-hw, -hh, hw * 2, hh * 2, rad);
   if (b.mat === 'iron') {
     g.fillStyle = '#36393f'; g.fill();
     g.shadowColor = 'transparent';
-    // Sloppy silver duct-tape straps!
     g.save(); g.clip();
     g.fillStyle = 'rgba(200,208,218,.78)';
     if (hw >= hh) {
@@ -236,11 +231,16 @@ function drawBody(b) {
     g.restore();
     g.strokeStyle = '#1f2126'; g.lineWidth = 1.4; g.stroke();
   } else if (b.mat === 'rubber') {
-    g.fillStyle = '#2c2d32'; g.fill();
+    // High-grip rubber sneaker pad with tan tread ridges!
+    g.fillStyle = '#27292e'; g.fill();
     g.shadowColor = 'transparent';
-    g.strokeStyle = '#595c66'; g.lineWidth = 1.2; g.stroke();
+    g.strokeStyle = '#d9a441'; g.lineWidth = 1.3;
+    g.beginPath();
+    for (let x = -hw + 4; x <= hw - 4; x += 5) { g.moveTo(x, hh - 3.5); g.lineTo(x + 2, hh); }
+    g.stroke();
+    g.strokeStyle = '#525660'; g.lineWidth = 1.3;
+    g.beginPath(); g.roundRect(-hw, -hh, hw * 2, hh * 2, rad); g.stroke();
   } else {
-    // Popsicle stick / corrugated wood
     g.fillStyle = '#dfb983'; g.fill();
     g.shadowColor = 'transparent';
     g.strokeStyle = 'rgba(135,92,48,.4)'; g.lineWidth = 0.8;

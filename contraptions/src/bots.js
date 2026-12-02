@@ -1,233 +1,282 @@
-// Seven distinct starter contraptions built strictly from the 6 mechanical primitives:
-//   core, beam, block, wedge, wheel, clamp — joined by fixed, hinge, piston, spring.
+// Seven distinct WHEEL-FREE starter contraptions built strictly from pure mechanical primitives:
+//   core, beam, block, wedge, clamp — joined by fixed, hinge, piston, spring (ZERO wheels!).
 // Every program outputs ONLY raw forces (-1..+1 or 0 to coast) on controllable joints + clamp on/off.
 // Programs are written as if facing RIGHT (sim mirrors forces automatically for side 1).
 
 import { clamp, wrap } from './sim.js';
 
-// Helper: keep wheeled bots from blindly driving off the tabletop edge
-function steerTo(me, world, targetX, margin = 54) {
+function steerDir(me, world, targetX, margin = 62) {
   const sg = me.side === 0 ? 1 : -1;
   const [e0, e1] = world.edges;
   if (me.x < e0 + margin) return sg > 0 ? 1 : -1;
   if (me.x > e1 - margin) return sg > 0 ? -1 : 1;
   const dx = targetX - me.x;
-  if (Math.abs(dx) < 12) return 0;
+  if (Math.abs(dx) < 18) return 0;
   return (dx > 0 ? 1 : -1) * sg;
 }
 
 export const ROSTER = [
   {
-    name: 'Whacker',
-    style: 'pendulum hammer',
-    idea: 'A low wheeled cart with an overhead iron hammer on a motorized wooden arm. Cocks high overhead and slams down repeatedly to crack enemy joints.',
+    name: 'Starfish',
+    style: 'piston-tumbleweed',
+    idea: 'Four diagonal telescoping piston legs tipped with grippy rubber pads and iron weights. Extends whichever leg is behind it and tucks the front leg to cartwheel relentlessly — impossible to flip upside down!',
     parts: [
       { id: 'core', shape: 'core', mat: 'wood' },
-      { id: 'chassis', parent: 'core', shape: 'beam', mat: 'iron', w: 84, h: 11, joint: 'fixed', ax: 0, ay: 18, bx: 0, by: 0, strength: 2.6 },
-      { id: 'counter', parent: 'chassis', shape: 'block', mat: 'iron', w: 22, h: 16, joint: 'fixed', ax: -30, ay: -12, bx: 0, by: 0, strength: 2.2 },
-      { id: 'wL', parent: 'chassis', shape: 'wheel', mat: 'rubber', r: 14, joint: 'hinge', ax: -32, ay: 6, bx: 0, by: 0, torque: 1.0, strength: 1.9 },
-      { id: 'wR', parent: 'chassis', shape: 'wheel', mat: 'rubber', r: 14, joint: 'hinge', ax: 30, ay: 6, bx: 0, by: 0, torque: 1.0, strength: 1.9 },
-      { id: 'mast', parent: 'core', shape: 'beam', mat: 'iron', w: 10, h: 36, joint: 'fixed', ax: 8, ay: -16, bx: 0, by: 16, strength: 2.4 },
-      // Starts cocked up-back (-95 deg), backstop prevents flopping onto rear floor, swings forward to +115 deg!
-      { id: 'arm', parent: 'mast', shape: 'beam', mat: 'wood', w: 70, h: 9, joint: 'hinge', ax: 0, ay: -14, bx: -30, by: 0, angle: -95, minA: -30, maxA: 120, torque: 2.1, speed: 1.15, strength: 1.85 },
-      { id: 'head', parent: 'arm', shape: 'block', mat: 'iron', w: 20, h: 18, joint: 'fixed', ax: 34, ay: 0, bx: 0, by: 0, strength: 2.1 },
+      // 4 diagonal radial pistons (45°, 135°, 225°, 315°) -> bottom-rear leg immediately pushes up & forward!
+      { id: 'p0', parent: 'core', shape: 'beam', mat: 'wood', w: 28, h: 9, joint: 'piston', ax: 11, ay: 11, bx: -9, by: 0, angle: 45, axis: 45, minLen: -8, maxLen: 40, force: 1.85, speed: 1.55, strength: 2.3 },
+      { id: 't0', parent: 'p0', shape: 'block', mat: 'rubber', w: 14, h: 14, joint: 'fixed', ax: 15, ay: 0, bx: 0, by: 0, strength: 2.2 },
+      { id: 'p1', parent: 'core', shape: 'beam', mat: 'wood', w: 28, h: 9, joint: 'piston', ax: -11, ay: 11, bx: -9, by: 0, angle: 135, axis: 135, minLen: -8, maxLen: 40, force: 1.85, speed: 1.55, strength: 2.3 },
+      { id: 't1', parent: 'p1', shape: 'block', mat: 'iron', w: 14, h: 14, joint: 'fixed', ax: 15, ay: 0, bx: 0, by: 0, strength: 2.2 },
+      { id: 'p2', parent: 'core', shape: 'beam', mat: 'wood', w: 28, h: 9, joint: 'piston', ax: -11, ay: -11, bx: -9, by: 0, angle: -135, axis: -135, minLen: -8, maxLen: 40, force: 1.85, speed: 1.55, strength: 2.3 },
+      { id: 't2', parent: 'p2', shape: 'block', mat: 'rubber', w: 14, h: 14, joint: 'fixed', ax: 15, ay: 0, bx: 0, by: 0, strength: 2.2 },
+      { id: 'p3', parent: 'core', shape: 'beam', mat: 'wood', w: 28, h: 9, joint: 'piston', ax: 11, ay: -11, bx: -9, by: 0, angle: -45, axis: -45, minLen: -8, maxLen: 40, force: 1.85, speed: 1.55, strength: 2.3 },
+      { id: 't3', parent: 'p3', shape: 'block', mat: 'iron', w: 14, h: 14, joint: 'fixed', ax: 15, ay: 0, bx: 0, by: 0, strength: 2.2 },
+    ],
+    program(me, foe, w) {
+      const sg = me.side === 0 ? 1 : -1;
+      const want = steerDir(me, w, foe.x, 58) || 1;
+      const dir = want * sg;
+      const motors = {};
+      for (let i = 0; i < 4; i++) {
+        const id = 'p' + i;
+        const p = me.parts[id];
+        if (!p || p.detached) continue;
+        const dx = p.x - me.x, dy = p.y - me.y;
+        // If clinched/stuck, fire all pistons in a bouncy pop-hop to vault over the enemy!
+        if (me.stillT > 1.5) {
+          motors[id] = (w.t * 3.0) % 1 < 0.45 ? 1 : -1;
+        } else if (dy > -2 && dx * dir < 4) motors[id] = 1;
+        else if (dx * dir > 8 && Math.abs(dy) < 28 && Math.abs(foe.x - me.x) < 95) motors[id] = 1;
+        else motors[id] = -1;
+      }
+      return { motors };
+    },
+  },
+  {
+    name: 'Inchworm',
+    style: 'clamp-piston crawler',
+    idea: 'True mechanical inchworm: clamps its back clothespin to the cardboard, shoots its telescoping iron ram forward, clamps the front (or the enemy!), releases the back, and reels itself in.',
+    parts: [
+      { id: 'core', shape: 'core', mat: 'wood' },
+      { id: 'rear', parent: 'core', shape: 'beam', mat: 'wood', w: 34, h: 10, joint: 'fixed', ax: -4, ay: 14, bx: 0, by: 0, strength: 2.5 },
+      { id: 'footB', parent: 'rear', shape: 'clamp', mat: 'rubber', joint: 'fixed', ax: -12, ay: 12, bx: 0, by: -2, strength: 2.3 },
+      { id: 'spine', parent: 'rear', shape: 'beam', mat: 'iron', w: 46, h: 10, joint: 'piston', ax: 14, ay: 0, bx: -16, by: 0, axis: 0, minLen: -18, maxLen: 64, force: 1.9, speed: 1.65, strength: 2.4 },
+      { id: 'nose', parent: 'spine', shape: 'wedge', mat: 'iron', w: 30, h: 22, joint: 'fixed', ax: 22, ay: -7, bx: -10, by: 2, strength: 2.3 },
+      { id: 'footF', parent: 'spine', shape: 'clamp', mat: 'rubber', joint: 'fixed', ax: 16, ay: 12, bx: 0, by: -2, strength: 2.3 },
+      { id: 'fin', parent: 'core', shape: 'beam', mat: 'wood', w: 48, h: 8, joint: 'spring', ax: 0, ay: -15, bx: -18, by: 0, angle: -40, restOffset: 20, minA: -115, maxA: 105, torque: 1.5, strength: 2.0 },
+    ],
+    program(me, foe, w) {
+      const want = steerDir(me, w, foe.x, 54) || 1;
+      const flipped = Math.abs(me.a) > 1.2;
+      const cyc = (w.t * 2.7) % 1;
+      let spine = 0, clampB = false, clampF = false;
+      if (want > 0) {
+        if (cyc < 0.44) { clampB = true; clampF = false; spine = 1; }
+        else if (cyc < 0.50) { clampB = true; clampF = true; spine = 0; }
+        else if (cyc < 0.94) { clampB = false; clampF = true; spine = -1; }
+        else { clampB = true; clampF = true; spine = 0; }
+      } else {
+        if (cyc < 0.44) { clampF = true; clampB = false; spine = 1; }
+        else if (cyc < 0.50) { clampB = true; clampF = true; spine = 0; }
+        else if (cyc < 0.94) { clampF = false; clampB = true; spine = -1; }
+        else { clampB = true; clampF = true; spine = 0; }
+      }
+      // If front clamp grabbed the enemy, plant rear foot, ram hard forward, then release to launch them!
+      if (me.parts.footF?.holdingEnemy) {
+        clampB = true;
+        clampF = cyc < 0.55;
+        spine = cyc < 0.65 ? 1 : -1;
+      }
+      const fin = flipped ? (Math.sin(w.t * 7) > 0 ? 1 : -1) : (Math.abs(foe.x - me.x) < 120 ? (cyc < 0.45 ? 1 : -0.7) : -0.35);
+      return { motors: { spine, fin }, clamps: { footB: clampB, footF: clampF } };
+    },
+  },
+  {
+    name: 'Hopper',
+    style: 'spring pogo-leaper',
+    idea: 'Compact iron-bellied jumper with a rear diagonal pogo leg and a spring-loaded slamming horn. Fires into big forward frog-leaps to vault obstacles and body-slam rivals!',
+    parts: [
+      { id: 'core', shape: 'core', mat: 'wood' },
+      { id: 'belly', parent: 'core', shape: 'beam', mat: 'iron', w: 54, h: 12, joint: 'fixed', ax: 4, ay: 15, bx: 0, by: 0, strength: 2.6 },
+      { id: 'chin', parent: 'belly', shape: 'block', mat: 'iron', w: 16, h: 12, joint: 'fixed', ax: 24, ay: -8, bx: 0, by: 0, strength: 2.3 },
+      { id: 'pogo', parent: 'belly', shape: 'beam', mat: 'wood', w: 11, h: 28, joint: 'piston', ax: -20, ay: 2, bx: 0, by: -8, axis: 148, minLen: -10, maxLen: 44, force: 1.9, speed: 1.6, strength: 2.3 },
+      { id: 'shoe', parent: 'pogo', shape: 'block', mat: 'rubber', w: 22, h: 8, joint: 'fixed', ax: 0, ay: 14, bx: 0, by: 0, strength: 2.2 },
+      { id: 'horn', parent: 'core', shape: 'beam', mat: 'wood', w: 50, h: 8, joint: 'spring', ax: 12, ay: -7, bx: -20, by: 0, angle: -48, restOffset: 32, minA: -60, maxA: 115, torque: 1.65, strength: 2.0 },
+      { id: 'tip', parent: 'horn', shape: 'block', mat: 'iron', w: 15, h: 15, joint: 'fixed', ax: 24, ay: 0, bx: 0, by: 0, strength: 2.1 },
+    ],
+    program(me, foe, w) {
+      const want = steerDir(me, w, foe.x, 66) || 1;
+      const flipped = Math.abs(me.a) > 1.05;
+      const cyc = (w.t * 1.9) % 1;
+      let pogo = cyc < 0.36 ? 1 : -0.95;
+      let horn = Math.abs(foe.x - me.x) < 130 ? (cyc < 0.45 ? 1 : -0.8) : -0.45;
+      if (flipped) {
+        horn = Math.sin(w.t * 7.5) > 0 ? 1 : -1;
+        pogo = Math.cos(w.t * 7.5) > 0 ? 1 : -1;
+      } else if (want < 0) {
+        horn = cyc < 0.45 ? 1 : -0.95;
+        pogo = -0.9;
+      }
+      return { motors: { pogo, horn } };
+    },
+  },
+  {
+    name: 'Crab',
+    style: 'four-legged grappler',
+    idea: 'Steady four-legged rubber-footed crab walker (alternating front & rear stride pairs keep it level over boulders) carrying a two-joint overhead grappling pincer.',
+    parts: [
+      { id: 'core', shape: 'core', mat: 'wood' },
+      { id: 'shell', parent: 'core', shape: 'beam', mat: 'iron', w: 80, h: 12, joint: 'fixed', ax: 0, ay: 15, bx: 0, by: 0, strength: 2.6 },
+      // 4-leg alternating RHex stride pairs (2 legs always planted front+back, 2 swinging overhead!)
+      { id: 'legB1', parent: 'shell', shape: 'beam', mat: 'wood', w: 38, h: 7, joint: 'hinge', ax: -28, ay: 6, bx: -14, by: 0, angle: 90, torque: 1.35, speed: 0.9, strength: 2.2 },
+      { id: 'fB1', parent: 'legB1', shape: 'block', mat: 'rubber', w: 12, h: 10, joint: 'fixed', ax: 18, ay: 0, bx: 0, by: 0, strength: 2.1 },
+      { id: 'legB2', parent: 'shell', shape: 'beam', mat: 'wood', w: 38, h: 7, joint: 'hinge', ax: -28, ay: 6, bx: -14, by: 0, angle: -90, torque: 1.35, speed: 0.9, strength: 2.2 },
+      { id: 'fB2', parent: 'legB2', shape: 'block', mat: 'rubber', w: 12, h: 10, joint: 'fixed', ax: 18, ay: 0, bx: 0, by: 0, strength: 2.1 },
+      { id: 'legF1', parent: 'shell', shape: 'beam', mat: 'wood', w: 38, h: 7, joint: 'hinge', ax: 28, ay: 6, bx: -14, by: 0, angle: 90, torque: 1.35, speed: 0.9, strength: 2.2 },
+      { id: 'fF1', parent: 'legF1', shape: 'block', mat: 'rubber', w: 12, h: 10, joint: 'fixed', ax: 18, ay: 0, bx: 0, by: 0, strength: 2.1 },
+      { id: 'legF2', parent: 'shell', shape: 'beam', mat: 'wood', w: 38, h: 7, joint: 'hinge', ax: 28, ay: 6, bx: -14, by: 0, angle: -90, torque: 1.35, speed: 0.9, strength: 2.2 },
+      { id: 'fF2', parent: 'legF2', shape: 'block', mat: 'rubber', w: 12, h: 10, joint: 'fixed', ax: 18, ay: 0, bx: 0, by: 0, strength: 2.1 },
+      // Two-joint overhead grappler pincer
+      { id: 'upper', parent: 'core', shape: 'beam', mat: 'wood', w: 46, h: 9, joint: 'hinge', ax: 10, ay: -14, bx: -19, by: 0, angle: -25, minA: -115, maxA: 80, torque: 1.7, strength: 2.1 },
+      { id: 'fore', parent: 'upper', shape: 'beam', mat: 'wood', w: 36, h: 8, joint: 'hinge', ax: 19, ay: 0, bx: -15, by: 0, angle: 30, minA: -80, maxA: 85, torque: 1.25, strength: 2.0 },
+      { id: 'claw', parent: 'fore', shape: 'clamp', mat: 'rubber', joint: 'fixed', ax: 18, ay: 0, bx: -6, by: 0, strength: 2.0 },
     ],
     program(me, foe, w, mem) {
       const sg = me.side === 0 ? 1 : -1;
       const dist = Math.abs(foe.x - me.x);
-      // Slight back-and-forth if stuck nose-to-nose so the hammer keeps finding clean angles
-      const stuck = me.stillT > 2.2 && (Math.floor(w.t * 2) % 2 === 0);
-      const drv = stuck ? -sg : steerTo(me, w, foe.x - sg * 68, 56);
-      const arm = me.joints.arm;
-      let swing = 0;
-      if (arm && !arm.broken) {
-        const rel = sg * arm.relA;
-        if (dist < 140) {
-          if (!mem.striking && rel < -0.15) mem.striking = true;
-          if (mem.striking && rel > 1.35) mem.striking = false;
-          swing = mem.striking ? 1 : -0.85;
-        } else {
-          mem.striking = false;
-          swing = rel > -0.2 ? -0.6 : 0;
-        }
+      let want = steerDir(me, w, foe.x - sg * 56, 56);
+      const flipped = Math.abs(me.a) > 1.2;
+      const holding = me.parts.claw?.holdingEnemy;
+      let up = 0, fr = 0, grab = dist < 135;
+      if (flipped) {
+        up = Math.sin(w.t * 6) > 0 ? 1 : -1; fr = -up; grab = false;
+        want = 1;
+      } else if (holding) {
+        mem.holdT = (mem.holdT || 0) + 1;
+        up = -1; fr = -0.8;
+        const nearL = me.x - w.edges[0], nearR = w.edges[1] - me.x;
+        want = nearL < nearR ? -sg : sg;
+        if (mem.holdT > 28) { grab = false; mem.holdT = 0; }
+      } else {
+        mem.holdT = 0;
+        const ua = me.joints.upper ? sg * me.joints.upper.relA : 0;
+        const fa = me.joints.fore ? sg * me.joints.fore.relA : 0;
+        up = ua < 0.25 ? 0.6 : -0.35;
+        fr = fa > -0.1 ? -0.45 : 0.35;
       }
-      return { motors: { wL: drv, wR: drv, arm: swing } };
+      return { motors: { legB1: want, legB2: want, legF1: want, legF2: want, upper: up, fore: fr }, clamps: { claw: grab } };
     },
   },
   {
-    name: 'Flipper',
-    style: 'piston launcher',
-    idea: 'Low armored wedge with a strong telescoping piston paddle up front. Slides underneath opponents and heaves them skyward to flip or ring them out.',
+    name: 'Hammerhead',
+    style: 'four-legged smasher',
+    idea: 'Heavy armored four-legged walker with alternating rubber-tipped stride pairs that march level over boulders and debris, carrying a massive overhead iron hammer.',
     parts: [
       { id: 'core', shape: 'core', mat: 'wood' },
-      { id: 'chassis', parent: 'core', shape: 'beam', mat: 'iron', w: 74, h: 11, joint: 'fixed', ax: 0, ay: 17, bx: 0, by: 0, strength: 2.5 },
-      { id: 'wL', parent: 'chassis', shape: 'wheel', mat: 'rubber', r: 13, joint: 'hinge', ax: -27, ay: 6, bx: 0, by: 0, torque: 1.0, strength: 1.8 },
-      { id: 'wR', parent: 'chassis', shape: 'wheel', mat: 'rubber', r: 13, joint: 'hinge', ax: 21, ay: 6, bx: 0, by: 0, torque: 1.0, strength: 1.8 },
-      { id: 'nose', parent: 'chassis', shape: 'wedge', mat: 'iron', w: 34, h: 16, joint: 'fixed', ax: 44, ay: 0, bx: -6, by: 2, strength: 2.2 },
-      { id: 'lifter', parent: 'core', shape: 'beam', mat: 'wood', w: 48, h: 9, joint: 'piston', ax: 20, ay: 3, bx: -14, by: 0, axis: -68, minLen: -8, maxLen: 44, force: 1.5, speed: 1.1, strength: 1.8 },
+      { id: 'hip', parent: 'core', shape: 'beam', mat: 'iron', w: 92, h: 12, joint: 'fixed', ax: 4, ay: 15, bx: 0, by: 0, strength: 2.7 },
+      { id: 'frontWt', parent: 'hip', shape: 'block', mat: 'iron', w: 22, h: 14, joint: 'fixed', ax: 32, ay: -10, bx: 0, by: 0, strength: 2.5 },
+      { id: 'legB1', parent: 'hip', shape: 'beam', mat: 'wood', w: 38, h: 7, joint: 'hinge', ax: -34, ay: 6, bx: -14, by: 0, angle: 90, torque: 1.5, speed: 0.92, strength: 2.2 },
+      { id: 'fB1', parent: 'legB1', shape: 'block', mat: 'rubber', w: 12, h: 10, joint: 'fixed', ax: 18, ay: 0, bx: 0, by: 0, strength: 2.1 },
+      { id: 'legB2', parent: 'hip', shape: 'beam', mat: 'wood', w: 38, h: 7, joint: 'hinge', ax: -30, ay: 6, bx: -14, by: 0, angle: -90, torque: 1.45, speed: 0.9, strength: 2.2 },
+      { id: 'fB2', parent: 'legB2', shape: 'block', mat: 'rubber', w: 12, h: 10, joint: 'fixed', ax: 18, ay: 0, bx: 0, by: 0, strength: 2.1 },
+      { id: 'legF1', parent: 'hip', shape: 'beam', mat: 'wood', w: 38, h: 7, joint: 'hinge', ax: 30, ay: 6, bx: -14, by: 0, angle: 90, torque: 1.45, speed: 0.9, strength: 2.2 },
+      { id: 'fF1', parent: 'legF1', shape: 'block', mat: 'rubber', w: 12, h: 10, joint: 'fixed', ax: 18, ay: 0, bx: 0, by: 0, strength: 2.1 },
+      { id: 'legF2', parent: 'hip', shape: 'beam', mat: 'wood', w: 38, h: 7, joint: 'hinge', ax: 30, ay: 6, bx: -14, by: 0, angle: -90, torque: 1.45, speed: 0.9, strength: 2.2 },
+      { id: 'fF2', parent: 'legF2', shape: 'block', mat: 'rubber', w: 12, h: 10, joint: 'fixed', ax: 18, ay: 0, bx: 0, by: 0, strength: 2.1 },
+      { id: 'mast', parent: 'core', shape: 'beam', mat: 'iron', w: 10, h: 36, joint: 'fixed', ax: 6, ay: -15, bx: 0, by: 16, strength: 2.5 },
+      { id: 'arm', parent: 'mast', shape: 'beam', mat: 'wood', w: 72, h: 9, joint: 'hinge', ax: 0, ay: -14, bx: -31, by: 0, angle: -85, minA: -22, maxA: 125, torque: 2.15, speed: 1.15, strength: 2.0 },
+      { id: 'head', parent: 'arm', shape: 'block', mat: 'iron', w: 20, h: 18, joint: 'fixed', ax: 35, ay: 0, bx: 0, by: 0, strength: 2.1 },
+    ],
+    program(me, foe, w, mem) {
+      const sg = me.side === 0 ? 1 : -1;
+      const dist = Math.abs(foe.x - me.x);
+      const want = steerDir(me, w, foe.x - sg * 68, 56);
+      const flipped = Math.abs(me.a) > 1.15;
+      const arm = me.joints.arm;
+      let swing = 0;
+      if (arm && !arm.broken) {
+        if (flipped) {
+          swing = Math.sin(w.t * 6.5) > 0 ? 1 : -1;
+        } else {
+          const rel = sg * arm.relA;
+          if (dist < 145) {
+            if (!mem.striking && rel < -0.1) mem.striking = true;
+            if (mem.striking && rel > 1.35) mem.striking = false;
+            swing = mem.striking ? 1 : -0.8;
+          } else {
+            mem.striking = false;
+            swing = rel > -0.1 ? -0.55 : 0;
+          }
+        }
+      }
+      return { motors: { legB1: want, legB2: want, legF1: want, legF2: want, arm: swing } };
+    },
+  },
+  {
+    name: 'Flipfrog',
+    style: 'kicking wedge-flipper',
+    idea: 'Low armored iron ramp propelled by a frog-kick rear piston leg that lunges across the cardboard, armed with a strong upward flipping paddle up front.',
+    parts: [
+      { id: 'core', shape: 'core', mat: 'wood' },
+      { id: 'chassis', parent: 'core', shape: 'beam', mat: 'iron', w: 72, h: 12, joint: 'fixed', ax: 0, ay: 16, bx: 0, by: 0, strength: 2.7 },
+      { id: 'nose', parent: 'chassis', shape: 'wedge', mat: 'iron', w: 36, h: 18, joint: 'fixed', ax: 44, ay: -1, bx: -6, by: 2, strength: 2.3 },
+      { id: 'kick', parent: 'chassis', shape: 'beam', mat: 'wood', w: 11, h: 28, joint: 'piston', ax: -26, ay: 2, bx: 0, by: -8, axis: 148, minLen: -10, maxLen: 40, force: 1.5, speed: 1.3, strength: 2.2 },
+      { id: 'pad', parent: 'kick', shape: 'block', mat: 'rubber', w: 20, h: 8, joint: 'fixed', ax: 0, ay: 14, bx: 0, by: 0, strength: 2.2 },
+      { id: 'lifter', parent: 'core', shape: 'beam', mat: 'wood', w: 50, h: 9, joint: 'piston', ax: 20, ay: 2, bx: -14, by: 0, axis: -65, minLen: -8, maxLen: 46, force: 1.55, speed: 1.15, strength: 2.0 },
     ],
     program(me, foe, w, mem) {
       const sg = me.side === 0 ? 1 : -1;
       const dx = (foe.x - me.x) * sg;
-      const drv = steerTo(me, w, foe.x - sg * 24, 52);
-      let lift = -0.65;
-      if (dx > -10 && dx < 98 && Math.abs(foe.y - me.y) < 75) {
+      const want = steerDir(me, w, foe.x - sg * 24, 56);
+      const flipped = Math.abs(me.a) > 1.2;
+      const cyc = (w.t * 2.1) % 1;
+      let kick = want >= 0 ? (cyc < 0.42 ? 1 : -0.95) : -0.8;
+      let lift = -0.7;
+      if (flipped) {
+        lift = cyc < 0.5 ? 1 : -1;
+        kick = cyc < 0.5 ? -1 : 1;
+      } else if (dx > -10 && dx < 102 && Math.abs(foe.y - me.y) < 82) {
         mem.fireT = (mem.fireT || 0) + 1;
         lift = (mem.fireT % 16) < 8 ? 1 : -1;
       } else {
         mem.fireT = 0;
       }
-      return { motors: { wL: drv, wR: drv, lifter: lift } };
+      return { motors: { kick, lifter: lift } };
     },
   },
   {
-    name: 'Wrestler',
-    style: 'articulated grappler',
-    idea: 'Heavy iron-weighted grappler with a two-joint articulated arm and a pinching clothespin clamp. Grabs the enemy, hoists them up, and hauls them toward the edge.',
+    name: 'Scorpion',
+    style: 'walking catapult',
+    idea: 'Four-legged siege walker with a coiled rubber-band scorpion tail holding a heavy boulder in its clothespin clamp. Launches its stone high across the tabletop, then marches in whipping its tail!',
     parts: [
       { id: 'core', shape: 'core', mat: 'wood' },
-      { id: 'chassis', parent: 'core', shape: 'beam', mat: 'iron', w: 76, h: 12, joint: 'fixed', ax: 0, ay: 17, bx: 0, by: 0, strength: 2.5 },
-      { id: 'wL', parent: 'chassis', shape: 'wheel', mat: 'rubber', r: 14, joint: 'hinge', ax: -27, ay: 6, bx: 0, by: 0, torque: 1.05, strength: 1.9 },
-      { id: 'wR', parent: 'chassis', shape: 'wheel', mat: 'rubber', r: 14, joint: 'hinge', ax: 27, ay: 6, bx: 0, by: 0, torque: 1.05, strength: 1.9 },
-      { id: 'mast', parent: 'core', shape: 'beam', mat: 'wood', w: 10, h: 28, joint: 'fixed', ax: 10, ay: -12, bx: 0, by: 12, strength: 2.2 },
-      { id: 'upper', parent: 'mast', shape: 'beam', mat: 'wood', w: 46, h: 9, joint: 'hinge', ax: 0, ay: -10, bx: -20, by: 0, angle: -25, minA: -105, maxA: 65, torque: 1.5, strength: 2.1 },
-      { id: 'fore', parent: 'upper', shape: 'beam', mat: 'wood', w: 36, h: 8, joint: 'hinge', ax: 20, ay: 0, bx: -15, by: 0, angle: 28, minA: -75, maxA: 80, torque: 1.15, strength: 2.0 },
-      { id: 'claw', parent: 'fore', shape: 'clamp', mat: 'rubber', joint: 'fixed', ax: 19, ay: 0, bx: -6, by: 0, strength: 1.9 },
-    ],
-    program(me, foe, w, mem) {
-      const sg = me.side === 0 ? 1 : -1;
-      const claw = me.parts.claw;
-      const holding = claw && !claw.detached && claw.holding;
-      const dist = Math.abs(foe.x - me.x);
-      let drv = steerTo(me, w, foe.x - sg * 60, 52);
-      let up = 0, fr = 0, grab = dist < 135;
-      if (holding) {
-        mem.holdT = (mem.holdT || 0) + 1;
-        up = -1; fr = -0.8;
-        const nearLeft = me.x - w.edges[0], nearRight = w.edges[1] - me.x;
-        drv = nearLeft < nearRight ? -sg : sg;
-        if (mem.holdT > 26) { grab = false; mem.holdT = 0; }
-      } else {
-        mem.holdT = 0;
-        const ua = me.joints.upper ? sg * me.joints.upper.relA : 0;
-        const fa = me.joints.fore ? sg * me.joints.fore.relA : 0;
-        up = ua < 0.2 ? 0.55 : -0.35;
-        fr = fa > -0.1 ? -0.45 : 0.35;
-        if (me.stillT > 2.4) drv = -sg;
-      }
-      return { motors: { wL: drv, wR: drv, upper: up, fore: fr }, clamps: { claw: grab } };
-    },
-  },
-  {
-    name: 'Whirligig',
-    style: 'spinning flail',
-    idea: 'Low wide wheel base carrying a free-spinning 360-degree brass-brad rotor with two opposing iron-tipped wooden beams.',
-    parts: [
-      { id: 'core', shape: 'core', mat: 'wood' },
-      { id: 'chassis', parent: 'core', shape: 'beam', mat: 'iron', w: 84, h: 11, joint: 'fixed', ax: 0, ay: 17, bx: 0, by: 0, strength: 2.5 },
-      { id: 'wL', parent: 'chassis', shape: 'wheel', mat: 'rubber', r: 13, joint: 'hinge', ax: -32, ay: 6, bx: 0, by: 0, torque: 0.95, strength: 1.9 },
-      { id: 'wR', parent: 'chassis', shape: 'wheel', mat: 'rubber', r: 13, joint: 'hinge', ax: 32, ay: 6, bx: 0, by: 0, torque: 0.95, strength: 1.9 },
-      { id: 'mast', parent: 'core', shape: 'beam', mat: 'iron', w: 10, h: 48, joint: 'fixed', ax: 0, ay: -16, bx: 0, by: 22, strength: 2.4 },
-      { id: 'bar', parent: 'mast', shape: 'beam', mat: 'wood', w: 86, h: 8, joint: 'hinge', ax: 0, ay: -22, bx: 0, by: 0, torque: 2.1, speed: 1.35, strength: 1.9 },
-      { id: 'tipA', parent: 'bar', shape: 'block', mat: 'iron', w: 14, h: 14, joint: 'fixed', ax: 42, ay: 0, bx: 0, by: 0, strength: 1.9 },
-      { id: 'tipB', parent: 'bar', shape: 'block', mat: 'iron', w: 14, h: 14, joint: 'fixed', ax: -42, ay: 0, bx: 0, by: 0, strength: 1.9 },
-    ],
-    program(me, foe, w, mem) {
-      const sg = me.side === 0 ? 1 : -1;
-      const bar = me.joints.bar;
-      // If rotor jams against an opponent, back up slightly and flip spin direction to break free!
-      if (bar && !bar.broken && Math.abs(bar.relW) < 1.4 && Math.abs(foe.x - me.x) < 110) {
-        mem.jamT = (mem.jamT || 0) + 1;
-        if (mem.jamT > 10) { mem.dir = -(mem.dir || 1); mem.jamT = 0; mem.backT = 10; }
-      } else {
-        mem.jamT = 0;
-      }
-      let drv = steerTo(me, w, foe.x - sg * 62, 58);
-      if (mem.backT > 0) { mem.backT--; drv = -sg; }
-      return { motors: { wL: drv, wR: drv, bar: mem.dir || 1 } };
-    },
-  },
-  {
-    name: 'Dozer',
-    style: 'battering ram',
-    idea: 'Low-slung heavy iron bulldozer on three grippy wheels with a telescoping front battering piston that shoves enemies straight into the goo.',
-    parts: [
-      { id: 'core', shape: 'core', mat: 'wood' },
-      { id: 'chassis', parent: 'core', shape: 'beam', mat: 'iron', w: 82, h: 13, joint: 'fixed', ax: 0, ay: 17, bx: 0, by: 0, strength: 2.7 },
-      { id: 'ballast', parent: 'chassis', shape: 'block', mat: 'iron', w: 26, h: 18, joint: 'fixed', ax: -26, ay: -14, bx: 0, by: 0, strength: 2.4 },
-      { id: 'wL', parent: 'chassis', shape: 'wheel', mat: 'rubber', r: 14, joint: 'hinge', ax: -30, ay: 7, bx: 0, by: 0, torque: 1.05, strength: 2.0 },
-      { id: 'wM', parent: 'chassis', shape: 'wheel', mat: 'rubber', r: 14, joint: 'hinge', ax: 0, ay: 7, bx: 0, by: 0, torque: 1.05, strength: 2.0 },
-      { id: 'wR', parent: 'chassis', shape: 'wheel', mat: 'rubber', r: 14, joint: 'hinge', ax: 30, ay: 7, bx: 0, by: 0, torque: 1.05, strength: 2.0 },
-      { id: 'ram', parent: 'core', shape: 'wedge', mat: 'iron', w: 34, h: 26, joint: 'piston', ax: 24, ay: 4, bx: -14, by: 0, axis: 0, minLen: -6, maxLen: 44, force: 1.4, speed: 1.05, strength: 2.1 },
-    ],
-    program(me, foe, w, mem) {
-      const dist = Math.abs(foe.x - me.x);
-      const drv = steerTo(me, w, foe.x, 44);
-      let ram = -0.5;
-      if (dist < 115) {
-        mem.p = (mem.p || 0) + 1;
-        ram = (mem.p % 20) < 11 ? 1 : -1;
-      }
-      return { motors: { wL: drv, wM: drv, wR: drv, ram } };
-    },
-  },
-  {
-    name: 'Stomper',
-    style: 'clumsy walker',
-    idea: 'Low, wide-stance wooden walker with sturdy motorized legs, big rubber feet, and a snappy rubber-band club out front. Waddles steadily and climbs over loose boulders.',
-    parts: [
-      { id: 'core', shape: 'core', mat: 'wood' },
-      { id: 'body', parent: 'core', shape: 'beam', mat: 'iron', w: 80, h: 12, joint: 'fixed', ax: 0, ay: 15, bx: 0, by: 0, strength: 2.6 },
-      { id: 'tail', parent: 'body', shape: 'block', mat: 'iron', w: 20, h: 12, joint: 'fixed', ax: -30, ay: -8, bx: 0, by: 0, strength: 2.3 },
-      { id: 'legL', parent: 'body', shape: 'beam', mat: 'wood', w: 10, h: 24, joint: 'hinge', ax: -28, ay: 5, bx: 0, by: -9, minA: -30, maxA: 30, torque: 0.9, speed: 0.75, strength: 2.1 },
-      { id: 'footL', parent: 'legL', shape: 'block', mat: 'rubber', w: 26, h: 8, joint: 'fixed', ax: 3, ay: 12, bx: 0, by: 0, strength: 2.1 },
-      { id: 'legR', parent: 'body', shape: 'beam', mat: 'wood', w: 10, h: 24, joint: 'hinge', ax: 28, ay: 5, bx: 0, by: -9, minA: -30, maxA: 30, torque: 0.9, speed: 0.75, strength: 2.1 },
-      { id: 'footR', parent: 'legR', shape: 'block', mat: 'rubber', w: 26, h: 8, joint: 'fixed', ax: 3, ay: 12, bx: 0, by: 0, strength: 2.1 },
-      { id: 'club', parent: 'core', shape: 'beam', mat: 'wood', w: 54, h: 8, joint: 'spring', ax: 12, ay: -10, bx: -23, by: 0, angle: -65, restOffset: 35, minA: -25, maxA: 95, torque: 1.15, strength: 1.9 },
-      { id: 'knob', parent: 'club', shape: 'block', mat: 'iron', w: 14, h: 14, joint: 'fixed', ax: 26, ay: 0, bx: 0, by: 0, strength: 2.0 },
-    ],
-    program(me, foe, w) {
-      const sg = me.side === 0 ? 1 : -1;
-      const wantDir = steerTo(me, w, foe.x - sg * 54, 56);
-      // Asymmetric stick-slip shuffle gait: fast swing back, steady push forward!
-      const p = (w.t * 2.2) % 1;
-      const legL = wantDir * (p < 0.35 ? -1 : 0.65);
-      const legR = wantDir * (p < 0.5 ? 0.65 : (p < 0.85 ? -1 : 0.65));
-      const dist = Math.abs(foe.x - me.x);
-      const club = dist < 135 ? (Math.sin(w.t * 4.2) > 0 ? 1 : -0.75) : -0.3;
-      return { motors: { legL, legR, club } };
-    },
-  },
-  {
-    name: 'Trebuchet',
-    style: 'homemade catapult',
-    idea: 'A real working stone-hurling catapult with a heavy front counterweight, a rubber-band spring arm, and a clothespin clamp holding a boulder. Whips up and flings its stone high across the tabletop!',
-    parts: [
-      { id: 'core', shape: 'core', mat: 'wood' },
-      { id: 'chassis', parent: 'core', shape: 'beam', mat: 'iron', w: 94, h: 13, joint: 'fixed', ax: 4, ay: 17, bx: 0, by: 0, strength: 2.7 },
-      // Heavy front iron ballast keeps the catapult planted on the table during launch!
-      { id: 'anchor', parent: 'chassis', shape: 'block', mat: 'iron', w: 28, h: 16, joint: 'fixed', ax: 32, ay: -11, bx: 0, by: 0, strength: 2.5 },
-      { id: 'wL', parent: 'chassis', shape: 'wheel', mat: 'rubber', r: 14, joint: 'hinge', ax: -36, ay: 6, bx: 0, by: 0, torque: 1.0, strength: 2.0 },
-      { id: 'wR', parent: 'chassis', shape: 'wheel', mat: 'rubber', r: 14, joint: 'hinge', ax: 36, ay: 6, bx: 0, by: 0, torque: 1.0, strength: 2.0 },
-      { id: 'mast', parent: 'core', shape: 'beam', mat: 'iron', w: 11, h: 42, joint: 'fixed', ax: -6, ay: -18, bx: 0, by: 18, strength: 2.5 },
-      // Cocked high up-back (-130 deg) with hard backstop (minA: -12) so it whips cleanly overhead!
-      { id: 'sling', parent: 'mast', shape: 'beam', mat: 'wood', w: 72, h: 8, joint: 'spring', ax: 0, ay: -17, bx: -31, by: 0, angle: -130, restOffset: 85, minA: -12, maxA: 125, torque: 1.65, speed: 1.25, k: 130000, strength: 2.0 },
-      { id: 'cup', parent: 'sling', shape: 'clamp', mat: 'rubber', joint: 'fixed', ax: 35, ay: 0, bx: -4, by: 0, carry: 'boulder', strength: 1.9 },
+      { id: 'body', parent: 'core', shape: 'beam', mat: 'iron', w: 92, h: 13, joint: 'fixed', ax: 4, ay: 16, bx: 0, by: 0, strength: 2.7 },
+      { id: 'anchor', parent: 'body', shape: 'block', mat: 'iron', w: 26, h: 16, joint: 'fixed', ax: 32, ay: -11, bx: 0, by: 0, strength: 2.5 },
+      { id: 'legB1', parent: 'body', shape: 'beam', mat: 'wood', w: 38, h: 7, joint: 'hinge', ax: -32, ay: 6, bx: -14, by: 0, angle: 90, torque: 1.45, speed: 0.9, strength: 2.2 },
+      { id: 'fB1', parent: 'legB1', shape: 'block', mat: 'rubber', w: 12, h: 10, joint: 'fixed', ax: 18, ay: 0, bx: 0, by: 0, strength: 2.1 },
+      { id: 'legB2', parent: 'body', shape: 'beam', mat: 'wood', w: 38, h: 7, joint: 'hinge', ax: -32, ay: 6, bx: -14, by: 0, angle: -90, torque: 1.45, speed: 0.9, strength: 2.2 },
+      { id: 'fB2', parent: 'legB2', shape: 'block', mat: 'rubber', w: 12, h: 10, joint: 'fixed', ax: 18, ay: 0, bx: 0, by: 0, strength: 2.1 },
+      { id: 'legF1', parent: 'body', shape: 'beam', mat: 'wood', w: 38, h: 7, joint: 'hinge', ax: 32, ay: 6, bx: -14, by: 0, angle: 90, torque: 1.45, speed: 0.9, strength: 2.2 },
+      { id: 'fF1', parent: 'legF1', shape: 'block', mat: 'rubber', w: 12, h: 10, joint: 'fixed', ax: 18, ay: 0, bx: 0, by: 0, strength: 2.1 },
+      { id: 'legF2', parent: 'body', shape: 'beam', mat: 'wood', w: 38, h: 7, joint: 'hinge', ax: 32, ay: 6, bx: -14, by: 0, angle: -90, torque: 1.45, speed: 0.9, strength: 2.2 },
+      { id: 'fF2', parent: 'legF2', shape: 'block', mat: 'rubber', w: 12, h: 10, joint: 'fixed', ax: 18, ay: 0, bx: 0, by: 0, strength: 2.1 },
+      { id: 'mast', parent: 'core', shape: 'beam', mat: 'iron', w: 11, h: 42, joint: 'fixed', ax: -6, ay: -17, bx: 0, by: 18, strength: 2.5 },
+      { id: 'tail', parent: 'mast', shape: 'beam', mat: 'wood', w: 72, h: 8, joint: 'spring', ax: 0, ay: -17, bx: -31, by: 0, angle: -130, restOffset: 85, minA: -12, maxA: 125, torque: 1.75, speed: 1.25, k: 138000, strength: 2.0 },
+      { id: 'cup', parent: 'tail', shape: 'clamp', mat: 'rubber', joint: 'fixed', ax: 35, ay: 0, bx: -4, by: 0, carry: 'boulder', strength: 1.9 },
     ],
     program(me, foe, w, mem) {
       const sg = me.side === 0 ? 1 : -1;
       const cup = me.parts.cup;
-      const holding = cup && !cup.detached && cup.holding;
-      const sling = me.joints.sling;
-      const rel = sling ? sg * sling.relA : 0;
+      const holding = cup && !cup.detached && cup.holdingEnemy;
+      const tail = me.joints.tail;
+      const rel = tail ? sg * tail.relA : 0;
       const dist = Math.abs(foe.x - me.x);
-      let drv = steerTo(me, w, holding ? foe.x - sg * 240 : foe.x - sg * 68, 56);
+      const want = holding ? 0 : steerDir(me, w, foe.x - sg * 68, 56);
       let motor = 0, grab = holding;
       if (holding) {
-        if (w.t < 0.7) { motor = -0.25; grab = true; }
+        if (w.t < 0.65) { motor = -0.25; grab = true; }
         else {
           motor = 1;
-          // Release right at ~45° forward-up so the stone arcs clean across the tabletop!
           if (rel > 0.78) grab = false;
         }
       } else {
@@ -235,7 +284,7 @@ export const ROSTER = [
         if (mem.striking && rel > 1.35) mem.striking = false;
         motor = dist < 145 ? (mem.striking ? 1 : -0.8) : -0.4;
       }
-      return { motors: { wL: drv, wR: drv, sling: motor }, clamps: { cup: grab } };
+      return { motors: { legB1: want, legB2: want, legF1: want, legF2: want, tail: motor }, clamps: { cup: grab } };
     },
   },
 ];

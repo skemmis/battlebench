@@ -4,7 +4,7 @@ import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 const strip = s => s.replace(/^import .*$/gm, '').replace(/^export /gm, '');
 const artDir = new URL('../../2d/art/', import.meta.url);
 const art = {};
-for (const fn of ['sky.jpg', 'cardboard.jpg', 'goo.jpg', 'p_core.png', 'p_wheel.png', 'p_boulder.png']) {
+for (const fn of ['sky.jpg', 'cardboard.jpg', 'goo.jpg', 'p_core.png', 'p_boulder.png']) {
   const p = new URL(fn, artDir);
   if (existsSync(p)) {
     art[fn.replace(/\.(jpg|png)$/, '')] = 'data:image/' + (fn.endsWith('.png') ? 'png' : 'jpeg') + ';base64,' + readFileSync(p).toString('base64');
@@ -12,7 +12,7 @@ for (const fn of ['sky.jpg', 'cardboard.jpg', 'goo.jpg', 'p_core.png', 'p_wheel.
 }
 const js = 'globalThis.__ART = ' + JSON.stringify(art) + ';\n' + ['sim', 'bots', 'viewer'].map(n => strip(readFileSync(new URL(`../src/${n}.js`, import.meta.url), 'utf8'))).join('\n');
 
-const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>BattleBench Contraptions — Pure Physics Prototype</title>
+const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>BattleBench Contraptions — Wheel-Free Pure Physics</title>
 <style>
   *{box-sizing:border-box}
   body{margin:0;background:#1b1815;color:#f3ede2;font:14px/1.45 system-ui,-apple-system,sans-serif}
@@ -47,7 +47,7 @@ const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta n
 </div>
 <canvas id="cv"></canvas>
 <div class="cards"><div class="card blue" id="ideaA"></div><div class="card red" id="ideaB"></div></div>
-<div class="note"><b>Zero HP bars, zero pre-made weapons.</b> Every machine is built purely from popsicle-wood sticks, duct-taped iron weights, rubber wheels, brass-brad hinges, pistons, rubber-band springs, and clamps. Brass brads glow orange/red under heavy impact before snapping off. Win by knocking the enemy Core into the goo or immobilizing it for 8 seconds.<br><b>Drive Blue:</b> A/D roll wheels · W/S push/pull arms &amp; pistons · Space toggle clamp (try <i>Wrestler</i> or <i>Trebuchet</i>!).</div>
+<div class="note"><b>Zero wheels, zero HP bars, zero pre-made weapons.</b> Every creature moves and fights purely with popsicle-wood sticks, duct-taped iron weights, grippy rubber pads, brass-brad hinges, foil pistons, rubber-band springs, and clothespin clamps (which can even grab the cardboard table!).<br><b>Drive Blue:</b> A/D walk, crawl, hop, or cartwheel · W/S swing arms &amp; flippers · Space toggle clamp (try <i>Starfish</i>, <i>Hopper</i>, or <i>Scorpion</i>!).</div>
 </main><script>${js}</script></body></html>`;
 
 mkdirSync(new URL('../dist/', import.meta.url), { recursive: true });

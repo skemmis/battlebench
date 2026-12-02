@@ -31,33 +31,32 @@ export function rng(seed) {
   };
 }
 
-// Materials: real physical trade-offs (density, grip, bounce, joint strength)
+// Materials: real physical trade-offs (density, tactile grip, bounce, joint strength)
 export const MATERIALS = {
-  wood:   { density: 0.0085, mu: 0.52, e: 0.14, strength: 1.0,  label: 'Cardboard & Popsicle Wood' },
-  iron:   { density: 0.0260, mu: 0.45, e: 0.10, strength: 1.75, label: 'Duct-Taped Iron Weight' },
-  rubber: { density: 0.0115, mu: 1.50, e: 0.35, strength: 0.92, label: 'Craft Foam & Rubber' },
+  wood:   { density: 0.0085, mu: 0.78, e: 0.12, strength: 1.0,  label: 'Cardboard & Popsicle Wood' },
+  iron:   { density: 0.0250, mu: 0.65, e: 0.08, strength: 1.75, label: 'Duct-Taped Iron Weight' },
+  rubber: { density: 0.0115, mu: 2.60, e: 0.28, strength: 0.95, label: 'Grippy Rubber Pad' },
 };
 
 // Joint specs — grounded tabletop mechanical forces & break thresholds (velocity-capped inside SI loop)
 export const JOINT_TYPES = {
-  fixed:  { breakF: 34000, breakT: 700000, controllable: false },
-  hinge:  { breakF: 30000, breakT: 620000, controllable: true, maxTorque: 195000, maxSpeed: 9.5 },
-  piston: { breakF: 34000, breakT: 700000, controllable: true, maxForce: 22000, maxSpeed: 145 },
-  spring: { breakF: 30000, breakT: 620000, controllable: true, maxTorque: 190000, maxSpeed: 13.5, k: 140000, damp: 6000 },
+  fixed:  { breakF: 36000, breakT: 740000, controllable: false },
+  hinge:  { breakF: 32000, breakT: 660000, controllable: true, maxTorque: 210000, maxSpeed: 9.0 },
+  piston: { breakF: 36000, breakT: 740000, controllable: true, maxForce: 24000, maxSpeed: 155 },
+  spring: { breakF: 32000, breakT: 660000, controllable: true, maxTorque: 205000, maxSpeed: 13.5, k: 155000, damp: 6500 },
 };
 
 export const STAGE_TIERS = [
-  { id: 0, name: 'Tier 0 · Sumo Table', desc: 'Clean flat cardboard tabletop over rising goo — ideal for learning basic movement and combat.' },
+  { id: 0, name: 'Tier 0 · Sumo Table', desc: 'Clean flat cardboard tabletop over rising goo — ideal for learning locomotion and combat.' },
   { id: 1, name: 'Tier 1 · Rolling Ridge', desc: 'Gentle slopes and a shallow central hill.' },
   { id: 2, name: 'Tier 2 · Stepped Arena', desc: 'Low terraced steps and elevated center platform.' },
-  { id: 3, name: 'Tier 3 · Boulder Yard', desc: 'Sloped stage scattered with loose papier-mache boulders to shove, grab, or catapult.' },
+  { id: 3, name: 'Tier 3 · Boulder Yard', desc: 'Sloped stage scattered with loose papier-mache boulders to climb over, shove, or fling.' },
 ];
 
-// ----- Build validation (Tree of parts attached via joints, generous weight cap) -----
+// ----- Build validation (Tree of parts attached via joints, generous weight cap, ZERO wheels!) -----
 export function partMass(p) {
   const mat = MATERIALS[p.mat || 'wood'] || MATERIALS.wood;
   if (p.shape === 'core') return 14.0;
-  if (p.shape === 'wheel') { const r = clamp(p.r || 14, 8, 28); return Math.max(1.8, Math.PI * r * r * mat.density); }
   if (p.shape === 'clamp') return 2.8;
   const w = clamp(p.w || 36, 10, 120), h = clamp(p.h || 10, 6, 48);
   const area = p.shape === 'wedge' ? w * h * 0.55 : w * h;
@@ -74,7 +73,7 @@ export function validateBuild(b) {
     if (!p.id) { errors.push('part missing id'); continue; }
     if (byId.has(p.id)) errors.push('duplicate id ' + p.id);
     byId.set(p.id, p);
-    if (!['core', 'beam', 'block', 'wedge', 'wheel', 'clamp'].includes(p.shape)) errors.push('unknown shape ' + p.shape);
+    if (!['core', 'beam', 'block', 'wedge', 'clamp'].includes(p.shape)) errors.push('unknown shape ' + p.shape);
     if (p.shape === 'core') cores++;
     else {
       if (!p.parent) errors.push(p.id + ' missing parent');
@@ -288,7 +287,7 @@ function detectCollision(A, B) {
 function makeStaticBox(x, y, w, h, a = 0, label = 'stage') {
   const b = {
     id: label, static: true, shape: 'block', mat: 'wood', x, y, vx: 0, vy: 0, a, w: 0,
-    m: 0, invM: 0, I: 0, invI: 0, hw: w / 2, hh: h / 2, r: 0, mu: 0.85, e: 0.12,
+    m: 0, invM: 0, I: 0, invI: 0, hw: w / 2, hh: h / 2, r: 0, mu: 1.25, e: 0.10,
     side: -1, treeId: -1, flipX: false, impactHeat: 0,
   };
   b.lv = localVerts(b);
@@ -550,7 +549,8 @@ function solveContactVel(A, B, ct) {
   const rvy2 = (B.vy + B.w * rbX) - (A.vy + A.w * raX);
   const vt = rvx2 * tx + rvy2 * ty;
   let djt = -vt / ct.kT;
-  const maxF = ct.mu * ct.jn;
+  const staticGrip = Math.abs(vt) < 28 ? 1.35 : 1.0;
+  const maxF = ct.mu * staticGrip * ct.jn;
   const oldJt = ct.jt;
   ct.jt = clamp(oldJt + djt, -maxF, maxF);
   djt = ct.jt - oldJt;
@@ -921,23 +921,35 @@ function updateClamps(f) {
       const want = !!(bot.act.clamps && bot.act.clamps[cl.id]);
       cl.clampOn = want;
       if (!want && cl.clampedJoint && !cl.clampedJoint.broken) {
+        const wasDynamic = !cl.clampedJoint.B.static;
         cl.clampedJoint.broken = true;
         cl.clampedJoint = null;
-        cl.regrabCd = 0.35;
-        f.events.push({ e: 'release', x: cl.x, y: cl.y });
+        cl.regrabCd = wasDynamic ? 0.35 : 0.08;
+        if (wasDynamic) f.events.push({ e: 'release', x: cl.x, y: cl.y });
       } else if (want && !(cl.regrabCd > 0) && (!cl.clampedJoint || cl.clampedJoint.broken)) {
         let best = null, bd = 24;
         for (const cand of f.bodies) {
           if (cand === cl || (cand.treeId > 0 && cand.treeId === cl.treeId)) continue;
-          const rad = cand.shape === 'circle' || cand.shape === 'wheel' ? cand.r : Math.hypot(cand.hw, cand.hh);
+          const rad = cand.shape === 'circle' ? cand.r : Math.hypot(cand.hw, cand.hh);
           const d = Math.hypot(cand.x - cl.x, cand.y - cl.y) - rad;
           if (d < bd) { bd = d; best = cand; }
+        }
+        // Also allow gripping the tabletop stage surface (for inchworms & edge-climbers!)
+        if (!best) {
+          for (const st of f.stage) {
+            const c = Math.cos(-st.a), s = Math.sin(-st.a);
+            const dx = cl.x - st.x, dy = cl.y - st.y;
+            const lx = dx * c - dy * s, ly = dx * s + dy * c;
+            const cx = clamp(lx, -st.hw, st.hw), cy = clamp(ly, -st.hh, st.hh);
+            const dist = Math.hypot(lx - cx, ly - cy);
+            if (dist < 14) { best = st; break; }
+          }
         }
         if (best) {
           const gj = makeClampJoint(cl, best);
           cl.clampedJoint = gj;
           f.joints.push(gj);
-          f.events.push({ e: 'grab', x: cl.x, y: cl.y });
+          if (!best.static) f.events.push({ e: 'grab', x: cl.x, y: cl.y });
         }
       }
     }
@@ -963,7 +975,11 @@ export function observe(f, side) {
     side: b.side, x: b.core.x, y: b.core.y, vx: b.core.vx, vy: b.core.vy, a: b.core.a, w: b.core.w,
     stillT: b.stillT,
     intactFrac: b.bodies.filter(p => !p.detached).reduce((s, p) => s + p.m, 0) / b.initMass,
-    parts: Object.fromEntries(b.bodies.map(p => [p.id, { x: p.x, y: p.y, vx: p.vx, vy: p.vy, a: p.a, w: p.w, detached: p.detached, holding: !!(p.clampedJoint && !p.clampedJoint.broken) }])),
+    parts: Object.fromEntries(b.bodies.map(p => [p.id, {
+      x: p.x, y: p.y, vx: p.vx, vy: p.vy, a: p.a, w: p.w, detached: p.detached,
+      holding: !!(p.clampedJoint && !p.clampedJoint.broken),
+      holdingEnemy: !!(p.clampedJoint && !p.clampedJoint.broken && !p.clampedJoint.B.static),
+    }])),
     joints: Object.fromEntries(b.joints.map(j => [j.id, { broken: j.broken, wear: j.wear, relA: wrap((j.B.a - j.A.a) - j.refAngle), relW: j.B.w - j.A.w }])),
   });
   const loose = f.bodies.filter(b => b.side < 0 || b.detached).map(b => ({ id: b.id, x: b.x, y: b.y, vx: b.vx, vy: b.vy, r: b.r || b.hw }));
