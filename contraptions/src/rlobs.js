@@ -1,0 +1,159 @@
+// Canonical RL Observation & Action interface for BattleBench Contraptions.
+// Mirrors Rust core/src/lib.rs 1:1 so trained neural pilots run identically in the browser viewer!
+import { W, H, JOINT_TYPES, wrap, clamp } from './sim.js';
+
+export const OBS_DIM = 148;
+export const MAX_MOTORS = 12;
+export const MAX_CLAMPS = 4;
+export const ACT_DIM = MAX_MOTORS + MAX_CLAMPS; // 16 continuous outputs: 12 motors [-1,1] + 4 clamps (>0 = ON)
+
+const PROBE_OFFSETS = [-120, -70, -30, 0, 30, 70, 120];
+
+function surfaceYAt(f, x) {
+  let best = H + 60;
+  for (const s of f.stage) {
+    if (x >= s.minX && x <= s.maxX) {
+      // Approximate top surface height of rotated stage box at world x
+      const dy = Math.tan(s.a) * (x - s.x);
+      const topY = s.y + dy - s.hh / Math.max(0.5, Math.cos(s.a));
+      if (topY < best) best = topY;
+    }
+  }
+  for (const b of f.bodies) {
+    if (b.kind === 'plank' && x >= b.minX && x <= b.maxX) {
+      const dy = Math.tan(b.a) * (x - b.x);
+      const topY = b.y + dy - b.hh / Math.max(0.5, Math.cos(b.a));
+      if (topY < best) best = topY;
+    }
+  }
+  return best;
+}
+
+export function controllableJoints(bot) {
+  return bot.joints.filter(j => JOINT_TYPES[j.type]?.controllable).slice(0, MAX_MOTORS);
+}
+
+export function buildObs(f, side, out = new Float32Array(OBS_DIM), solo = false) {
+  out.fill(0);
+  const me = f.bots[side], foe = f.bots[1 - side];
+  const sg = side === 0 ? 1 : -1;
+  const c = me.core, fc = foe.core;
+  const intact = me.bodies.filter(p => !p.detached).reduce((s, p) => s + p.m, 0) / me.initMass;
+  const fIntact = foe.bodies.filter(p => !p.detached).reduce((s, p) => s + p.m, 0) / foe.initMass;
+  const [e0, e1] = f.stageEdges;
+  const edgeBack = sg > 0 ? c.x - e0 : e1 - c.x;
+  const edgeFront = sg > 0 ? e1 - c.x : c.x - e0;
+
+  let k = 0;
+  // 0..15: Self core + arena bounds + stage tier
+  out[k++] = ((c.x - W / 2) / (W / 2)) * sg;
+  out[k++] = (c.y - 280) / 160;
+  out[k++] = (c.vx * sg) / 300;
+  out[k++] = c.vy / 300;
+  out[k++] = Math.sin(c.a * sg);
+  out[k++] = Math.cos(c.a);
+  out[k++] = (c.w * sg) / 12;
+  out[k++] = me.stillT / 8;
+  out[k++] = intact;
+  out[k++] = f.t / f.maxT;
+  out[k++] = clamp(edgeBack / 300, -1, 2);
+  out[k++] = clamp(edgeFront / 300, -1, 2);
+  out[k++] = clamp((f.gooY - c.y) / 200, -1, 2);
+  out[k++] = f.tier / 6;
+  out[k++] = solo ? 1 : 0;
+
+  // 15..22: 7 local terrain elevation probes (lets creatures see cliffs, gaps, ramps, seesaw tilt!)
+  for (let i = 0; i < PROBE_OFFSETS.length; i++) {
+    const sy = surfaceYAt(f, c.x + sg * PROBE_OFFSETS[i]);
+    out[k++] = sy > H ? 1.5 : clamp((sy - c.y) / 120, -1.5, 1.5);
+  }
+
+  // 22..32: Opponent state (zeroed in solo locomotion warm-up)
+  if (!solo) {
+    const fEdge = Math.min(fc.x - e0, e1 - fc.x);
+    out[k++] = clamp(((fc.x - c.x) * sg) / 300, -2.5, 2.5);
+    out[k++] = clamp((fc.y - c.y) / 160, -2, 2);
+    out[k++] = (fc.vx * sg) / 300;
+    out[k++] = fc.vy / 300;
+    out[k++] = Math.sin(fc.a * sg);
+    out[k++] = Math.cos(fc.a);
+    out[k++] = (fc.w * sg) / 12;
+    out[k++] = foe.stillT / 8;
+    out[k++] = fIntact;
+    out[k++] = clamp(fEdge / 300, -1, 2);
+  } else {
+    k += 10;
+  }
+
+  // 32..36: Nearest loose boulder or severed debris
+  let bestB = null, bestD = 1e9;
+  for (const b of f.bodies) {
+    if (b.kind === 'boulder' || b.detached) {
+      const d = Math.hypot(b.x - c.x, b.y - c.y);
+      if (d < bestD) { bestD = d; bestB = b; }
+    }
+  }
+  if (bestB) {
+    out[k++] = clamp(((bestB.x - c.x) * sg) / 300, -2, 2);
+    out[k++] = clamp((bestB.y - c.y) / 160, -2, 2);
+    out[k++] = (bestB.vx * sg) / 300;
+    out[k++] = 1;
+  } else {
+    k += 4;
+  }
+
+  // 36..132: Up to 12 controllable motor joints (8 floats each)
+  const mjs = controllableJoints(me);
+  for (let i = 0; i < MAX_MOTORS; i++) {
+    const j = mjs[i];
+    if (j) {
+      out[k++] = 1;
+      out[k++] = j.type === 'hinge' ? 0.33 : j.type === 'piston' ? 0.67 : 1.0;
+      if (j.type === 'piston') {
+        const ca = Math.cos(j.A.a), sa = Math.sin(j.A.a);
+        const ux = j.axisX * ca - j.axisY * sa, uy = j.axisX * sa + j.axisY * ca;
+        const axPos = (j.B.x - j.A.x) * ux + (j.B.y - j.A.y) * uy;
+        const vu = (j.B.vx - j.A.vx) * ux + (j.B.vy - j.A.vy) * uy;
+        out[k++] = clamp(axPos / 50, -2, 2);
+        out[k++] = clamp(vu / 150, -2, 2);
+      } else {
+        out[k++] = (wrap((j.B.a - j.A.a) - j.refAngle) * sg) / Math.PI;
+        out[k++] = ((j.B.w - j.A.w) * sg) / 12;
+      }
+      out[k++] = j.wear;
+      out[k++] = j.broken ? 1 : 0;
+      out[k++] = clamp(((j.B.x - c.x) * sg) / 100, -2, 2);
+      out[k++] = clamp((j.B.y - c.y) / 100, -2, 2);
+    } else {
+      k += 8;
+    }
+  }
+
+  // 132..148: Up to 4 clamp slots (4 floats each)
+  for (let i = 0; i < MAX_CLAMPS; i++) {
+    const cl = me.clamps[i];
+    if (cl && !cl.detached) {
+      const held = cl.clampedJoint && !cl.clampedJoint.broken ? cl.clampedJoint.B : null;
+      const heldTerr = held && (held.static || held.kind === 'plank');
+      out[k++] = 1;
+      out[k++] = heldTerr ? 1 : 0;
+      out[k++] = held && !heldTerr ? 1 : 0;
+      out[k++] = clamp(((cl.x - c.x) * sg) / 100, -2, 2);
+    } else {
+      k += 4;
+    }
+  }
+  return out;
+}
+
+export function decodeAction(bot, actVec) {
+  const motors = {}, clamps = {};
+  const mjs = controllableJoints(bot);
+  for (let i = 0; i < mjs.length; i++) {
+    motors[mjs[i].id] = clamp(actVec[i] || 0, -1, 1);
+  }
+  for (let i = 0; i < Math.min(MAX_CLAMPS, bot.clamps.length); i++) {
+    clamps[bot.clamps[i].id] = (actVec[MAX_MOTORS + i] || 0) > 0;
+  }
+  return { motors, clamps };
+}

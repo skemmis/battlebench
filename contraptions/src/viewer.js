@@ -1,6 +1,7 @@
 // BattleBench Contraptions — Smooth 60 FPS Rough-Papercraft Viewer.
 // Zero HP bars: every joint pin, spring, piston, clamp, stress glow, and snap is directly visible!
 import { W, H, HZ, DECIDE_EVERY, STAGE_TIERS, JOINT_TYPES, createFight, step, decide, validateBuild } from './sim.js';
+import { loadPolicy } from './rlnet.js';
 import { ROSTER } from './bots.js';
 
 const S = 2, cv = document.getElementById('cv'), g = cv.getContext('2d');
@@ -15,9 +16,15 @@ const ART = {};
   const src = globalThis.__ART || {};
   for (const [k, v] of Object.entries(src)) { const im = new Image(); im.src = v; ART[k] = im; }
 }
+// Load any bundled trained RL neural policies (per-creature specialist OR universal!)
+const POLICIES = {};
+{
+  const raw = globalThis.__POLICIES || {};
+  for (const [k, w] of Object.entries(raw)) POLICIES[k] = loadPolicy(w);
+}
 
 const cam = { x: W / 2, y: H / 2, z: 1 };
-let f = null, bots = null, fx = [], paused = false, speed = 1, acc = 0, last = 0, human = false, humanClamp = false, hitStop = 0;
+let f = null, bots = null, rlActs = [null, null], fx = [], paused = false, speed = 1, acc = 0, last = 0, human = false, humanClamp = false, hitStop = 0;
 const keys = {};
 
 // Populate UI dropdowns
@@ -31,12 +38,24 @@ STAGE_TIERS.forEach(t => {
 });
 $('a').value = 0; // Starfish
 $('b').value = 1; // Inchworm
+$('tier').value = 4; // Start on the live Seesaw Bridge showcase!
+
+function pickPolicy(botName) {
+  if (!$('useRL') || !$('useRL').checked) return null;
+  return POLICIES[botName] || POLICIES[botName.replace(/\W+/g, '_')] || POLICIES.universal || null;
+}
 
 function start() {
   const A = ROSTER[+$('a').value], B = ROSTER[+$('b').value];
   const tier = +$('tier').value || 0;
   human = $('human').checked;
-  bots = [human ? { ...A, name: A.name + ' (you)', program: null } : A, B];
+  const polA = human ? null : pickPolicy(A.name);
+  const polB = pickPolicy(B.name);
+  rlActs = [polA, polB];
+  bots = [
+    human ? { ...A, name: A.name + ' (you)', program: null } : (polA ? { ...A, name: A.name + ' [RL]', program: null } : A),
+    polB ? { ...B, name: B.name + ' [RL]', program: null } : B,
+  ];
   f = createFight(bots[0], bots[1], +$('seed').value || 1, { tier });
   humanClamp = f.bots[0].clamps.some(cl => cl.clampOn);
   fx = []; acc = 0; hitStop = 0;
@@ -51,6 +70,7 @@ function start() {
 $('go').onclick = start;
 $('human').onchange = start;
 $('tier').onchange = start;
+if ($('useRL')) $('useRL').onchange = start;
 $('next').onclick = () => { $('seed').value = (+$('seed').value || 0) + 1; start(); };
 $('swap').onclick = () => { const t = $('a').value; $('a').value = $('b').value; $('b').value = t; start(); };
 $('pause').onclick = () => { paused = !paused; $('pause').textContent = paused ? 'Resume' : 'Pause'; };
@@ -156,6 +176,25 @@ function drawBody(b) {
   g.save(); g.translate(b.x, b.y); g.rotate(b.a);
   if (b.detached) g.globalAlpha = 0.85;
   g.shadowColor = 'rgba(25,16,8,.34)'; g.shadowBlur = 4; g.shadowOffsetX = 1.5; g.shadowOffsetY = 2.5;
+
+  if (b.kind === 'plank') {
+    const hw = b.hw, hh = b.hh;
+    g.save();
+    g.beginPath(); g.roundRect(-hw, -hh, hw * 2, hh * 2, 4); g.clip();
+    if (ART.cardboard && ART.cardboard.complete) {
+      g.fillStyle = g.createPattern(ART.cardboard, 'repeat') || '#b99363';
+    } else g.fillStyle = '#b99363';
+    g.fillRect(-hw, -hh, hw * 2, hh * 2);
+    g.fillStyle = '#5da855'; g.fillRect(-hw, -hh, hw * 2, 6);
+    g.fillStyle = '#7ec972'; g.fillRect(-hw, -hh + 5, hw * 2, 2);
+    g.restore();
+    g.shadowColor = 'transparent';
+    g.strokeStyle = '#4e3720'; g.lineWidth = 1.6;
+    g.beginPath(); g.roundRect(-hw, -hh, hw * 2, hh * 2, 4); g.stroke();
+    g.fillStyle = 'rgba(235,222,190,.75)';
+    g.fillRect(-hw + 8, -hh - 2, 16, 6); g.fillRect(hw - 24, -hh - 2, 16, 6);
+    g.restore(); return;
+  }
 
   if (b.kind === 'boulder') {
     if (ART.p_boulder && ART.p_boulder.complete) {
@@ -444,7 +483,11 @@ function frame(now) {
       while (acc >= 1 && n < 20) {
         acc -= 1; n++;
         if (!f.result) {
-          if (f.tick % DECIDE_EVERY === 0) decide(f, bots);
+          if (f.tick % DECIDE_EVERY === 0) {
+            decide(f, bots);
+            if (rlActs[0]) f.bots[0].act = rlActs[0](f, 0);
+            if (rlActs[1]) f.bots[1].act = rlActs[1](f, 1);
+          }
           if (human) f.bots[0].act = humanAct();
           step(f); eatEvents(f.events);
         }

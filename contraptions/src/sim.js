@@ -51,6 +51,9 @@ export const STAGE_TIERS = [
   { id: 1, name: 'Tier 1 · Rolling Ridge', desc: 'Gentle slopes and a shallow central hill.' },
   { id: 2, name: 'Tier 2 · Stepped Arena', desc: 'Low terraced steps and elevated center platform.' },
   { id: 3, name: 'Tier 3 · Boulder Yard', desc: 'Sloped stage scattered with loose papier-mache boulders to climb over, shove, or fling.' },
+  { id: 4, name: 'Tier 4 · Seesaw Bridge', desc: 'A live pivoting cardboard seesaw balanced over the goo — tilts dynamically under every creature\'s weight!' },
+  { id: 5, name: 'Tier 5 · Twin Islands', desc: 'Three stepping islands separated by narrow gaps over the goo — hop, bridge, or shove rivals into the middle pit!' },
+  { id: 6, name: 'Tier 6 · Crater Bowl', desc: 'High banked amphitheater walls with a central pedestal — hard to knock out sideways until the rising goo forces a King-of-the-Hill brawl!' },
 ];
 
 // ----- Build validation (Tree of parts attached via joints, generous weight cap, ZERO wheels!) -----
@@ -329,7 +332,7 @@ function buildStage(f, tier) {
     f.stage.push(makeStaticBox(W / 2 + 220, 336, 75, 14, 0.26, 'rampR'));
     f.stageEdges = [W / 2 - 315, W / 2 + 315];
     f.spawnX = [175, W - 175];
-  } else {
+  } else if (tier === 3) {
     f.stage.push(makeStaticBox(W / 2, 354, 620, 50, 0, 'base'));
     f.stage.push(makeStaticBox(W / 2 - 245, 330, 140, 20, 0.12, 'lipL'));
     f.stage.push(makeStaticBox(W / 2 + 245, 330, 140, 20, -0.12, 'lipR'));
@@ -338,13 +341,61 @@ function buildStage(f, tier) {
     f.bodies.push(makeBoulder(W / 2, 305, 13, 'boulder_mid'));
     f.bodies.push(makeBoulder(W / 2 - 72, 308, 10, 'boulder_L'));
     f.bodies.push(makeBoulder(W / 2 + 72, 308, 10, 'boulder_R'));
+  } else if (tier === 4) {
+    // Tier 4: Live Pivoting Seesaw Bridge balanced on a central brass brad right over the goo!
+    const fulcrum = makeStaticBox(W / 2, 374, 46, 54, 0, 'fulcrum');
+    f.stage.push(fulcrum);
+    const pw = 540, ph = 22, m = 155;
+    const I = m * (pw * pw + ph * ph) / 12;
+    const plank = {
+      id: 'seesaw', static: false, shape: 'block', mat: 'wood', kind: 'plank',
+      x: W / 2, y: 332, vx: 0, vy: 0, a: 0, w: 0,
+      m, invM: 1 / m, I, invI: 1 / I, hw: pw / 2, hh: ph / 2, r: 0, mu: 1.30, e: 0.08,
+      side: -1, treeId: -3, flipX: false, impactHeat: 0,
+    };
+    plank.lv = localVerts(plank);
+    computeBounds(plank);
+    f.bodies.push(plank);
+    f.joints.push({
+      id: 'seesaw_pin', type: 'spring', A: fulcrum, B: plank, side: -1,
+      ax: 0, ay: -42, bx: 0, by: 0, refAngle: 0, restAngle: 0,
+      minA: -0.28, maxA: 0.28, k: 680000, damp: 160000,
+      maxTorque: 0, maxForce: 0, maxSpeed: 0,
+      breakF: 1e12, breakT: 1e12, wear: 0, stress: 0, broken: false, input: 0,
+      sumJx: 0, sumJy: 0, sumJt: 0, jMot: 0, jLim: 0,
+    });
+    f.stageEdges = [W / 2 - 268, W / 2 + 268];
+    f.spawnX = [255, W - 255];
+  } else if (tier === 5) {
+    // Tier 5: Twin Islands with a stepping center island & narrow pit gaps over the goo!
+    f.stage.push(makeStaticBox(215, 344, 224, 46, 0, 'islandL'));
+    f.stage.push(makeStaticBox(W - 215, 344, 224, 46, 0, 'islandR'));
+    f.stage.push(makeStaticBox(W / 2, 340, 86, 36, 0, 'islandMid'));
+    f.stageEdges = [103, W - 103];
+    f.spawnX = [220, W - 220];
+    f.bodies.push(makeBoulder(W / 2, 306, 12, 'boulder_mid'));
+  } else {
+    // Tier 6: Crater Bowl — tall banked walls + elevated King-of-the-Hill pedestal!
+    f.stage.push(makeStaticBox(W / 2, 366, 620, 40, 0, 'floor'));
+    f.stage.push(makeStaticBox(W / 2 - 275, 314, 150, 24, 0.56, 'wallL'));
+    f.stage.push(makeStaticBox(W / 2 + 275, 314, 150, 24, -0.56, 'wallR'));
+    f.stage.push(makeStaticBox(W / 2, 340, 144, 22, 0, 'dais'));
+    f.stage.push(makeStaticBox(W / 2 - 102, 344, 82, 14, -0.15, 'daisL'));
+    f.stage.push(makeStaticBox(W / 2 + 102, 344, 82, 14, 0.15, 'daisR'));
+    f.stageEdges = [110, W - 110];
+    f.spawnX = [230, W - 230];
+    f.bodies.push(makeBoulder(W / 2 - 36, 314, 11, 'boulder_L'));
+    f.bodies.push(makeBoulder(W / 2 + 36, 314, 11, 'boulder_R'));
   }
 }
 
 function stageTopY(f, x) {
-  let best = 320;
+  let best = 322;
   for (const s of f.stage) {
     if (x >= s.minX && x <= s.maxX && s.minY < best) best = s.minY;
+  }
+  for (const b of f.bodies) {
+    if (b.kind === 'plank' && x >= b.minX && x <= b.maxX && b.minY < best) best = b.minY;
   }
   return best;
 }
@@ -809,7 +860,8 @@ function stepSub(f) {
     if (j.type === 'spring' && !j.A.detached && !j.B.detached) {
       const relA = wrap((j.B.a - j.A.a) - j.restAngle);
       const relW = j.B.w - j.A.w;
-      const tau = clamp(-j.k * relA - j.damp * relW, -j.maxTorque * 1.6, j.maxTorque * 1.6);
+      const lim = j.maxTorque > 0 ? j.maxTorque * 1.6 : 2500000;
+      const tau = clamp(-j.k * relA - j.damp * relW, -lim, lim);
       j.A.w -= tau * DT * j.A.invI;
       j.B.w += tau * DT * j.B.invI;
     }
@@ -821,6 +873,7 @@ function stepSub(f) {
   for (let i = 0; i < nb; i++) {
     const A = f.bodies[i];
     for (let s = 0; s < f.stage.length; s++) {
+      if (A.kind === 'plank' && f.stage[s].id === 'fulcrum') continue;
       const cts = detectCollision(A, f.stage[s]);
       if (cts) for (const ct of cts) contacts.push([A, f.stage[s], ct]);
     }
@@ -921,22 +974,23 @@ function updateClamps(f) {
       const want = !!(bot.act.clamps && bot.act.clamps[cl.id]);
       cl.clampOn = want;
       if (!want && cl.clampedJoint && !cl.clampedJoint.broken) {
-        const wasDynamic = !cl.clampedJoint.B.static;
+        const isTerrain = cl.clampedJoint.B.static || cl.clampedJoint.B.kind === 'plank';
         cl.clampedJoint.broken = true;
         cl.clampedJoint = null;
-        cl.regrabCd = wasDynamic ? 0.35 : 0.08;
-        if (wasDynamic) f.events.push({ e: 'release', x: cl.x, y: cl.y });
+        cl.regrabCd = isTerrain ? 0.08 : 0.35;
+        if (!isTerrain) f.events.push({ e: 'release', x: cl.x, y: cl.y });
       } else if (want && !(cl.regrabCd > 0) && (!cl.clampedJoint || cl.clampedJoint.broken)) {
         let best = null, bd = 24;
         for (const cand of f.bodies) {
-          if (cand === cl || (cand.treeId > 0 && cand.treeId === cl.treeId)) continue;
+          if (cand === cl || cand.kind === 'plank' || (cand.treeId > 0 && cand.treeId === cl.treeId)) continue;
           const rad = cand.shape === 'circle' ? cand.r : Math.hypot(cand.hw, cand.hh);
           const d = Math.hypot(cand.x - cl.x, cand.y - cl.y) - rad;
           if (d < bd) { bd = d; best = cand; }
         }
-        // Also allow gripping the tabletop stage surface (for inchworms & edge-climbers!)
+        // Also allow gripping static stage surfaces OR dynamic seesaw planks!
         if (!best) {
-          for (const st of f.stage) {
+          const surfaces = [...f.stage, ...f.bodies.filter(b => b.kind === 'plank')];
+          for (const st of surfaces) {
             const c = Math.cos(-st.a), s = Math.sin(-st.a);
             const dx = cl.x - st.x, dy = cl.y - st.y;
             const lx = dx * c - dy * s, ly = dx * s + dy * c;
@@ -949,7 +1003,7 @@ function updateClamps(f) {
           const gj = makeClampJoint(cl, best);
           cl.clampedJoint = gj;
           f.joints.push(gj);
-          if (!best.static) f.events.push({ e: 'grab', x: cl.x, y: cl.y });
+          if (!best.static && best.kind !== 'plank') f.events.push({ e: 'grab', x: cl.x, y: cl.y });
         }
       }
     }
