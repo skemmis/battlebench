@@ -1,0 +1,10 @@
+{
+  "name": "battlebench-contraptions",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node scripts/test.mjs",
+    "league": "node scripts/league.mjs",
+    "build": "node scripts/build.mjs"
+  }
+}
