@@ -9,7 +9,7 @@
 //   # Plug in a trained RL generalist pilot for full per-bot RL evaluation:
 //   node scripts/arena-bench.mjs --models ... --rl-pilot rl/runs/main/latest.pt --finetune-updates 60
 
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { PARTS, BUDGET, GX, GY, MAX_SPECIAL, MAP_TYPES, runFight, validateBuild, rng, cellsOf } from '../src/sim.js';
 import { ROSTER, genericPilot } from '../src/bots.js';
@@ -247,11 +247,27 @@ async function main() {
     let statsMap = {}, leaderboard = [];
     if (RL_PILOT) {
       console.log(`  Running RL specialization & evaluation via rl/benchmark.py...`);
-      const res = spawnSync('python3', [
+      const rlOut = new URL(`round-${r}-rl/`, OUT_DIR);
+      const pyBin = process.env.PYTHON || 'rl/.venv/bin/python';
+      const res = spawnSync(pyBin, [
         'rl/benchmark.py', '--pilot', RL_PILOT, '--bots', rdir.pathname,
-        '--out', new URL(`round-${r}-rl/`, OUT_DIR).pathname, '--finetune-updates', String(FT_UPDATES),
+        '--out', rlOut.pathname, '--finetune-updates', String(FT_UPDATES),
       ], { cwd: new URL('..', import.meta.url).pathname, stdio: 'inherit' });
       if (res.status !== 0) throw new Error('rl/benchmark.py failed');
+      const lb = JSON.parse(readFileSync(new URL('leaderboard.json', rlOut), 'utf8')).leaderboard || [];
+      for (const row of lb) {
+        const b = bots.find(x => x.name === row.name) || {};
+        const mass = (b.parts || []).reduce((s, p) => s + PARTS[p.t].mass, 0);
+        const st = {
+          name: row.name, model: row.model, cost: b.cost || 0, mass: +mass.toFixed(1),
+          winRate: +(100 * row.combined).toFixed(1), avgTime: 0, avgDmgDealt: 0, avgDmgTaken: 0,
+          winBy: row.causes || {}, lossBy: {},
+          perOpp: { gauntlet: `${(100 * row.gauntlet_wr).toFixed(0)}%`, head_to_head: `${(100 * row.h2h_wr).toFixed(0)}%` },
+        };
+        statsMap[row.model] = st;
+        leaderboard.push(st);
+      }
+      leaderboard.sort((a, b) => b.winRate - a.winRate);
     } else {
       const pool = [...ROSTER, ...bots];
       for (const b of bots) {

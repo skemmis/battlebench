@@ -2,13 +2,15 @@
 import { W, H, PR, PARTS, DECIDE_EVERY, MAP_TYPES, MAX_SPECIAL, GX, GY, BUDGET, cellsOf, createFight, step, decide, validateBuild } from './sim.js';
 import { ROSTER, genericPilot } from './bots.js';
 const CHALLENGERS = (globalThis.__CHALLENGERS || []).map(c => ({ name: `${c.name} [${c.model || 'challenger'}]`, style: c.model || 'challenger', idea: c.idea || 'Model-designed challenger bot.', parts: c.parts, program: genericPilot }));
-const ALL = [...ROSTER, ...CHALLENGERS];
+const RL_PILOT = (globalThis.__RLNET && typeof loadNet === 'function' && typeof makePilot === 'function') ? makePilot(loadNet(globalThis.__RLNET)) : null;
+const RL_ENTRIES = RL_PILOT ? [...ROSTER, ...CHALLENGERS].map(b => ({ name: `${b.name} (RL)`, style: b.style + ' · trained AI', idea: b.idea, parts: b.parts, rl: RL_PILOT })) : [];
+const ALL = [...ROSTER, ...CHALLENGERS, ...RL_ENTRIES];
 
 const S = 3, cv = document.getElementById('cv'), g = cv.getContext('2d');
 cv.width = W * S; cv.height = H * S;
 const tcv = document.createElement('canvas'); tcv.width = W; tcv.height = H; let tg = tcv.getContext('2d');
 // ----- paper look -----
-const ART = {}, TEXD = {}, TR = 3; let PAPER = false, stopFrame = 0, lastFi = -1, accDraw = 0;
+const ART = {}, TEXD = {}, TR = 3; let PAPER = false, stopFrame = 0;
 { const src = globalThis.__ART || {}, names = Object.keys(src); let left = names.length;
   for (const n of names) { const im = new Image(); im.onload = () => { ART[n] = im; const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const x = c.getContext('2d'); x.drawImage(im, 0, 0); TEXD[n] = x.getImageData(0, 0, im.width, im.height);
     if (--left === 0) { PAPER = true; tcv.width = W * TR; tcv.height = H * TR; tg = tcv.getContext('2d'); if (f) f.terrainDirty = true; } }; im.src = src[n]; } }
@@ -31,14 +33,13 @@ const SPR_WH = {
   balloon: [13.5, 19.2], bubble: [15.2, 15.6],
 };
 const PART_TEX = { wheel: 'cap', leg: 'cork', frame: 'wood', girder: 'wood', scoop: 'wood', core: 'box' };
-// One part as a glued-on paper cut-out: slight stop-motion wobble, dynamic shadow, and natural non-square shape.
+// One part as a glued-on paper cut-out: smooth 60 FPS motion, slight handmade static tilt, dynamic shadow, and natural non-square shape.
 function paperPart(b, p, x, y, t) {
   const spr = ART['p_' + t]; x += p.sx; y += p.sy;
   if (spr) {
-    const h = hash(p.i * 31 + b.side * 977 + stopFrame * 7919), k = hash(p.i * 131 + b.side * 53 + 7);
-    const vib = (t === 'drill' && p.on) ? (((stopFrame & 1) ? 0.55 : -0.55)) : 0;
-    const jx = ((h & 255) / 255 - .5) * .25 + vib, jy = ((h >> 8 & 255) / 255 - .5) * .25;
-    let r = ((h >> 16 & 255) / 255 - .5) * .04 + ((k & 255) / 255 - .5) * .06, flip = false, mirror = false;
+    const k = hash(p.i * 131 + b.side * 53 + 7);
+    const vib = (t === 'drill' && p.on) ? Math.sin(f.tick * 1.4) * 0.5 : 0;
+    let r = ((k & 255) / 255 - .5) * .05, flip = false, mirror = false;
     const [sw, sh] = SPR_WH[t] || [8.0, 8.0];
     if (t === 'core') { mirror = b.side === 1; r *= 0.4; }
     else if (t === 'plate' || t === 'scoop') {
@@ -56,7 +57,7 @@ function paperPart(b, p, x, y, t) {
       if (SPR_UP[t]) r += a + Math.PI / 2; else { r += a; flip = Math.cos(a) < 0; }
     } else if (t === 'wheel') r = b.x / 3;
     else if (t === 'gyro') r = f.tick / 9;
-    g.save(); g.translate(x + jx, y + jy); g.rotate(r); if (flip) g.scale(1, -1); if (mirror) g.scale(-1, 1);
+    g.save(); g.translate(x + vib, y); g.rotate(r); if (flip) g.scale(1, -1); if (mirror) g.scale(-1, 1);
     g.globalAlpha = .72 + .28 * Math.max(0, p.hp / p.def.hp);
     g.shadowColor = 'rgba(28,18,8,.42)'; g.shadowBlur = 2.2; g.shadowOffsetX = 1.0; g.shadowOffsetY = 1.6;
     g.imageSmoothingEnabled = true; g.drawImage(spr, -sw / 2, -sh / 2, sw, sh);
@@ -278,7 +279,7 @@ function draw(dt) {
   }
   for (const pd of f.pending) if (!pd.done) { g.strokeStyle = '#ff3d6e'; g.setLineDash([3, 3]); g.beginPath(); g.moveTo(pd.x, 0); g.lineTo(pd.x, H); g.stroke(); g.setLineDash([]); }
   // goo
-  g.fillStyle = 'rgba(96,214,60,.92)'; g.beginPath(); g.moveTo(0, H); for (let x = 0; x <= W; x += 8) g.lineTo(x, f.gooY + (PAPER ? ((hash(x + stopFrame * 31) & 7) - 3.5) * .5 : Math.sin(x * .05 + f.t * 3) * 1.5)); g.lineTo(W, H);
+  g.fillStyle = 'rgba(96,214,60,.92)'; g.beginPath(); g.moveTo(0, H); for (let x = 0; x <= W; x += 8) g.lineTo(x, f.gooY + Math.sin(x * .05 + f.t * 3.2) * 1.6); g.lineTo(W, H);
   if (PAPER) { g.save(); g.clip(); g.globalAlpha = .93; const gh = 44; for (let y = f.gooY - 4, r = 0; y < H; y += gh, r++) { g.save(); if (r % 2) { g.translate(0, 2 * y + gh); g.scale(1, -1); } g.drawImage(ART.goo, 0, y, W, gh); g.restore(); } g.restore(); g.globalAlpha = 1; } else g.fill();
   // effects
   const keep = [];
@@ -320,8 +321,8 @@ function frame(now) {
   if (f) {
     if (!paused) { acc += dt * speed * 60; let n = 0; while (acc >= 1 && n < 40) { acc -= 1; n++;
       if (!f.result) { if (f.tick % DECIDE_EVERY === 0) decide(f, bots); if (human) f.bots[0].act = humanAct(); step(f); eat(f.events); } } }
-    accDraw += paused ? 0 : dt * Math.min(speed, 2); const fi = Math.floor(now / (1000 / 12));
-    if (!(PAPER && $('stop') && $('stop').checked) || fi !== lastFi) { lastFi = fi; stopFrame = fi; draw(accDraw); accDraw = 0; }
+    stopFrame = Math.floor(now / 90);
+    draw(paused ? 0 : dt * Math.min(speed, 2));
   }
   requestAnimationFrame(frame);
 }

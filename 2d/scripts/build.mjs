@@ -6,7 +6,10 @@ const adir = new URL('../art/', import.meta.url), art = {};
 if (existsSync(adir) && !process.env.NO_ART) for (const fn of readdirSync(adir)) if ((fn.endsWith('.jpg') || fn.endsWith('.png')) && (!fn.startsWith('p_') || PARTS[fn.slice(2, -4)] || fn === 'p_chute.png' || fn === 'p_keg.png' || fn === 'p_boulder.png')) art[fn.slice(0, -4)] = 'data:image/' + (fn.endsWith('.png') ? 'png' : 'jpeg') + ';base64,' + readFileSync(new URL(fn, adir)).toString('base64');
 const subPath = new URL('../submissions/latest.json', import.meta.url);
 const challengers = existsSync(subPath) ? JSON.parse(readFileSync(subPath, 'utf8')) : [];
-const js = 'globalThis.__ART = ' + JSON.stringify(art) + ';\nglobalThis.__CHALLENGERS = ' + JSON.stringify(challengers) + ';\n' + ['sim', 'bots', 'viewer'].map(n => strip(readFileSync(new URL(`../src/${n}.js`, import.meta.url), 'utf8'))).join('\n');
+const leaguePath = new URL('../trained/league/main.json', import.meta.url);
+const rlNet = existsSync(leaguePath) ? JSON.parse(readFileSync(leaguePath, 'utf8')) : null;
+const srcs = rlNet ? ['sim', 'bots', 'rlobs', 'rlact', 'rlnet', 'viewer'] : ['sim', 'bots', 'viewer'];
+const js = 'globalThis.__ART = ' + JSON.stringify(art) + ';\nglobalThis.__CHALLENGERS = ' + JSON.stringify(challengers) + ';\nglobalThis.__RLNET = ' + JSON.stringify(rlNet) + ';\n' + srcs.map(n => strip(readFileSync(new URL(`../src/${n}.js`, import.meta.url), 'utf8'))).join('\n');
 const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>BattleBench 2D — Papercraft Arena</title>
 <style>
   *{box-sizing:border-box}
@@ -59,7 +62,6 @@ const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta n
   <button id="pause">Pause</button>
   <select id="speed"><option value="1">1x</option><option value="0.25">0.25x</option><option value="2">2x</option><option value="4">4x</option></select>
   <label><input id="human" type="checkbox"> <b>Play (drive Blue)</b></label>
-  <label><input id="stop" type="checkbox" checked> stop-motion</label>
   <label><input id="zoom" type="checkbox" checked> follow cam</label>
 </div>
 <canvas id="cv"></canvas>
