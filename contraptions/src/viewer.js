@@ -1,6 +1,6 @@
 // BattleBench Contraptions — Smooth 60 FPS Rough-Papercraft Viewer.
 // Zero HP bars: every joint pin, spring, piston, clamp, stress glow, and snap is directly visible!
-import { W, H, HZ, DECIDE_EVERY, STAGE_TIERS, JOINT_TYPES, createFight, step, decide, validateBuild, spawnNextCoin } from './sim.js';
+import { W, H, HZ, DECIDE_EVERY, STAGE_TIERS, JOINT_TYPES, createFight, step, decide, validateBuild, spawnNextCoin, spawnNextCrate } from './sim.js';
 import { loadPolicy } from './rlnet.js';
 import { WALKERS } from './walkers.js';
 import { ROSTER } from './bots.js';
@@ -17,7 +17,7 @@ const ART = {};
   const src = globalThis.__ART || {};
   for (const [k, v] of Object.entries(src)) { const im = new Image(); im.src = v; ART[k] = im; }
 }
-// Load any bundled trained RL neural policies (per-creature specialist OR universal!)
+// Load bundled trained RL neural policies (Stage 1 + Stage 2 per creature!)
 const POLICIES = {};
 {
   const raw = globalThis.__POLICIES || {};
@@ -25,52 +25,52 @@ const POLICIES = {};
 }
 
 const cam = { x: W / 2, y: H / 2, z: 1 };
-let mode = 'coins'; // 'coins' (Stage 1 Coin Course) or 'fight' (Arena Fights)
-let f = null, bots = null, rlActs = [null, null], fx = [], paused = false, speed = 1, acc = 0, last = 0, human = false, humanClamp = false, hitStop = 0;
+let mode = 'coins'; // 'coins' (Stage 1), 'crate' (Stage 2a), or 'sumo' (Stage 2b)
+let f = null, bots = null, rlActs = [null, null], fx = [], paused = false, speed = 1, acc = 0, last = 0, hitStop = 0;
 let upTicks = 0, totTicks = 0;
-const keys = {};
 
 // Populate UI dropdowns
 WALKERS.forEach((b, i) => {
   const o = document.createElement('option'); o.value = i; o.textContent = `${b.name} (${b.style})`; $('walker').appendChild(o);
-});
-ROSTER.forEach((b, i) => {
   for (const sel of [$('a'), $('b')]) {
-    const o = document.createElement('option'); o.value = i; o.textContent = `${b.name} (${b.style})`; sel.appendChild(o);
+    const o2 = document.createElement('option'); o2.value = i; o2.textContent = `${b.name} (${b.style})`; sel.appendChild(o2);
   }
 });
-STAGE_TIERS.forEach(t => {
+STAGE_TIERS.slice(0, 5).forEach(t => {
   const o = document.createElement('option'); o.value = t.id; o.textContent = t.name; $('tier').appendChild(o);
 });
 $('walker').value = 0; // Strider
-$('a').value = 0;      // Starfish
-$('b').value = 1;      // Inchworm
+$('a').value = 0;      // Strider
+$('b').value = Math.min(2, WALKERS.length - 1); // Beetle
 $('tier').value = 2;   // Start on Tier 2 · Stepped Arena showcase!
 
 function setMode(nextMode) {
   mode = nextMode;
-  const isCoins = mode === 'coins';
-  $('modeCoins').classList.toggle('active', isCoins);
-  $('modeFight').classList.toggle('active', !isCoins);
-  $('walker').classList.toggle('hidden', !isCoins);
-  $('a').classList.toggle('hidden', isCoins);
-  $('vsLbl').classList.toggle('hidden', isCoins);
-  $('b').classList.toggle('hidden', isCoins);
-  $('swap').classList.toggle('hidden', isCoins);
-  if ($('rlWrap')) $('rlWrap').classList.toggle('hidden', isCoins);
-  $('humWrap').classList.toggle('hidden', isCoins);
-  $('go').textContent = isCoins ? 'Restart' : 'Fight';
-  $('ideaB').classList.toggle('hidden', isCoins);
-  $('ideaA').className = isCoins ? 'card gold' : 'card blue';
-  $('noteBox').innerHTML = isCoins
-    ? '<b>Stage 1 · Coin Course:</b> Smooth muscle-servo walkers learning pure locomotion, upright balance, left/right steering, and step climbing before ever entering combat. <b>Click anywhere in the arena</b> to drop a gold coin and test how cleanly they walk or climb straight to it!'
-    : '<b>Arena Fights:</b> Wheel-free pure articulated physics battles. <b>Drive Blue:</b> A/D move · W/S swing arms &amp; flippers · Space toggle clamp.';
+  const isSumo = mode === 'sumo';
+  $('modeCoins').classList.toggle('active', mode === 'coins');
+  $('modeCrate').classList.toggle('active', mode === 'crate');
+  $('modeSumo').classList.toggle('active', isSumo);
+  $('walker').classList.toggle('hidden', isSumo);
+  $('a').classList.toggle('hidden', !isSumo);
+  $('vsLbl').classList.toggle('hidden', !isSumo);
+  $('b').classList.toggle('hidden', !isSumo);
+  $('swap').classList.toggle('hidden', !isSumo);
+  $('go').textContent = isSumo ? 'Fight' : 'Restart';
+  $('ideaB').classList.toggle('hidden', !isSumo);
+  $('ideaA').className = isSumo ? 'card blue' : 'card gold';
+  $('noteBox').innerHTML = mode === 'coins'
+    ? '<b>Stage 1 · Coin Course:</b> Smooth muscle-servo walkers trained with an explicit speed bonus to sprint, stay upright, and climb every terrain. <b>Click anywhere in the arena</b> to drop a gold coin!'
+    : mode === 'crate'
+    ? '<b>Stage 2a · Heavy Crate Push:</b> Built directly on their Stage 1 walking brains—now learning to sprint up to a heavy 68 kg Sumo Crate, brace or scoop it, and shove it off the arena edge. <b>Click anywhere</b> to drop a crate!'
+    : '<b>Stage 2b · 1v1 Articulated Sumo:</b> Live head-to-head shoving matches between our Stage 2 walkers—keeping their upright gait, step-climbing, and sturdy joints intact instead of flipping and flailing!';
   start();
 }
+globalThis.__setMode = setMode;
 
-function pickPolicy(botName, force = false) {
-  if (!force && (!$('useRL') || !$('useRL').checked)) return null;
-  const fac = POLICIES[botName] || POLICIES[botName.replace(/\W+/g, '_')] || POLICIES.universal || null;
+function pickPolicy(botName, preferStage2 = false) {
+  const fac = preferStage2
+    ? (POLICIES[botName + '_s2'] || POLICIES[botName] || null)
+    : (POLICIES[botName] || POLICIES[botName + '_s2'] || null);
   return fac ? fac() : null;
 }
 
@@ -83,93 +83,78 @@ function start() {
     return `<b>${b.name}</b> (${b.style}) — ${b.idea} <span style="opacity:.75">[${v.parts} parts · ${v.weight} kg]</span>`;
   };
   if (mode === 'coins') {
-    human = false;
     const Wk = WALKERS[+$('walker').value] || WALKERS[0];
-    const pol = pickPolicy(Wk.name, true);
+    const pol = pickPolicy(Wk.name, false);
     rlActs = [pol, null];
     bots = [pol ? { ...Wk, name: Wk.name + ' [Stage 1]', program: null } : Wk];
     f = createFight(bots[0], null, +$('seed').value || 7, { tier, coinMode: true, maxT: 999 });
     $('ideaA').innerHTML = desc(Wk);
     return;
   }
-  const A = ROSTER[+$('a').value], B = ROSTER[+$('b').value];
-  human = $('human').checked;
-  const polA = human ? null : pickPolicy(A.name);
-  const polB = pickPolicy(B.name);
+  if (mode === 'crate') {
+    const Wk = WALKERS[+$('walker').value] || WALKERS[0];
+    const pol = pickPolicy(Wk.name, true);
+    rlActs = [pol, null];
+    bots = [pol ? { ...Wk, name: Wk.name + ' [Stage 2]', program: null } : Wk];
+    f = createFight(bots[0], null, +$('seed').value || 7, { tier, crateMode: true, maxT: 999 });
+    $('ideaA').innerHTML = desc(Wk);
+    return;
+  }
+  const A = WALKERS[+$('a').value] || WALKERS[0];
+  const B = WALKERS[+$('b').value] || WALKERS[1] || WALKERS[0];
+  const polA = pickPolicy(A.name, true);
+  const polB = pickPolicy(B.name, true);
   rlActs = [polA, polB];
   bots = [
-    human ? { ...A, name: A.name + ' (you)', program: null } : (polA ? { ...A, name: A.name + ' [RL]', program: null } : A),
-    polB ? { ...B, name: B.name + ' [RL]', program: null } : B,
+    polA ? { ...A, name: A.name + ' [S2]', program: null } : A,
+    polB ? { ...B, name: B.name + ' [S2]', program: null } : B,
   ];
-  f = createFight(bots[0], bots[1], +$('seed').value || 1, { tier });
-  humanClamp = f.bots[0].clamps.some(cl => cl.clampOn);
+  f = createFight(bots[0], bots[1], +$('seed').value || 7, { tier });
   $('ideaA').innerHTML = desc(A);
   $('ideaB').innerHTML = desc(B);
 }
 
 $('modeCoins').onclick = () => setMode('coins');
-$('modeFight').onclick = () => setMode('fight');
+$('modeCrate').onclick = () => setMode('crate');
+$('modeSumo').onclick = () => setMode('sumo');
 $('walker').onchange = start;
+$('a').onchange = start;
+$('b').onchange = start;
 $('go').onclick = start;
-$('human').onchange = start;
 $('tier').onchange = start;
-if ($('useRL')) $('useRL').onchange = start;
 $('next').onclick = () => { $('seed').value = (+$('seed').value || 0) + 1; start(); };
 $('swap').onclick = () => { const t = $('a').value; $('a').value = $('b').value; $('b').value = t; start(); };
 $('pause').onclick = () => { paused = !paused; $('pause').textContent = paused ? 'Resume' : 'Pause'; };
 $('speed').onchange = () => { speed = +$('speed').value; };
 cv.addEventListener('click', e => {
-  if (!f || !f.coinMode || f.result) return;
+  if (!f || (!f.coinMode && !f.crateMode) || f.result) return;
   const rect = cv.getBoundingClientRect();
   const sx = ((e.clientX - rect.left) / rect.width) * W;
   const wx = cam.x + (sx - W / 2) / cam.z;
-  spawnNextCoin(f, wx);
-  fx.push({ k: 'ring', x: f.coinX, y: f.coinY, col: '#fde047', t: 0, life: 0.4 });
-});
-addEventListener('keydown', e => {
-  const k = e.key.toLowerCase();
-  if (human && k === ' ' && !keys[k]) humanClamp = !humanClamp;
-  keys[k] = true;
-  if (human && [' ', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) e.preventDefault();
-});
-addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
-
-function humanAct() {
-  const b = f.bots[0];
-  const drv = (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0);
-  const arm = (keys.s || keys.arrowdown ? 1 : 0) - (keys.w || keys.arrowup ? 1 : 0);
-  const motors = {}, clamps = {};
-  const cyc = (f.t * 2.3) % 1;
-  for (const j of b.joints) {
-    if (j.broken || !JOINT_TYPES[j.type]?.controllable) continue;
-    if (j.id.startsWith('leg')) {
-      motors[j.id] = drv;
-    } else if (/^p[0-3]$/.test(j.id)) {
-      const dx = j.B.x - b.core.x, dy = j.B.y - b.core.y;
-      motors[j.id] = drv ? (dy > 2 && dx * drv < 10 ? 1 : -1) : arm;
-    } else if (j.id === 'spine' || j.id === 'kick' || j.id === 'pogo') {
-      motors[j.id] = drv ? (cyc < 0.44 ? drv : -drv) : arm;
-    } else {
-      motors[j.id] = arm;
-    }
+  if (f.coinMode) {
+    spawnNextCoin(f, wx);
+    fx.push({ k: 'ring', x: f.coinX, y: f.coinY, col: '#fde047', t: 0, life: 0.4 });
+  } else if (f.crateMode) {
+    spawnNextCrate(f, wx);
+    fx.push({ k: 'ring', x: f.crateBody.x, y: f.crateBody.y, col: '#f97316', t: 0, life: 0.45 });
   }
-  for (const cl of b.clamps) {
-    if (cl.id === 'footB') clamps[cl.id] = drv ? (drv > 0 ? cyc < 0.5 : cyc >= 0.44) : humanClamp;
-    else if (cl.id === 'footF') clamps[cl.id] = drv ? (drv > 0 ? cyc >= 0.44 : cyc < 0.5) : humanClamp;
-    else clamps[cl.id] = humanClamp;
-  }
-  return { motors, clamps };
-}
+});
 
 function eatEvents(ev) {
   for (const e of ev) {
     if (e.e === 'coin') {
-      fx.push({ k: 'ring', x: e.x, y: e.y, col: '#fde047', t: 0, life: 0.45 });
-      fx.push({ k: 'txt', x: e.x, y: e.y - 14, s: `+1 COIN!`, col: '#fde047', t: 0, life: 0.85 });
+      const fast = e.dt != null && e.dt < 2.6;
+      const lbl = fast ? `+1 COIN! ⚡${e.dt.toFixed(1)}s` : '+1 COIN!';
+      fx.push({ k: 'ring', x: e.x, y: e.y, col: fast ? '#fef08a' : '#fde047', t: 0, life: 0.45 });
+      fx.push({ k: 'txt', x: e.x, y: e.y - 14, s: lbl, col: fast ? '#fef08a' : '#fde047', t: 0, life: 0.9 });
       for (let i = 0; i < 12; i++) {
         const a = Math.random() * Math.PI * 2, sp = 70 + Math.random() * 140;
         fx.push({ k: 'spark', x: e.x, y: e.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 50, t: 0, life: 0.35 + Math.random() * 0.2 });
       }
+    } else if (e.e === 'crate_ko') {
+      const lbl = e.dt != null && e.dt < 4.5 ? `CRATE KO! ⚡${e.dt.toFixed(1)}s` : 'CRATE KO!';
+      fx.push({ k: 'ring', x: e.x, y: e.y, col: '#fb923c', t: 0, life: 0.55 });
+      fx.push({ k: 'txt', x: e.x, y: e.y - 16, s: lbl, col: '#fdba74', t: 0, life: 1.1 });
     } else if (e.e === 'spark') {
       const n = 5 + Math.floor(e.mag * 7);
       for (let i = 0; i < n; i++) {
@@ -177,7 +162,7 @@ function eatEvents(ev) {
         fx.push({ k: 'spark', x: e.x, y: e.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 40, t: 0, life: 0.25 + Math.random() * 0.18 });
       }
     } else if (e.e === 'snap') {
-      hitStop = 0.045; // brief crisp impact hit-stop on joint snap!
+      hitStop = 0.045;
       fx.push({ k: 'txt', x: e.x, y: e.y - 10, s: 'SNAP!', col: '#ffdf6b', t: 0, life: 0.75 });
       for (let i = 0; i < 10; i++) {
         const a = Math.random() * Math.PI * 2, sp = 60 + Math.random() * 170;
@@ -260,6 +245,27 @@ function drawBody(b) {
     } else {
       g.fillStyle = '#8b8f94'; g.beginPath(); g.arc(0, 0, b.r, 0, 7); g.fill();
     }
+    g.restore(); return;
+  }
+
+  if (b.kind === 'crate') {
+    // Heavy iron-banded wooden Sumo Crate!
+    const hw = b.hw, hh = b.hh;
+    g.fillStyle = '#c48f54';
+    g.beginPath(); g.roundRect(-hw, -hh, hw * 2, hh * 2, 4); g.fill();
+    g.shadowColor = 'transparent';
+    g.strokeStyle = '#7c4d1e'; g.lineWidth = 2;
+    g.beginPath();
+    g.moveTo(-hw + 4, -hh + 4); g.lineTo(hw - 4, hh - 4);
+    g.moveTo(hw - 4, -hh + 4); g.lineTo(-hw + 4, hh - 4);
+    g.stroke();
+    // Red sumo target band + steel frame border
+    g.fillStyle = 'rgba(239,68,68,.82)';
+    g.fillRect(-hw + 2, -5, hw * 2 - 4, 10);
+    g.fillStyle = '#fef3c7'; g.font = 'bold 8.5px sans-serif'; g.textAlign = 'center';
+    g.fillText('34 KG', 0, 3);
+    g.strokeStyle = '#374151'; g.lineWidth = 3.2;
+    g.beginPath(); g.roundRect(-hw, -hh, hw * 2, hh * 2, 4); g.stroke();
     g.restore(); return;
   }
 
@@ -525,20 +531,23 @@ function draw(dt) {
 
   // Clean HUD
   g.setTransform(S, 0, 0, S, 0, 0);
-  if (f.coinMode) {
+  if (f.coinMode || f.crateMode) {
     const bot = f.bots[0];
     const snapped = bot.joints.filter(j => j.broken).length;
     const upPct = totTicks > 0 ? Math.round(100 * upTicks / totTicks) : 100;
-    g.fillStyle = 'rgba(20,16,12,.68)'; g.beginPath(); g.roundRect(14, 10, 250, 38, 6); g.fill();
-    g.fillStyle = '#f59e0b'; g.fillRect(14, 10, 5, 38);
-    g.fillStyle = '#fde047'; g.font = 'bold 13px sans-serif'; g.textAlign = 'left';
-    g.fillText(`${bot.name}  ·  ★ ${f.coins} Coins`, 26, 25);
+    const accent = f.crateMode ? '#f97316' : '#f59e0b';
+    const titleCol = f.crateMode ? '#fdba74' : '#fde047';
+    const scoreLbl = f.crateMode ? `${f.coins} Crates KO` : `★ ${f.coins} Coins`;
+    g.fillStyle = 'rgba(20,16,12,.68)'; g.beginPath(); g.roundRect(14, 10, 260, 38, 6); g.fill();
+    g.fillStyle = accent; g.fillRect(14, 10, 5, 38);
+    g.fillStyle = titleCol; g.font = 'bold 13px sans-serif'; g.textAlign = 'left';
+    g.fillText(`${bot.name}  ·  ${scoreLbl}`, 26, 25);
     g.fillStyle = '#ddd3c5'; g.font = '10.5px sans-serif';
     g.fillText(`upright ${upPct}% · snapped ${snapped}${f.tier === 2 && f.reachedTopStep ? ' · top step ✓' : ''}`, 26, 41);
 
-    g.fillStyle = 'rgba(20,16,12,.58)'; g.beginPath(); g.roundRect(W - 210, 10, 196, 30, 6); g.fill();
-    g.fillStyle = '#fde047'; g.font = 'bold 11px sans-serif'; g.textAlign = 'center';
-    g.fillText('Click arena to place coin', W - 112, 29);
+    g.fillStyle = 'rgba(20,16,12,.58)'; g.beginPath(); g.roundRect(W - 216, 10, 202, 30, 6); g.fill();
+    g.fillStyle = titleCol; g.font = 'bold 11px sans-serif'; g.textAlign = 'center';
+    g.fillText(f.crateMode ? 'Click arena to drop crate' : 'Click arena to place coin', W - 115, 29);
   } else {
     f.bots.forEach((bot, s) => {
       const x = s ? W - 215 : 14;
@@ -556,13 +565,18 @@ function draw(dt) {
   g.textAlign = 'center'; g.fillStyle = '#1c2430'; g.font = 'bold 13px sans-serif';
   g.fillText(`${f.t.toFixed(1)}s`, W / 2, 24);
   g.font = '10px sans-serif';
-  g.fillText(STAGE_TIERS[f.tier].name + (!f.coinMode && f.t > f.floodAt ? '  ·  GOO RISING!' : ''), W / 2, 38);
+  g.fillText(STAGE_TIERS[f.tier].name + (!f.coinMode && !f.crateMode && f.t > f.floodAt ? '  ·  GOO RISING!' : ''), W / 2, 38);
 
   if (f.result) {
     const r = f.result, wn = r.winner < 0 ? null : f.bots[r.winner];
     g.fillStyle = 'rgba(20,16,12,.74)'; g.beginPath(); g.roundRect(W / 2 - 175, 84, 350, 58, 10); g.fill();
-    g.fillStyle = f.coinMode ? '#fde047' : (wn ? TEAM[r.winner] : '#fff'); g.font = 'bold 20px sans-serif';
-    g.fillText(f.coinMode ? (r.winner < 0 ? 'FELL INTO GOO' : `${r.coins} COINS COLLECTED!`) : (wn ? wn.name.toUpperCase() + ' WINS!' : 'DOUBLE KNOCKOUT'), W / 2, 110);
+    g.fillStyle = (f.coinMode || f.crateMode) ? '#fde047' : (wn ? TEAM[r.winner] : '#fff'); g.font = 'bold 20px sans-serif';
+    g.fillText(
+      f.coinMode ? (r.winner < 0 ? 'FELL INTO GOO' : `${r.coins} COINS COLLECTED!`)
+      : f.crateMode ? (r.winner < 0 ? 'FELL INTO GOO' : `${r.coins} CRATES KNOCKED OFF!`)
+      : (wn ? wn.name.toUpperCase() + ' WINS!' : 'DOUBLE KNOCKOUT'),
+      W / 2, 110
+    );
     g.fillStyle = '#f3ede2'; g.font = '12px sans-serif';
     g.fillText(`${r.reason} at ${r.t.toFixed(1)}s`, W / 2, 130);
   }
@@ -583,9 +597,8 @@ function frame(now) {
             if (rlActs[0]) f.bots[0].act = rlActs[0](f, 0);
             if (rlActs[1]) f.bots[1].act = rlActs[1](f, 1);
           }
-          if (human) f.bots[0].act = humanAct();
           step(f); eatEvents(f.events);
-          if (f.coinMode && f.bots[0].alive) {
+          if ((f.coinMode || f.crateMode) && f.bots[0].alive) {
             totTicks++;
             if (Math.abs(f.bots[0].core.a) < 0.65) upTicks++;
           }

@@ -154,6 +154,16 @@ def cpg_demo_action(obs, bot_idx):
             knee = dir_x * (0.14 + 0.72 * swing)
             act[:, leg_i * 2] = np.clip(hip, -0.92, 0.92)
             act[:, leg_i * 2 + 1] = np.clip(knee, -0.92, 0.92)
+    elif bot_idx == 2:
+        # Beetle: motor 0=horn (held level while trotting), motors 1..8=4 stout articulated hip+knee legs
+        act[:, 0] = np.clip(-body_a * 0.6, -0.4, 0.4)
+        grav = np.clip(-0.45 * body_a / np.radians(78.0), -0.35, 0.35)
+        for leg_i, sign in [(0, 1.0), (1, -1.0), (2, -1.0), (3, 1.0)]:
+            hip = grav + dir_x * (-0.08 + 0.45 * (sign * c))
+            swing = np.maximum(0.0, sign * s)
+            knee = dir_x * (0.14 + 0.72 * swing)
+            act[:, 1 + leg_i * 2] = np.clip(hip, -0.92, 0.92)
+            act[:, 1 + leg_i * 2 + 1] = np.clip(knee, -0.92, 0.92)
     else:
         # Raptor: verified upright bipedal stride + flat-foot ankle balance + tail pitch trim
         # Motors: 0=tail1, 1=tail2, 2=th_L, 3=sh_L, 4=ft_L, 5=th_R, 6=sh_R, 7=ft_R

@@ -12,6 +12,8 @@ tier = int(sys.argv[2]) if len(sys.argv) > 2 else 2
 seed = int(sys.argv[3]) if len(sys.argv) > 3 else 7
 out_path = sys.argv[4] if len(sys.argv) > 4 else "/tmp/gait.png"
 dt_step = float(sys.argv[5]) if len(sys.argv) > 5 else 0.4
+mode = sys.argv[6] if len(sys.argv) > 6 else "coins"
+bot_b = int(sys.argv[7]) if len(sys.argv) > 7 else 2
 
 html_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "dist", "contraptions.html"))
 sample_times = [round(0.2 + i * dt_step, 2) for i in range(16)]
@@ -25,13 +27,18 @@ with sync_playwright() as p:
 
     info = page.evaluate(f"""() => {{
         document.getElementById('walker').value = {walker_idx};
+        document.getElementById('a').value = {walker_idx};
+        document.getElementById('b').value = {bot_b};
         document.getElementById('tier').value = {tier};
         document.getElementById('seed').value = {seed};
         document.getElementById('zoom').checked = false;
         paused = true;
-        setMode('coins');
+        setMode('{mode}');
         draw(0);
-        return {{ name: bots[0].name, tier: STAGE_TIERS[f.tier].name }};
+        return {{
+            name: bots.length > 1 ? (bots[0].name + ' vs ' + bots[1].name) : bots[0].name,
+            tier: STAGE_TIERS[f.tier].name
+        }};
     }}""")
 
     cv = page.locator("#cv")
@@ -44,9 +51,10 @@ with sync_playwright() as p:
                     if (f.tick % DECIDE_EVERY === 0) {{
                         decide(f, bots);
                         if (rlActs[0]) f.bots[0].act = rlActs[0](f, 0);
+                        if (rlActs[1]) f.bots[1].act = rlActs[1](f, 1);
                     }}
                     step(f); eatEvents(f.events);
-                    if (f.bots[0].alive) {{
+                    if ((f.coinMode || f.crateMode) && f.bots[0].alive) {{
                         totTicks++;
                         if (Math.abs(f.bots[0].core.a) < 0.65) upTicks++;
                     }}
@@ -64,7 +72,7 @@ cols, rows = 4, 4
 tw, th = 420, 236
 sheet = Image.new("RGB", (cols * tw + 20, rows * th + 44), (24, 20, 17))
 draw = ImageDraw.Draw(sheet)
-draw.text((12, 10), f"STAGE 1 GAIT QA: {info['name']}  |  {info['tier']}  |  seed {seed}  (every {dt_step}s)", fill=(255, 220, 110))
+draw.text((12, 10), f"{mode.upper()} QA: {info['name']}  |  {info['tier']}  |  seed {seed}  (every {dt_step}s)", fill=(255, 220, 110))
 for idx, (ts, im) in enumerate(frames):
     r, c = divmod(idx, cols)
     tile = im.resize((tw - 6, th - 6), Image.Resampling.LANCZOS)
@@ -74,4 +82,4 @@ for idx, (ts, im) in enumerate(frames):
     draw.text((x0 + 8, y0 + 6), f"t={ts:.1f}s", fill=(255, 240, 190))
 
 sheet.save(out_path)
-print("Saved gait strip:", out_path, sheet.size)
+print("Saved QA strip:", out_path, sheet.size)

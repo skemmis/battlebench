@@ -1059,6 +1059,16 @@ function nextCoinU32(f) {
   return f.coinRng;
 }
 
+const CRATE_SPOTS = [
+  [210, 340, 460, 590],
+  [200, 320, 400, 480, 600],
+  [195, 365, 400, 435, 605],
+  [205, 350, 450, 595],
+  [240, 355, 445, 560],
+  [220, 400, 580],
+  [220, 400, 580],
+];
+
 export function spawnNextCoin(f, manualX = null) {
   const spots = COIN_SPOTS[f.tier] || COIN_SPOTS[0];
   let cx;
@@ -1073,17 +1083,42 @@ export function spawnNextCoin(f, manualX = null) {
   const sy = surfaceYAt(f, cx);
   f.coinX = cx;
   f.coinY = Math.min(sy, H - 60) - 28;
+  f.coinSpawnT = f.t;
+}
+
+export function spawnNextCrate(f, manualX = null) {
+  const spots = CRATE_SPOTS[f.tier] || CRATE_SPOTS[0];
+  let cx;
+  if (manualX != null) {
+    cx = clamp(manualX, f.stageEdges[0] + 42, f.stageEdges[1] - 42);
+  } else {
+    const meX = f.bots[0]?.core?.x ?? 250;
+    const cands = spots.filter(sx => Math.abs(sx - meX) >= 145);
+    const pool = cands.length ? cands : spots;
+    cx = pool[nextCoinU32(f) % pool.length];
+  }
+  const sy = surfaceYAt(f, cx);
+  const b = f.crateBody;
+  b.x = cx;
+  b.y = Math.min(sy, H - 60) - 22;
+  b.vx = 0; b.vy = 0; b.a = 0; b.w = 0;
+  computeBounds(b);
+  f.bots[1].alive = true;
+  f.bots[1].stillT = 0;
+  f.coinSpawnT = f.t;
 }
 
 export function createFight(A, B, seed, opts = {}) {
   const coinMode = !!opts.coinMode;
+  const crateMode = !!opts.crateMode;
   const f = {
     seed, r: rng(seed), tick: 0, t: 0,
     tier: opts.tier ?? 0,
-    coinMode,
+    coinMode, crateMode,
     coinRng: ((seed * 2654435761) ^ ((opts.tier ?? 0) * 997 + 17)) >>> 0,
-    coinX: W / 2, coinY: 280, coins: 0, reachedTopStep: false,
-    gooY: H - 16, floodAt: coinMode ? 9999 : (opts.floodAt ?? 32), maxT: opts.maxT ?? 60,
+    coinX: W / 2, coinY: 280, coinSpawnT: 0, coins: 0, reachedTopStep: false,
+    crateBody: null,
+    gooY: H - 16, floodAt: (coinMode || crateMode) ? 9999 : (opts.floodAt ?? 32), maxT: opts.maxT ?? (crateMode ? 25 : 60),
     stage: [], bodies: [], joints: [], bots: [], events: [],
     nextDebrisId: 1, sparkCd: 0, result: null,
   };
@@ -1091,6 +1126,26 @@ export function createFight(A, B, seed, opts = {}) {
   if (coinMode) {
     f.bots.push(spawnBot(f, A, 0));
     spawnNextCoin(f);
+  } else if (crateMode) {
+    f.bots.push(spawnBot(f, A, 0));
+    const hw = 22, hh = 18, m = 34;
+    const I = m * (44 * 44 + 36 * 36) / 12;
+    const cb = {
+      id: 'crate', kind: 'crate', shape: 'box', mat: 'iron',
+      static: false, x: W / 2, y: 200, vx: 0, vy: 0, a: 0, w: 0,
+      m, invM: 1 / m, I, invI: 1 / I, hw, hh,
+      mu: 0.26, e: 0.14, side: 1, treeId: -3, detached: false,
+      lv: [[-hw, -hh], [hw, -hh], [hw, hh], [-hw, hh]], wv: null,
+      minX: 0, maxX: 0, minY: 0, maxY: 0, impactHeat: 0, impactPeak: 0, grounded: false,
+    };
+    f.bodies.push(cb);
+    f.crateBody = cb;
+    f.bots.push({
+      side: 1, name: 'Sumo Crate', core: cb, bodies: [cb], joints: [], clamps: [],
+      initMass: m, alive: true, cause: null, stillT: 0, anchorX: cb.x, anchorY: cb.y,
+      hitT: -9, lastSnapT: -9, act: {}, mem: {},
+    });
+    spawnNextCrate(f);
   } else {
     f.bots.push(spawnBot(f, A, 0), spawnBot(f, B, 1));
   }
@@ -1111,7 +1166,7 @@ export function observe(f, side) {
     joints: Object.fromEntries(b.joints.map(j => [j.id, { broken: j.broken, wear: j.wear, relA: wrap((j.B.a - j.A.a) - j.refAngle), relW: j.B.w - j.A.w }])),
   });
   const loose = f.bodies.filter(b => b.side < 0 || b.detached).map(b => ({ id: b.id, x: b.x, y: b.y, vx: b.vx, vy: b.vy, r: b.r || b.hw }));
-  return [view(me), view(foe), { t: f.t, gooY: f.gooY, edges: f.stageEdges, tier: f.tier, loose, coinX: f.coinX, coinY: f.coinY, coinMode: f.coinMode }];
+  return [view(me), view(foe), { t: f.t, gooY: f.gooY, edges: f.stageEdges, tier: f.tier, loose, coinX: f.coinX, coinY: f.coinY, coinMode: f.coinMode, crateMode: f.crateMode }];
 }
 
 export function decide(f, bots) {
@@ -1153,7 +1208,9 @@ export function step(f) {
     if (b.detached && b.y > H + 120) { b.vx = 0; b.vy = 0; b.w = 0; }
   }
 
-  for (const bot of f.bots) {
+  const nCheck = (f.coinMode || f.crateMode) ? 1 : f.bots.length;
+  for (let bi = 0; bi < nCheck; bi++) {
+    const bot = f.bots[bi];
     if (!bot.alive) continue;
     const c = bot.core;
     if (c.y > f.gooY || c.x < -40 || c.x > W + 40 || c.y > H + 40) {
@@ -1165,35 +1222,47 @@ export function step(f) {
     const moved = Math.hypot(c.x - bot.anchorX, c.y - bot.anchorY);
     if (moved > 18) { bot.anchorX = c.x; bot.anchorY = c.y; bot.stillT = 0; }
     else { bot.stillT += dtFrame; }
-    if (!f.coinMode && bot.stillT >= 8.0) {
+    if (!f.coinMode && !f.crateMode && bot.stillT >= 8.0) {
       bot.alive = false;
       bot.cause = 'immobilized (8s count-out)';
       f.events.push({ e: 'ko', x: c.x, y: c.y });
     }
   }
 
-  if (f.coinMode) {
+  if (f.coinMode || f.crateMode) {
     const a = f.bots[0];
     if (a.alive) {
       const c = a.core;
       if (f.tier === 2 && c.x >= 315 && c.x <= 485 && c.y <= 285) f.reachedTopStep = true;
-      let hit = Math.hypot(c.x - f.coinX, c.y - f.coinY) < 42;
-      if (!hit) {
-        for (let i = 1; i < a.bodies.length; i++) {
-          const p = a.bodies[i];
-          if (!p.detached && Math.hypot(p.x - f.coinX, p.y - f.coinY) < 28) { hit = true; break; }
+      if (f.coinMode) {
+        let hit = Math.hypot(c.x - f.coinX, c.y - f.coinY) < 42;
+        if (!hit) {
+          for (let i = 1; i < a.bodies.length; i++) {
+            const p = a.bodies[i];
+            if (!p.detached && Math.hypot(p.x - f.coinX, p.y - f.coinY) < 28) { hit = true; break; }
+          }
         }
-      }
-      if (hit) {
-        f.coins++;
-        f.events.push({ e: 'coin', x: f.coinX, y: f.coinY, n: f.coins });
-        spawnNextCoin(f);
+        if (hit) {
+          const dtCoin = Math.max(0, f.t - f.coinSpawnT);
+          f.coins++;
+          f.events.push({ e: 'coin', x: f.coinX, y: f.coinY, n: f.coins, dt: dtCoin });
+          spawnNextCoin(f);
+        }
+      } else {
+        const cr = f.crateBody;
+        if (cr.y > f.gooY || cr.x < -40 || cr.x > W + 40 || cr.y > H + 40) {
+          const dtCrate = Math.max(0, f.t - f.coinSpawnT);
+          f.coins++;
+          f.events.push({ e: 'splash', x: cr.x, y: Math.min(cr.y, f.gooY) });
+          f.events.push({ e: 'crate_ko', x: clamp(cr.x, 80, W - 80), y: f.gooY - 36, n: f.coins, dt: dtCrate });
+          spawnNextCrate(f);
+        }
       }
     }
     if (!a.alive) {
       f.result = { winner: -1, reason: a.cause, t: f.t, coins: f.coins };
     } else if (f.t >= f.maxT) {
-      f.result = { winner: 0, reason: `${f.coins} coins collected`, t: f.t, coins: f.coins };
+      f.result = { winner: 0, reason: f.crateMode ? `${f.coins} crates pushed off` : `${f.coins} coins collected`, t: f.t, coins: f.coins };
     }
     return f.result;
   }

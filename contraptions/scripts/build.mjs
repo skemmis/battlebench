@@ -53,7 +53,8 @@ const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta n
 <div class="bar">
   <span class="brand">BattleBench Contraptions</span>
   <button id="modeCoins" class="tab active">Stage 1 · Coin Course</button>
-  <button id="modeFight" class="tab">Arena Fights</button>
+  <button id="modeCrate" class="tab">Stage 2 · Crate Push</button>
+  <button id="modeSumo" class="tab">Stage 2 · 1v1 Sumo</button>
   <select id="walker"></select>
   <select id="a" class="hidden"></select> <span id="vsLbl" class="hidden">vs</span> <select id="b" class="hidden"></select>
   <button id="swap" class="hidden" title="Swap sides">⇄</button>
@@ -63,13 +64,11 @@ const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta n
   <button id="next">Next seed</button>
   <button id="pause">Pause</button>
   <select id="speed"><option value="1">1x</option><option value="0.25">0.25x</option><option value="0.5">0.5x</option><option value="2">2x</option></select>
-  ${hasPolicies ? '<label id="rlWrap" class="hidden"><input id="useRL" type="checkbox" checked> <b>Trained AI</b></label>' : ''}
-  <label id="humWrap" class="hidden"><input id="human" type="checkbox"> <b>Play (drive Blue)</b></label>
   <label><input id="zoom" type="checkbox"> follow cam</label>
 </div>
 <canvas id="cv"></canvas>
-<div class="cards"><div class="card blue" id="ideaA"></div><div class="card red" id="ideaB"></div></div>
-<div class="note" id="noteBox"><b>Stage 1 · Coin Course:</b> Smooth muscle-servo walkers learning pure locomotion, upright balance, left/right steering, and step climbing before ever entering combat. <b>Click anywhere in the arena</b> to drop a gold coin and test how cleanly they walk or climb straight to it!</div>
+<div class="cards"><div class="card gold" id="ideaA"></div><div class="card red hidden" id="ideaB"></div></div>
+<div class="note" id="noteBox"><b>Stage 1 · Coin Course:</b> Smooth muscle-servo walkers trained with an explicit speed bonus to sprint, stay upright, and climb every terrain. <b>Click anywhere in the arena</b> to drop a gold coin!</div>
 </main><script>${js}</script></body></html>`;
 
 mkdirSync(new URL('../dist/', import.meta.url), { recursive: true });

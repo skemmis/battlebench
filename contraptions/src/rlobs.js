@@ -26,12 +26,12 @@ function limbGrounded(bot, body) {
 export function buildObs(f, side, out = new Float32Array(OBS_DIM), solo = false, prevAct = null) {
   out.fill(0);
   const me = f.bots[side];
-  const isSolo = solo || !!f.coinMode || f.bots.length < 2;
+  const isSolo = (solo || !!f.coinMode || f.bots.length < 2) && !f.crateMode;
   const foe = isSolo ? me : f.bots[1 - side];
   const sg = side === 0 ? 1 : -1;
   const c = me.core, fc = foe.core;
   const intact = me.bodies.filter(p => !p.detached).reduce((s, p) => s + p.m, 0) / me.initMass;
-  const fIntact = isSolo ? 1 : foe.bodies.filter(p => !p.detached).reduce((s, p) => s + p.m, 0) / foe.initMass;
+  const fIntact = (isSolo || f.crateMode) ? 1 : foe.bodies.filter(p => !p.detached).reduce((s, p) => s + p.m, 0) / foe.initMass;
   const [e0, e1] = f.stageEdges;
   const edgeBack = sg > 0 ? c.x - e0 : e1 - c.x;
   const edgeFront = sg > 0 ? e1 - c.x : c.x - e0;
@@ -60,7 +60,7 @@ export function buildObs(f, side, out = new Float32Array(OBS_DIM), solo = false,
     out[k++] = sy > H ? 1.5 : clamp((sy - c.y) / 120, -1.5, 1.5);
   }
 
-  // 22..32: Opponent Core state OR Target Coin state in Stage 1 coinMode!
+  // 22..32: Opponent Core / Sumo Crate state OR Target Coin state in Stage 1 coinMode!
   if (!isSolo) {
     const fEdge = Math.min(fc.x - e0, e1 - fc.x);
     out[k++] = clamp(((fc.x - c.x) * sg) / 300, -2.5, 2.5);

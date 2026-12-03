@@ -201,9 +201,12 @@ pub struct Fight {
     pub tier: i32,
     pub solo: bool,
     pub coin_mode: bool,
+    pub crate_mode: bool,
     pub coin_rng: u32,
     pub coin_x: f64,
     pub coin_y: f64,
+    pub coin_spawn_t: f64,
+    pub coin_speed_bonus: f64,
     pub coins: i32,
     pub coins_this_step: i32,
     pub reached_top_step: bool,
@@ -288,14 +291,16 @@ impl Fight {
     pub fn new(build_a: &[CPartDef], build_b: &[CPartDef], tier: i32, solo_mode: i32, script_b: i32, dx0: f64, ang0: f64, dx1: f64) -> Self {
         let solo = solo_mode != 0;
         let coin_mode = solo_mode == 2;
-        let coin_seed = if coin_mode && script_b >= 0 { script_b as u32 } else { 7 };
+        let crate_mode = solo_mode == 3;
+        let coin_seed = if (coin_mode || crate_mode) && script_b >= 0 { script_b as u32 } else { 7 };
         let coin_rng = coin_seed.wrapping_mul(2654435761) ^ ((tier as u32).wrapping_mul(997).wrapping_add(17));
         let mut f = Fight {
-            tier, solo, coin_mode, coin_rng, coin_x: W * 0.5, coin_y: 280.0,
+            tier, solo, coin_mode, crate_mode, coin_rng, coin_x: W * 0.5, coin_y: 280.0,
+            coin_spawn_t: 0.0, coin_speed_bonus: 0.0,
             coins: 0, coins_this_step: 0, reached_top_step: false, upright_ticks: 0, total_ticks: 0, total_snaps_a: 0,
-            script_b: if coin_mode { -1 } else { script_b }, tick: 0, t: 0.0, goo_y: H - 16.0,
-            flood_at: if coin_mode { 9999.0 } else { 32.0 },
-            max_t: if coin_mode { 20.0 } else if solo { 14.0 } else { 60.0 },
+            script_b: if coin_mode || crate_mode { -1 } else { script_b }, tick: 0, t: 0.0, goo_y: H - 16.0,
+            flood_at: if coin_mode || crate_mode { 9999.0 } else { 32.0 },
+            max_t: if crate_mode { 25.0 } else if coin_mode { 20.0 } else if solo { 14.0 } else { 60.0 },
             stage_edges: [95.0, W - 95.0], spawn_x: [250.0, W - 250.0],
             n_stage: 0, bodies: Vec::with_capacity(64), joints: Vec::with_capacity(64),
             bots: [empty_bot(), empty_bot()], next_debris_id: 1, done: false, winner: -1,
@@ -314,12 +319,27 @@ impl Fight {
             }];
             f.spawn_bot(&dummy, 1, 0.0, 0.0);
             let idx = f.bots[1].core_idx;
-            f.bodies[idx].is_static = true;
-            f.bodies[idx].inv_m = 0.0;
-            f.bodies[idx].inv_i = 0.0;
-            f.bodies[idx].x = W + 500.0;
-            f.bodies[idx].y = -500.0;
-            f.bodies[idx].compute_bounds();
+            if crate_mode {
+                // Turn bots[1].core into a pushable dynamic Sumo Crate (44x36, 34 kg, wood sliding block)!
+                let hw = 22.0; let hh = 18.0; let m = 34.0;
+                let inertia = m * (44.0 * 44.0 + 36.0 * 36.0) / 12.0;
+                f.bodies[idx].is_static = false;
+                f.bodies[idx].is_circle = false;
+                f.bodies[idx].hw = hw; f.bodies[idx].hh = hh;
+                f.bodies[idx].lv = make_box_lv(hw, hh); f.bodies[idx].nv = 4;
+                f.bodies[idx].m = m; f.bodies[idx].inv_m = 1.0 / m; f.bodies[idx].inv_i = 1.0 / inertia;
+                f.bodies[idx].mu = 0.26; f.bodies[idx].e = 0.14;
+                f.bodies[idx].side = 1; f.bodies[idx].tree_id = -3;
+                f.bots[1].init_mass = m;
+                f.spawn_next_crate();
+            } else {
+                f.bodies[idx].is_static = true;
+                f.bodies[idx].inv_m = 0.0;
+                f.bodies[idx].inv_i = 0.0;
+                f.bodies[idx].x = W + 500.0;
+                f.bodies[idx].y = -500.0;
+                f.bodies[idx].compute_bounds();
+            }
         }
         if coin_mode {
             f.spawn_next_coin();
@@ -356,6 +376,38 @@ impl Fight {
         let sy = self.surface_y_at(cx);
         self.coin_x = cx;
         self.coin_y = sy.min(H - 60.0) - 28.0;
+        self.coin_spawn_t = self.t;
+    }
+
+    fn spawn_next_crate(&mut self) {
+        const S0: [f64; 4] = [210.0, 340.0, 460.0, 590.0];
+        const S1: [f64; 5] = [200.0, 320.0, 400.0, 480.0, 600.0];
+        const S2: [f64; 5] = [195.0, 365.0, 400.0, 435.0, 605.0];
+        const S3: [f64; 4] = [205.0, 350.0, 450.0, 595.0];
+        const S4: [f64; 4] = [240.0, 355.0, 445.0, 560.0];
+        let spots: &[f64] = match self.tier {
+            0 => &S0, 1 => &S1, 2 => &S2, 3 => &S3, _ => &S4,
+        };
+        let me_x = self.bodies[self.bots[0].core_idx].x;
+        let mut cands = [0.0_f64; 6];
+        let mut nc = 0usize;
+        for &sx in spots {
+            if (sx - me_x).abs() >= 145.0 {
+                cands[nc] = sx; nc += 1;
+            }
+        }
+        let r = self.next_coin_u32() as usize;
+        let cx = if nc > 0 { cands[r % nc] } else { spots[r % spots.len()] };
+        let sy = self.surface_y_at(cx);
+        let idx = self.bots[1].core_idx;
+        let b = &mut self.bodies[idx];
+        b.x = cx;
+        b.y = sy.min(H - 60.0) - 22.0;
+        b.vx = 0.0; b.vy = 0.0; b.a = 0.0; b.w = 0.0;
+        b.compute_bounds();
+        self.bots[1].alive = true;
+        self.bots[1].still_t = 0.0;
+        self.coin_spawn_t = self.t;
     }
 
     fn build_stage(&mut self, tier: i32) {
@@ -1117,6 +1169,7 @@ impl Fight {
         if self.done { return; }
         self.snaps_this_step = [0, 0];
         self.coins_this_step = 0;
+        self.coin_speed_bonus = 0.0;
         self.tick += 1;
         let dt_frame = 1.0 / HZ;
         self.t = self.tick as f64 * dt_frame;
@@ -1148,11 +1201,11 @@ impl Fight {
             } else {
                 self.bots[side].still_t += dt_frame;
             }
-            if !self.coin_mode && self.bots[side].still_t >= 8.0 {
+            if !self.coin_mode && !self.crate_mode && self.bots[side].still_t >= 8.0 {
                 self.bots[side].alive = false;
             }
         }
-        if self.coin_mode {
+        if self.coin_mode || self.crate_mode {
             if self.bots[0].alive {
                 let ci = self.bots[0].core_idx;
                 let (cx, cy, ca) = (self.bodies[ci].x, self.bodies[ci].y, self.bodies[ci].a);
@@ -1161,19 +1214,34 @@ impl Fight {
                 if self.tier == 2 && cx >= 315.0 && cx <= 485.0 && cy <= 285.0 {
                     self.reached_top_step = true;
                 }
-                let mut hit = (cx - self.coin_x).hypot(cy - self.coin_y) < 42.0;
-                if !hit {
-                    for &bi in self.bots[0].body_indices.iter().skip(1) {
-                        let p = &self.bodies[bi];
-                        if !p.detached && (p.x - self.coin_x).hypot(p.y - self.coin_y) < 28.0 {
-                            hit = true; break;
+                if self.coin_mode {
+                    let mut hit = (cx - self.coin_x).hypot(cy - self.coin_y) < 42.0;
+                    if !hit {
+                        for &bi in self.bots[0].body_indices.iter().skip(1) {
+                            let p = &self.bodies[bi];
+                            if !p.detached && (p.x - self.coin_x).hypot(p.y - self.coin_y) < 28.0 {
+                                hit = true; break;
+                            }
                         }
                     }
-                }
-                if hit {
-                    self.coins += 1;
-                    self.coins_this_step += 1;
-                    self.spawn_next_coin();
+                    if hit {
+                        let elapsed = (self.t - self.coin_spawn_t).max(0.0);
+                        self.coin_speed_bonus += clamp(1.0 - elapsed / 5.0, 0.0, 1.0);
+                        self.coins += 1;
+                        self.coins_this_step += 1;
+                        self.spawn_next_coin();
+                    }
+                } else {
+                    // Stage 2a Crate Push: check if the Sumo Crate fell into the goo!
+                    let cri = self.bots[1].core_idx;
+                    let (crx, cry) = (self.bodies[cri].x, self.bodies[cri].y);
+                    if cry > self.goo_y || crx < -40.0 || crx > W + 40.0 || cry > H + 40.0 {
+                        let elapsed = (self.t - self.coin_spawn_t).max(0.0);
+                        self.coin_speed_bonus += clamp(1.0 - elapsed / 8.0, 0.0, 1.0);
+                        self.coins += 1;
+                        self.coins_this_step += 1;
+                        self.spawn_next_crate();
+                    }
                 }
             }
             if !self.bots[0].alive || self.t >= self.max_t {
@@ -1256,7 +1324,7 @@ impl Fight {
         out[k] = clamp(edge_front / 300.0, -1.0, 2.0) as f32; k += 1;
         out[k] = clamp((self.goo_y - c.y) / 200.0, -1.0, 2.0) as f32; k += 1;
         out[k] = (self.tier as f64 / 6.0) as f32; k += 1;
-        out[k] = if self.solo { 1.0 } else { 0.0 }; k += 1;
+        out[k] = if self.solo && !self.crate_mode { 1.0 } else { 0.0 }; k += 1;
 
         const PROBES: [f64; 7] = [-120.0, -70.0, -30.0, 0.0, 30.0, 70.0, 120.0];
         for &off in &PROBES {
@@ -1264,8 +1332,8 @@ impl Fight {
             out[k] = if sy > H { 1.5 } else { clamp((sy - c.y) / 120.0, -1.5, 1.5) as f32 };
             k += 1;
         }
-        if !self.solo {
-            let f_intact = self.intact_frac(1 - side);
+        if !self.solo || self.crate_mode {
+            let f_intact = if self.crate_mode { 1.0 } else { self.intact_frac(1 - side) };
             let f_edge = (fc.x - e0).min(e1 - fc.x);
             out[k] = clamp(((fc.x - c.x) * sg) / 300.0, -2.5, 2.5) as f32; k += 1;
             out[k] = clamp((fc.y - c.y) / 160.0, -2.0, 2.0) as f32; k += 1;
@@ -1805,7 +1873,10 @@ pub unsafe extern "C" fn bb_env_reset(
     let x0 = f.bodies[f.bots[0].core_idx].x;
     let y0 = f.bodies[f.bots[0].core_idx].y;
     let x1 = f.bodies[f.bots[1].core_idx].x;
-    let init_dist = if f.coin_mode { (f.coin_x - x0).hypot(f.coin_y - y0) } else { (x1 - x0).abs() };
+    let y1 = f.bodies[f.bots[1].core_idx].y;
+    let init_dist = if f.coin_mode { (f.coin_x - x0).hypot(f.coin_y - y0) }
+        else if f.crate_mode { (x1 - x0).hypot(y1 - y0) }
+        else { (x1 - x0).abs() };
     if i >= env.fights.len() {
         env.fights.resize_with(i + 1, || f.clone());
     } else {
@@ -1927,31 +1998,32 @@ pub unsafe extern "C" fn bb_env_step_batch(
                     } else {
                         f.set_action(1, &ab_ch[j * ACT_DIM..(j + 1) * ACT_DIM])
                     };
-                    let mut snaps_a = 0; let mut snaps_b = 0; let mut coins_got = 0;
+                    let mut snaps_a = 0; let mut snaps_b = 0; let mut coins_got = 0; let mut speed_bonus = 0.0_f64;
                     for _ in 0..DECIDE_EVERY {
                         if !f.done {
                             f.step_frame();
                             snaps_a += f.snaps_this_step[0];
                             snaps_b += f.snaps_this_step[1];
                             coins_got += f.coins_this_step;
+                            speed_bonus += f.coin_speed_bonus;
                         }
                     }
                     let c0 = &f.bodies[f.bots[0].core_idx];
                     let c1 = &f.bodies[f.bots[1].core_idx];
                     let (x0, y0, a0, w0, vx0) = (c0.x, c0.y, c0.a, c0.w, c0.vx);
-                    let (x1, a1, w1, vx1) = (c1.x, c1.a, c1.w, c1.vx);
+                    let (x1, y1, a1, w1, vx1) = (c1.x, c1.y, c1.a, c1.w, c1.vx);
                     let turtle0 = a0.abs() > 1.25 && w0.abs() < 1.2 && vx0.abs() < 22.0;
                     let turtle1 = a1.abs() > 1.25 && w1.abs() < 1.2 && vx1.abs() < 22.0;
                     let mut r0 = 0.0_f64;
                     let mut r1 = 0.0_f64;
                     if f.coin_mode {
-                        // Stage 1 Coin-Course Locomotion: bold, upright walking, step-climbing, left/right navigation!
-                        // Gate positive coin & approach rewards by uprightness so bipeds never cheat by belly/face-crawling!
+                        // Stage 1 Coin-Course Locomotion + Speed Bonus!
+                        // Gate positive coin, speed bonus & approach rewards by uprightness so bipeds stay proudly upright!
                         let cos_a = a0.cos();
                         let up_mult = clamp((cos_a - 0.65) / 0.35, 0.0, 1.0);
                         let cur_dist = (f.coin_x - x0).hypot(f.coin_y - y0);
                         if coins_got > 0 {
-                            r0 += (0.5 + 8.0 * up_mult) * coins_got as f64;
+                            r0 += (0.5 + 7.5 * up_mult) * coins_got as f64 + 5.5 * speed_bonus * up_mult;
                         } else {
                             let prog = clamp(pd_ch[j] - cur_dist, -30.0, 30.0);
                             if prog > 0.0 {
@@ -1961,6 +2033,8 @@ pub unsafe extern "C" fn bb_env_step_batch(
                             }
                         }
                         pd_ch[j] = cur_dist;
+                        // Urgency pressure if dawdling > 2.5s on one coin
+                        if f.t - f.coin_spawn_t > 2.5 { r0 -= 0.008; }
                         // Stay proudly upright (gentle standing bonus, strong tilt/crawl penalty)
                         if a0.abs() < 0.45 {
                             r0 += 0.008 * cos_a;
@@ -1972,6 +2046,39 @@ pub unsafe extern "C" fn bb_env_step_batch(
                         r0 -= jerk_a * 0.003;
                         if snaps_a > 0 { r0 -= 3.0 * snaps_a as f64; }
                         if !f.bots[0].alive { r0 -= 14.0; }
+                    } else if f.crate_mode {
+                        // Stage 2a Heavy Crate Push: sprint to crate, brace/scoop, shove it off the arena edge!
+                        let cos_a = a0.cos();
+                        let up_mult = clamp((cos_a - 0.60) / 0.40, 0.0, 1.0);
+                        let cur_dist = (x1 - x0).hypot(y1 - y0);
+                        let [e0, e1] = f.stage_edges;
+                        let cr_edge = (x1 - e0).min(e1 - x1);
+                        let prev_cr_edge = (px_ch[j][1] - e0).min(e1 - px_ch[j][1]);
+                        if coins_got > 0 {
+                            r0 += (4.0 + 12.0 * up_mult) * coins_got as f64 + 6.0 * speed_bonus * up_mult;
+                        } else {
+                            if cur_dist > 46.0 {
+                                let prog = clamp(pd_ch[j] - cur_dist, -30.0, 30.0);
+                                r0 += prog * if prog > 0.0 { 0.055 * up_mult } else { 0.025 };
+                            }
+                            if cur_dist < 130.0 {
+                                let push_e = clamp(prev_cr_edge - cr_edge, -25.0, 25.0);
+                                r0 += push_e * if push_e > 0.0 { 0.15 * up_mult } else { 0.04 };
+                            }
+                        }
+                        pd_ch[j] = cur_dist;
+                        if f.t - f.coin_spawn_t > 4.0 { r0 -= 0.006; }
+                        if a0.abs() < 0.50 {
+                            r0 += 0.006 * cos_a;
+                        } else if a0.abs() > 0.72 {
+                            r0 -= 0.055 * (1.0 - cos_a);
+                        }
+                        if f.bots[0].still_t > 1.0 { r0 -= 0.022; }
+                        // Brake before diving off the cliff right behind the crate!
+                        if (x0 < e0 + 38.0 && vx0 < -10.0) || (x0 > e1 - 38.0 && vx0 > 10.0) { r0 -= 0.09; }
+                        r0 -= jerk_a * 0.0025;
+                        if snaps_a > 0 { r0 -= 3.0 * snaps_a as f64; }
+                        if !f.bots[0].alive { r0 -= 22.0; }
                     } else if f.solo {
                         // Legacy solo locomotion
                         let dx = x0 - px_ch[j][0];
@@ -1982,25 +2089,32 @@ pub unsafe extern "C" fn bb_env_step_batch(
                         else if f.bots[0].still_t > 2.0 { r0 -= 0.006; }
                         if !f.bots[0].alive { r0 -= 2.5; }
                     } else {
-                        // Combat reward
+                        // Stage 2b Live 1v1 Sumo Combat (preserving uprightness, smoothness, edge control & zero self-snaps!)
                         let dist = (x1 - x0).abs();
-                        let d_close = (pd_ch[j] - dist) * 0.0040;
-                        let push_edge = ((x1 - px_ch[j][1]) + (x0 - px_ch[j][0])) * 0.0045;
-                        let snap_diff = (snaps_b - snaps_a) as f64 * 0.45;
+                        let [e0, e1] = f.stage_edges;
+                        let close_w = if dist > 120.0 { 0.022 } else { 0.009 };
+                        let d_close = (pd_ch[j] - dist) * close_w;
+                        let push_edge = ((x1 - px_ch[j][1]) + (x0 - px_ch[j][0])) * 0.012;
+                        let snap_diff = snaps_b as f64 * 0.8 - snaps_a as f64 * 1.8;
                         let shape = sw * (push_edge + d_close) + snap_diff;
-                        r0 = shape - jerk_a * 0.0002;
-                        r1 = -sw * push_edge + sw * d_close - snap_diff - jerk_b * 0.0002;
-                        if turtle0 { r0 -= 0.010; r1 += 0.005; }
-                        if turtle1 { r1 -= 0.010; r0 += 0.005; }
-                        if f.bots[0].still_t > 2.5 { r0 -= 0.003; }
-                        if f.bots[1].still_t > 2.5 { r1 -= 0.003; }
+                        let cos0 = a0.cos(); let cos1 = a1.cos();
+                        let up0 = if a0.abs() < 0.55 { 0.005 * cos0 } else if a0.abs() > 0.78 { -0.035 * (1.0 - cos0) } else { 0.0 };
+                        let up1 = if a1.abs() < 0.55 { 0.005 * cos1 } else if a1.abs() > 0.78 { -0.035 * (1.0 - cos1) } else { 0.0 };
+                        let edge0 = if (x0 < e0 + 36.0 && vx0 < -10.0) || (x0 > e1 - 36.0 && vx0 > 10.0) { -0.05 } else { 0.0 };
+                        let edge1 = if (x1 < e0 + 36.0 && vx1 < -10.0) || (x1 > e1 - 36.0 && vx1 > 10.0) { -0.05 } else { 0.0 };
+                        r0 = shape + up0 + edge0 - jerk_a * 0.0020;
+                        r1 = -sw * push_edge + sw * d_close + (snaps_a as f64 * 0.8 - snaps_b as f64 * 1.8) + up1 + edge1 - jerk_b * 0.0020;
+                        if turtle0 { r0 -= 0.018; r1 += 0.006; }
+                        if turtle1 { r1 -= 0.018; r0 += 0.006; }
+                        if f.bots[0].still_t > 1.8 { r0 -= 0.008; }
+                        if f.bots[1].still_t > 1.8 { r1 -= 0.008; }
                         if f.done {
                             if f.winner == 0 {
-                                let ko = if f.bots[1].ring_out { 1.2 } else { 0.0 };
-                                r0 += 4.0 + ko; r1 -= 4.0 + ko;
+                                let ko = if f.bots[1].ring_out { 3.0 } else { 0.0 };
+                                r0 += 7.0 + ko; r1 -= 7.0 + ko;
                             } else if f.winner == 1 {
-                                let ko = if f.bots[0].ring_out { 1.2 } else { 0.0 };
-                                r0 -= 4.0 + ko; r1 += 4.0 + ko;
+                                let ko = if f.bots[0].ring_out { 3.0 } else { 0.0 };
+                                r0 -= 7.0 + ko; r1 += 7.0 + ko;
                             }
                         }
                         pd_ch[j] = dist;

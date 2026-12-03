@@ -39,4 +39,25 @@ export const WALKERS = [
       { id: 'ft_R', parent: 'sh_R', shape: 'block', mat: 'rubber', w: 38, h: 6, joint: 'servo', ax: 14, ay: 0, bx: 0, by: 0, angle: -90, minA: -60, maxA: 60, torque: 2.0, speed: 1.45, strength: 2.8 },
     ],
   },
+  {
+    name: 'Beetle',
+    style: 'horned scoop quadruped',
+    idea: 'Low-slung armored rhinoceros beetle with a heavy iron chassis, rear shell counterweight, 4 stout articulated digging legs, and a powered front wedge horn built to climb steps and scoop or shove heavy crates and rivals.',
+    parts: [
+      { id: 'core', shape: 'core', mat: 'wood' },
+      { id: 'chassis', parent: 'core', shape: 'beam', mat: 'iron', w: 84, h: 13, joint: 'fixed', ax: -3, ay: 10, bx: 0, by: 0, strength: 3.0 },
+      { id: 'shell', parent: 'chassis', shape: 'block', mat: 'iron', w: 18, h: 12, joint: 'fixed', ax: -34, ay: -9, bx: 0, by: 0, strength: 3.0 },
+      // Motor 0: Powered front lifting rhino wedge horn
+      { id: 'horn', parent: 'chassis', shape: 'wedge', mat: 'iron', w: 34, h: 13, joint: 'servo', ax: 40, ay: 1, bx: -14, by: 2, angle: 0, minA: -60, maxA: 30, torque: 2.6, speed: 1.5, strength: 3.0 },
+      // Motors 1..8: 4 stout articulated hip+knee legs with grippy rubber shins
+      { id: 'th_BL', parent: 'chassis', shape: 'beam', mat: 'wood', w: 30, h: 8, joint: 'servo', ax: -32, ay: 5, bx: -12, by: 0, angle: 90, minA: -78, maxA: 78, torque: 2.3, speed: 1.3, strength: 3.0 },
+      { id: 'sh_BL', parent: 'th_BL', shape: 'beam', mat: 'rubber', w: 30, h: 8, joint: 'servo', ax: 13, ay: 0, bx: -12, by: 0, angle: 0, minA: -125, maxA: 125, torque: 1.9, speed: 1.4, strength: 3.0 },
+      { id: 'th_BR', parent: 'chassis', shape: 'beam', mat: 'wood', w: 30, h: 8, joint: 'servo', ax: -32, ay: 5, bx: -12, by: 0, angle: 90, minA: -78, maxA: 78, torque: 2.3, speed: 1.3, strength: 3.0 },
+      { id: 'sh_BR', parent: 'th_BR', shape: 'beam', mat: 'rubber', w: 30, h: 8, joint: 'servo', ax: 13, ay: 0, bx: -12, by: 0, angle: 0, minA: -125, maxA: 125, torque: 1.9, speed: 1.4, strength: 3.0 },
+      { id: 'th_FL', parent: 'chassis', shape: 'beam', mat: 'wood', w: 30, h: 8, joint: 'servo', ax: 32, ay: 5, bx: -12, by: 0, angle: 90, minA: -78, maxA: 78, torque: 2.3, speed: 1.3, strength: 3.0 },
+      { id: 'sh_FL', parent: 'th_FL', shape: 'beam', mat: 'rubber', w: 30, h: 8, joint: 'servo', ax: 13, ay: 0, bx: -12, by: 0, angle: 0, minA: -125, maxA: 125, torque: 1.9, speed: 1.4, strength: 3.0 },
+      { id: 'th_FR', parent: 'chassis', shape: 'beam', mat: 'wood', w: 30, h: 8, joint: 'servo', ax: 32, ay: 5, bx: -12, by: 0, angle: 90, minA: -78, maxA: 78, torque: 2.3, speed: 1.3, strength: 3.0 },
+      { id: 'sh_FR', parent: 'th_FR', shape: 'beam', mat: 'rubber', w: 30, h: 8, joint: 'servo', ax: 13, ay: 0, bx: -12, by: 0, angle: 0, minA: -125, maxA: 125, torque: 1.9, speed: 1.4, strength: 3.0 },
+    ],
+  },
 ];
