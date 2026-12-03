@@ -1,19 +1,19 @@
-// Canonical RL Observation & Action interface for BattleBench Contraptions.
-// Mirrors Rust core/src/lib.rs 1:1 so trained neural pilots run identically in the browser viewer!
+// Canonical RL Observation & Action interface for BattleBench Contraptions (v2: Memory + Enemy Limbs + Rhythm).
+// Mirrors Rust core/src/lib.rs 1:1 so trained stateful GRU pilots run identically in the browser viewer!
 import { W, H, JOINT_TYPES, wrap, clamp } from './sim.js';
 
-export const OBS_DIM = 148;
+export const OBS_DIM = 200;
 export const MAX_MOTORS = 12;
 export const MAX_CLAMPS = 4;
 export const ACT_DIM = MAX_MOTORS + MAX_CLAMPS; // 16 continuous outputs: 12 motors [-1,1] + 4 clamps (>0 = ON)
 
 const PROBE_OFFSETS = [-120, -70, -30, 0, 30, 70, 120];
+const RHYTHM_HZ = [0.75, 1.5, 2.8];
 
 function surfaceYAt(f, x) {
   let best = H + 60;
   for (const s of f.stage) {
     if (x >= s.minX && x <= s.maxX) {
-      // Approximate top surface height of rotated stage box at world x
       const dy = Math.tan(s.a) * (x - s.x);
       const topY = s.y + dy - s.hh / Math.max(0.5, Math.cos(s.a));
       if (topY < best) best = topY;
@@ -33,7 +33,7 @@ export function controllableJoints(bot) {
   return bot.joints.filter(j => JOINT_TYPES[j.type]?.controllable).slice(0, MAX_MOTORS);
 }
 
-export function buildObs(f, side, out = new Float32Array(OBS_DIM), solo = false) {
+export function buildObs(f, side, out = new Float32Array(OBS_DIM), solo = false, prevAct = null) {
   out.fill(0);
   const me = f.bots[side], foe = f.bots[1 - side];
   const sg = side === 0 ? 1 : -1;
@@ -62,13 +62,13 @@ export function buildObs(f, side, out = new Float32Array(OBS_DIM), solo = false)
   out[k++] = f.tier / 6;
   out[k++] = solo ? 1 : 0;
 
-  // 15..22: 7 local terrain elevation probes (lets creatures see cliffs, gaps, ramps, seesaw tilt!)
+  // 15..22: 7 local terrain elevation probes
   for (let i = 0; i < PROBE_OFFSETS.length; i++) {
     const sy = surfaceYAt(f, c.x + sg * PROBE_OFFSETS[i]);
     out[k++] = sy > H ? 1.5 : clamp((sy - c.y) / 120, -1.5, 1.5);
   }
 
-  // 22..32: Opponent state (zeroed in solo locomotion warm-up)
+  // 22..32: Opponent Core state
   if (!solo) {
     const fEdge = Math.min(fc.x - e0, e1 - fc.x);
     out[k++] = clamp(((fc.x - c.x) * sg) / 300, -2.5, 2.5);
@@ -141,6 +141,45 @@ export function buildObs(f, side, out = new Float32Array(OBS_DIM), solo = false)
       out[k++] = clamp(((cl.x - c.x) * sg) / 100, -2, 2);
     } else {
       k += 4;
+    }
+  }
+
+  // 148..154: 3-frequency internal rhythm clock (enables smooth, coherent walking/hopping/swinging gaits!)
+  for (let i = 0; i < RHYTHM_HZ.length; i++) {
+    const ph = 2 * Math.PI * RHYTHM_HZ[i] * f.t;
+    out[k++] = Math.sin(ph);
+    out[k++] = Math.cos(ph);
+  }
+
+  // 154..170: Previous action feedback (16 floats -> proprioceptive continuity!)
+  if (prevAct) {
+    for (let i = 0; i < ACT_DIM; i++) out[k++] = prevAct[i] || 0;
+  } else {
+    k += ACT_DIM;
+  }
+
+  // 170..200: Enemy 6 closest non-Core limbs (6 x 5 floats: rel_x, rel_y, rel_vx, rel_vy, tag)
+  if (!solo) {
+    const limbs = [];
+    for (let i = 1; i < foe.bodies.length; i++) {
+      const p = foe.bodies[i];
+      if (p.detached) continue;
+      const d2 = (p.x - c.x) ** 2 + (p.y - c.y) ** 2;
+      limbs.push({ p, d2, i });
+    }
+    limbs.sort((a, b) => a.d2 - b.d2 || a.i - b.i);
+    for (let i = 0; i < 6; i++) {
+      const item = limbs[i];
+      if (item) {
+        const p = item.p;
+        out[k++] = clamp(((p.x - c.x) * sg) / 200, -2.5, 2.5);
+        out[k++] = clamp((p.y - c.y) / 140, -2, 2);
+        out[k++] = clamp((p.vx * sg) / 300, -2.5, 2.5);
+        out[k++] = clamp(p.vy / 300, -2.5, 2.5);
+        out[k++] = p.shape === 'clamp' ? 0.5 : (p.mat === 'iron' ? 1.0 : (p.mat === 'rubber' ? -0.5 : 0.2));
+      } else {
+        k += 5;
+      }
     }
   }
   return out;

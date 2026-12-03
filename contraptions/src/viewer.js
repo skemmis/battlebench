@@ -42,7 +42,8 @@ $('tier').value = 4; // Start on the live Seesaw Bridge showcase!
 
 function pickPolicy(botName) {
   if (!$('useRL') || !$('useRL').checked) return null;
-  return POLICIES[botName] || POLICIES[botName.replace(/\W+/g, '_')] || POLICIES.universal || null;
+  const fac = POLICIES[botName] || POLICIES[botName.replace(/\W+/g, '_')] || POLICIES.universal || null;
+  return fac ? fac() : null;
 }
 
 function start() {

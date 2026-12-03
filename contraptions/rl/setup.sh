@@ -23,5 +23,5 @@ echo "4/4 Verifying exact JS<->Rust parity across all 7 arenas and benchmarking 
 .venv/bin/python bench.py 256 200
 .venv/bin/python -c "import torch; print('PyTorch', torch.__version__, '| Apple MPS:', torch.backends.mps.is_available(), '| CUDA:', torch.cuda.is_available())"
 echo ""
-echo "Ready to train! Try:"
-echo "  .venv/bin/python train.py --steps 3000000 --out ../trained/universal.json"
+echo "Ready to train all 7 dedicated stateful-memory specialist brains! Try:"
+echo "  .venv/bin/python train_league.py --pass1-steps 2000000 --pass2-steps 1000000"

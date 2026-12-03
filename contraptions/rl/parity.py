@@ -24,15 +24,23 @@ const out = [];
 for (let tier = 0; tier <= 6; tier++) {{
   const aIdx = tier % ROSTER.length, bIdx = (tier + 1) % ROSTER.length;
   const f = createFight(ROSTER[aIdx], ROSTER[bIdx], 1, {{ tier }});
+  let prevA = new Float32Array(16), prevB = new Float32Array(16);
   for (let t = 0; t < seqA.length; t++) {{
     f.bots[0].act = decodeAction(f.bots[0], seqA[t]);
     f.bots[1].act = decodeAction(f.bots[1], seqB[t]);
+    const nm0 = f.bots[0].joints.filter(j => j.type !== 'fixed').length;
+    const nm1 = f.bots[1].joints.filter(j => j.type !== 'fixed').length;
+    prevA.fill(0); prevB.fill(0);
+    for (let i = 0; i < Math.min(12, nm0); i++) prevA[i] = Math.max(-1, Math.min(1, seqA[t][i]));
+    for (let c = 0; c < Math.min(4, f.bots[0].clamps.length); c++) prevA[12 + c] = Math.max(-1, Math.min(1, seqA[t][12 + c]));
+    for (let i = 0; i < Math.min(12, nm1); i++) prevB[i] = Math.max(-1, Math.min(1, seqB[t][i]));
+    for (let c = 0; c < Math.min(4, f.bots[1].clamps.length); c++) prevB[12 + c] = Math.max(-1, Math.min(1, seqB[t][12 + c]));
     for (let k = 0; k < DECIDE_EVERY && !f.result; k++) step(f);
   }}
   out.push({{
     tier, aIdx, bIdx,
-    obsA: Array.from(buildObs(f, 0)),
-    obsB: Array.from(buildObs(f, 1)),
+    obsA: Array.from(buildObs(f, 0, undefined, false, prevA)),
+    obsB: Array.from(buildObs(f, 1, undefined, false, prevB)),
     done: !!f.result,
   }});
 }}

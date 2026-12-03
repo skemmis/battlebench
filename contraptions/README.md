@@ -11,13 +11,13 @@ cd contraptions/rl
 ./setup.sh
 ```
 
-### 2. Train neural pilots (Solo Locomotion Warm-up -> Multi-Terrain Self-Play League)
+### 2. Train dedicated stateful-memory (GRU) specialist brains for all 7 creatures
 ```bash
-# Train one universal pilot across all 7 creatures & all 7 terrains (~10 min on Apple Silicon Mac Mini):
-.venv/bin/python train.py --steps 3000000 --out ../trained/universal.json
+# Train all 7 dedicated specialists + Pass 2 cross-species co-evolution league (~15-25 min on Mac Mini):
+.venv/bin/python train_league.py --pass1-steps 2000000 --pass2-steps 1000000
 
-# Or train a dedicated specialist for one creature (e.g., index 0 = Starfish):
-.venv/bin/python train.py --bot 0 --steps 1500000 --out ../trained/Starfish.json
+# Or train a single dedicated specialist (e.g. index 2 = Hopper):
+.venv/bin/python train.py --bot 2 --steps 2000000 --out ../trained/Hopper.json
 ```
 
 ### 3. Rebuild the standalone playable viewer (automatically bundles any trained pilots in `trained/`)

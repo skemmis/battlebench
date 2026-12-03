@@ -16,7 +16,7 @@ pub const POS_ITER: usize = 4;
 pub const MAX_PARTS: usize = 24;
 pub const MAX_MOTORS: usize = 12;
 pub const MAX_CLAMPS: usize = 4;
-pub const OBS_DIM: usize = 148;
+pub const OBS_DIM: usize = 200;
 pub const ACT_DIM: usize = MAX_MOTORS + MAX_CLAMPS; // 16
 const TAU: f64 = PI * 2.0;
 
@@ -176,7 +176,6 @@ struct Contact {
 
 #[derive(Clone)]
 struct BotState {
-    side: i32,
     core_idx: usize,
     body_indices: Vec<usize>,
     joint_indices: Vec<usize>,
@@ -184,18 +183,22 @@ struct BotState {
     clamp_bodies: Vec<usize>, // up to MAX_CLAMPS clamp bodies
     init_mass: f64,
     alive: bool,
+    ring_out: bool,
     still_t: f64,
     anchor_x: f64,
     anchor_y: f64,
     hit_t: f64,
     last_snap_t: f64,
     clamp_cmds: [bool; MAX_CLAMPS],
+    prev_act: [f32; ACT_DIM],
+    script_mem: [f64; 4],
 }
 
 #[derive(Clone)]
 pub struct Fight {
     pub tier: i32,
     pub solo: bool,
+    pub script_b: i32, // -1 = neural act_b, 0..6 = built-in Rust scripted sparring bot
     pub tick: usize,
     pub t: f64,
     pub goo_y: f64,
@@ -259,28 +262,29 @@ fn part_mass(p: &CPartDef) -> f64 {
     (area * mat.density).max(1.2)
 }
 
-fn empty_bot(side: i32) -> BotState {
+fn empty_bot() -> BotState {
     BotState {
-        side, core_idx: 0, body_indices: Vec::new(), joint_indices: Vec::new(),
+        core_idx: 0, body_indices: Vec::new(), joint_indices: Vec::new(),
         motor_joints: Vec::new(), clamp_bodies: Vec::new(), init_mass: 1.0,
-        alive: true, still_t: 0.0, anchor_x: 0.0, anchor_y: 0.0, hit_t: -9.0,
+        alive: true, ring_out: false, still_t: 0.0, anchor_x: 0.0, anchor_y: 0.0, hit_t: -9.0,
         last_snap_t: -9.0, clamp_cmds: [false; MAX_CLAMPS],
+        prev_act: [0.0; ACT_DIM], script_mem: [0.0; 4],
     }
 }
 
 impl Fight {
-    pub fn new(build_a: &[CPartDef], build_b: &[CPartDef], tier: i32, solo: bool) -> Self {
+    pub fn new(build_a: &[CPartDef], build_b: &[CPartDef], tier: i32, solo: bool, script_b: i32, dx0: f64, ang0: f64, dx1: f64) -> Self {
         let mut f = Fight {
-            tier, solo, tick: 0, t: 0.0, goo_y: H - 16.0, flood_at: 32.0, max_t: if solo { 14.0 } else { 60.0 },
+            tier, solo, script_b, tick: 0, t: 0.0, goo_y: H - 16.0, flood_at: 32.0, max_t: if solo { 14.0 } else { 60.0 },
             stage_edges: [95.0, W - 95.0], spawn_x: [250.0, W - 250.0],
             n_stage: 0, bodies: Vec::with_capacity(64), joints: Vec::with_capacity(64),
-            bots: [empty_bot(0), empty_bot(1)], next_debris_id: 1, done: false, winner: -1,
+            bots: [empty_bot(), empty_bot()], next_debris_id: 1, done: false, winner: -1,
             snaps_this_step: [0, 0],
         };
         f.build_stage(tier);
-        f.spawn_bot(build_a, 0);
+        f.spawn_bot(build_a, 0, dx0, ang0);
         if !solo {
-            f.spawn_bot(build_b, 1);
+            f.spawn_bot(build_b, 1, dx1, 0.0);
         } else {
             // Put a dummy unreachable off-stage bot for slot 1 when in solo locomotion warm-up
             let dummy = [CPartDef {
@@ -289,7 +293,7 @@ impl Fight {
                 min_a_deg: 0.0, max_a_deg: 0.0, min_len: -24.0, max_len: 28.0, rest_offset_deg: 0.0,
                 k: 0.0, damp: 0.0, torque: 1.0, force: 1.0, speed: 1.0, strength: 1.0,
             }];
-            f.spawn_bot(&dummy, 1);
+            f.spawn_bot(&dummy, 1, 0.0, 0.0);
             let idx = f.bots[1].core_idx;
             f.bodies[idx].is_static = true;
             f.bodies[idx].inv_m = 0.0;
@@ -406,7 +410,7 @@ impl Fight {
         best
     }
 
-    fn spawn_bot(&mut self, parts: &[CPartDef], side: usize) {
+    fn spawn_bot(&mut self, parts: &[CPartDef], side: usize, dx: f64, init_angle: f64) {
         let sg = if side == 0 { 1.0 } else { -1.0 };
         let tree_id = side as i32 + 1;
         let base_idx = self.bodies.len();
@@ -433,7 +437,7 @@ impl Fight {
             let mut body = Body {
                 is_static: false, is_circle: false, is_boulder: false, is_plank: false, is_fulcrum: false,
                 is_clamp: def.shape == 4, mat: mat_i,
-                x: 0.0, y: 0.0, vx: 0.0, vy: 0.0, a: 0.0, w: 0.0,
+                x: 0.0, y: 0.0, vx: 0.0, vy: 0.0, a: if def.parent_idx < 0 { wrap(init_angle) } else { 0.0 }, w: 0.0,
                 m, inv_m: 1.0 / m, inv_i: 1.0 / inertia, hw, hh, r: 0.0, mu: mat.mu, e: mat.e,
                 side: side as i32, tree_id, detached: false, clamped_joint: None, clamp_on: false,
                 regrab_cd: 0.0, impact_heat: 0.0, impact_peak: 0.0,
@@ -498,7 +502,7 @@ impl Fight {
             self.bodies[bi].compute_bounds();
             if self.bodies[bi].max_y > low_y { low_y = self.bodies[bi].max_y; }
         }
-        let sx = self.spawn_x[side];
+        let sx = clamp(self.spawn_x[side] + dx, self.stage_edges[0] + 45.0, self.stage_edges[1] - 45.0);
         let gy = self.stage_top_y(sx);
         let dy = gy - low_y - 2.0;
         for &bi in &body_indices {
@@ -517,9 +521,10 @@ impl Fight {
         let core_idx = body_indices[0];
         let (ax, ay) = (self.bodies[core_idx].x, self.bodies[core_idx].y);
         self.bots[side] = BotState {
-            side: side as i32, core_idx, body_indices, joint_indices, motor_joints, clamp_bodies,
-            init_mass, alive: true, still_t: 0.0, anchor_x: ax, anchor_y: ay,
+            core_idx, body_indices, joint_indices, motor_joints, clamp_bodies,
+            init_mass, alive: true, ring_out: false, still_t: 0.0, anchor_x: ax, anchor_y: ay,
             hit_t: -9.0, last_snap_t: -9.0, clamp_cmds: [false; MAX_CLAMPS],
+            prev_act: [0.0; ACT_DIM], script_mem: [0.0; 4],
         };
     }
 
@@ -830,18 +835,215 @@ impl Fight {
         }
     }
 
-    pub fn set_action(&mut self, side: usize, act: &[f32]) {
+    pub fn set_action(&mut self, side: usize, act: &[f32]) -> f64 {
         let sg = if side == 0 { 1.0 } else { -1.0 };
         let mjs = self.bots[side].motor_joints.clone();
+        let mut jerk = 0.0_f64;
+        let mut n_active = 0.0_f64;
         for (i, ji) in mjs.into_iter().enumerate() {
-            if self.joints[ji].broken { continue; }
             let raw = clamp(act[i] as f64, -1.0, 1.0);
-            self.joints[ji].input = if self.joints[ji].jtype == 2 { raw } else { sg * raw };
+            let d = raw - self.bots[side].prev_act[i] as f64;
+            jerk += d * d;
+            n_active += 1.0;
+            self.bots[side].prev_act[i] = raw as f32;
+            if !self.joints[ji].broken {
+                self.joints[ji].input = if self.joints[ji].jtype == 2 { raw } else { sg * raw };
+            }
         }
         let nc = self.bots[side].clamp_bodies.len().min(MAX_CLAMPS);
         for c in 0..nc {
-            self.bots[side].clamp_cmds[c] = act[MAX_MOTORS + c] > 0.0;
+            let v = clamp(act[MAX_MOTORS + c] as f64, -1.0, 1.0) as f32;
+            self.bots[side].prev_act[MAX_MOTORS + c] = v;
+            self.bots[side].clamp_cmds[c] = v > 0.0;
         }
+        if n_active > 0.0 { jerk / n_active } else { 0.0 }
+    }
+
+    // Native Rust port of the 7 hand-crafted starter scripts (for fast scripted sparring + live eval!)
+    pub fn compute_script_act(&mut self, side: usize, sid: i32) -> [f32; ACT_DIM] {
+        let mut act = [0.0_f32; ACT_DIM];
+        let sg = if side == 0 { 1.0 } else { -1.0 };
+        let me_c = &self.bodies[self.bots[side].core_idx];
+        let foe_c = &self.bodies[self.bots[1 - side].core_idx];
+        let (mx, my, ma, fx, fy) = (me_c.x, me_c.y, me_c.a, foe_c.x, foe_c.y);
+        let [e0, e1] = self.stage_edges;
+        let steer = |target_x: f64, margin: f64| -> f64 {
+            if mx < e0 + margin { return if sg > 0.0 { 1.0 } else { -1.0 }; }
+            if mx > e1 - margin { return if sg > 0.0 { -1.0 } else { 1.0 }; }
+            let dx = target_x - mx;
+            if dx.abs() < 18.0 { 0.0 } else { (if dx > 0.0 { 1.0 } else { -1.0 }) * sg }
+        };
+        let dist = (fx - mx).abs();
+        let flipped = ma.abs() > 1.18;
+        let t = self.t;
+
+        match sid {
+            0 => {
+                // Starfish: 4 radial pistons p0..p3
+                let w = steer(fx, 58.0);
+                let want = if w == 0.0 { 1.0 } else { w };
+                let dir = want * sg;
+                let still = self.bots[side].still_t;
+                for i in 0..4 {
+                    if let Some(&ji) = self.bots[side].motor_joints.get(i) {
+                        let p = &self.bodies[self.joints[ji].b_idx];
+                        let dx = p.x - mx; let dy = p.y - my;
+                        let v = if still > 1.5 {
+                            if (t * 3.0).fract() < 0.45 { 1.0 } else { -1.0 }
+                        } else if dy > -2.0 && dx * dir < 4.0 { 1.0 }
+                        else if dx * dir > 8.0 && dy.abs() < 28.0 && dist < 95.0 { 1.0 }
+                        else { -1.0 };
+                        act[i] = v as f32;
+                    }
+                }
+            }
+            1 => {
+                // Inchworm: motor 0=spine, 1=fin; clamp 0=footB, 1=footF
+                let w = steer(fx, 54.0);
+                let want = if w == 0.0 { 1.0 } else { w };
+                let cyc = (t * 2.7).fract();
+                let (mut spine, mut cb, mut cf) = (0.0, false, false);
+                if want > 0.0 {
+                    if cyc < 0.44 { cb = true; cf = false; spine = 1.0; }
+                    else if cyc < 0.50 { cb = true; cf = true; spine = 0.0; }
+                    else if cyc < 0.94 { cb = false; cf = true; spine = -1.0; }
+                    else { cb = true; cf = true; spine = 0.0; }
+                } else {
+                    if cyc < 0.44 { cf = true; cb = false; spine = 1.0; }
+                    else if cyc < 0.50 { cb = true; cf = true; spine = 0.0; }
+                    else if cyc < 0.94 { cf = false; cb = true; spine = -1.0; }
+                    else { cb = true; cf = true; spine = 0.0; }
+                }
+                let holding_f = self.bots[side].clamp_bodies.get(1).map_or(false, |&ci| {
+                    self.bodies[ci].clamped_joint.map_or(false, |cj| {
+                        !self.joints[cj].broken && !self.bodies[self.joints[cj].b_idx].is_static && !self.bodies[self.joints[cj].b_idx].is_plank
+                    })
+                });
+                if holding_f { cb = true; cf = cyc < 0.55; spine = if cyc < 0.65 { 1.0 } else { -1.0 }; }
+                let fin = if flipped { if (t * 7.0).sin() > 0.0 { 1.0 } else { -1.0 } }
+                    else if dist < 120.0 { if cyc < 0.45 { 1.0 } else { -0.7 } } else { -0.35 };
+                act[0] = spine as f32; act[1] = fin as f32;
+                act[MAX_MOTORS] = if cb { 1.0 } else { -1.0 };
+                act[MAX_MOTORS + 1] = if cf { 1.0 } else { -1.0 };
+            }
+            2 => {
+                // Hopper: motor 0=pogo, 1=horn
+                let w = steer(fx, 66.0);
+                let want = if w == 0.0 { 1.0 } else { w };
+                let cyc = (t * 1.9).fract();
+                let mut pogo = if cyc < 0.36 { 1.0 } else { -0.95 };
+                let mut horn = if dist < 130.0 { if cyc < 0.45 { 1.0 } else { -0.8 } } else { -0.45 };
+                if ma.abs() > 1.05 {
+                    horn = if (t * 7.5).sin() > 0.0 { 1.0 } else { -1.0 };
+                    pogo = if (t * 7.5).cos() > 0.0 { 1.0 } else { -1.0 };
+                } else if want < 0.0 {
+                    horn = if cyc < 0.45 { 1.0 } else { -0.95 };
+                    pogo = -0.9;
+                }
+                act[0] = pogo as f32; act[1] = horn as f32;
+            }
+            3 => {
+                // Crab: motors 0..3=legs, 4=upper, 5=fore; clamp 0=claw
+                let mut want = steer(fx - sg * 56.0, 56.0);
+                let holding = self.bots[side].clamp_bodies.get(0).map_or(false, |&ci| {
+                    self.bodies[ci].clamped_joint.map_or(false, |cj| {
+                        !self.joints[cj].broken && !self.bodies[self.joints[cj].b_idx].is_static && !self.bodies[self.joints[cj].b_idx].is_plank
+                    })
+                });
+                let (up, fr, grab);
+                if flipped {
+                    up = if (t * 6.0).sin() > 0.0 { 1.0 } else { -1.0 }; fr = -up; grab = false; want = 1.0;
+                } else if holding {
+                    self.bots[side].script_mem[0] += 1.0;
+                    up = -1.0; fr = -0.8;
+                    want = if (mx - e0) < (e1 - mx) { -sg } else { sg };
+                    if self.bots[side].script_mem[0] > 28.0 { grab = false; self.bots[side].script_mem[0] = 0.0; } else { grab = true; }
+                } else {
+                    self.bots[side].script_mem[0] = 0.0;
+                    let ua = self.bots[side].motor_joints.get(4).map_or(0.0, |&ji| {
+                        let j = &self.joints[ji];
+                        sg * wrap((self.bodies[j.b_idx].a - self.bodies[j.a_idx].a) - j.ref_angle)
+                    });
+                    let fa = self.bots[side].motor_joints.get(5).map_or(0.0, |&ji| {
+                        let j = &self.joints[ji];
+                        sg * wrap((self.bodies[j.b_idx].a - self.bodies[j.a_idx].a) - j.ref_angle)
+                    });
+                    up = if ua < 0.25 { 0.6 } else { -0.35 };
+                    fr = if fa > -0.1 { -0.45 } else { 0.35 };
+                    grab = dist < 135.0;
+                }
+                for i in 0..4 { act[i] = want as f32; }
+                act[4] = up as f32; act[5] = fr as f32;
+                act[MAX_MOTORS] = if grab { 1.0 } else { -1.0 };
+            }
+            4 => {
+                // Hammerhead: motors 0..3=legs, 4=arm
+                let want = steer(fx - sg * 68.0, 56.0);
+                let mut swing = 0.0;
+                if let Some(&ji) = self.bots[side].motor_joints.get(4) {
+                    if !self.joints[ji].broken {
+                        if flipped { swing = if (t * 6.5).sin() > 0.0 { 1.0 } else { -1.0 }; }
+                        else {
+                            let j = &self.joints[ji];
+                            let rel = sg * wrap((self.bodies[j.b_idx].a - self.bodies[j.a_idx].a) - j.ref_angle);
+                            if dist < 145.0 {
+                                if self.bots[side].script_mem[0] == 0.0 && rel < -0.05 { self.bots[side].script_mem[0] = 1.0; }
+                                if self.bots[side].script_mem[0] > 0.0 && rel > 1.35 { self.bots[side].script_mem[0] = 0.0; }
+                                swing = if self.bots[side].script_mem[0] > 0.0 { 1.0 } else { -0.8 };
+                            } else {
+                                self.bots[side].script_mem[0] = 0.0;
+                                swing = if rel > -0.05 { -0.55 } else { 0.0 };
+                            }
+                        }
+                    }
+                }
+                for i in 0..4 { act[i] = want as f32; }
+                act[4] = swing as f32;
+            }
+            5 => {
+                // Flipfrog: motor 0=kick, 1=lifter
+                let dx = (fx - mx) * sg;
+                let want = steer(fx - sg * 24.0, 56.0);
+                let cyc = (t * 2.1).fract();
+                let mut kick = if want >= 0.0 { if cyc < 0.42 { 1.0 } else { -0.95 } } else { -0.8 };
+                let mut lift = -0.7;
+                if flipped {
+                    lift = if cyc < 0.5 { 1.0 } else { -1.0 };
+                    kick = if cyc < 0.5 { -1.0 } else { 1.0 };
+                } else if dx > -10.0 && dx < 102.0 && (fy - my).abs() < 82.0 {
+                    self.bots[side].script_mem[0] += 1.0;
+                    lift = if (self.bots[side].script_mem[0] as i32 % 16) < 8 { 1.0 } else { -1.0 };
+                } else {
+                    self.bots[side].script_mem[0] = 0.0;
+                }
+                act[0] = kick as f32; act[1] = lift as f32;
+            }
+            _ => {
+                // Scorpion: motors 0..3=legs, 4=tail; clamp 0=cup
+                let holding = self.bots[side].clamp_bodies.get(0).map_or(false, |&ci| {
+                    self.bodies[ci].clamped_joint.map_or(false, |cj| {
+                        !self.joints[cj].broken && !self.bodies[self.joints[cj].b_idx].is_static && !self.bodies[self.joints[cj].b_idx].is_plank
+                    })
+                });
+                let rel = self.bots[side].motor_joints.get(4).map_or(0.0, |&ji| {
+                    let j = &self.joints[ji];
+                    sg * wrap((self.bodies[j.b_idx].a - self.bodies[j.a_idx].a) - j.ref_angle)
+                });
+                let want = if holding { 0.0 } else { steer(fx - sg * 68.0, 56.0) };
+                let (motor, mut grab) = (if holding {
+                    if t < 0.45 { -0.25 } else { 1.0 }
+                } else {
+                    if self.bots[side].script_mem[0] == 0.0 && rel < 0.05 { self.bots[side].script_mem[0] = 1.0; }
+                    if self.bots[side].script_mem[0] > 0.0 && rel > 1.35 { self.bots[side].script_mem[0] = 0.0; }
+                    if dist < 145.0 { if self.bots[side].script_mem[0] > 0.0 { 1.0 } else { -0.8 } } else { -0.4 }
+                }, holding);
+                if holding && t >= 0.45 && rel > 1.02 { grab = false; }
+                for i in 0..4 { act[i] = want as f32; }
+                act[4] = motor as f32;
+                act[MAX_MOTORS] = if grab { 1.0 } else { -1.0 };
+            }
+        }
+        act
     }
 
     pub fn step_frame(&mut self) {
@@ -863,6 +1065,7 @@ impl Fight {
             let (cx, cy) = (self.bodies[ci].x, self.bodies[ci].y);
             if cy > self.goo_y || cx < -40.0 || cx > W + 40.0 || cy > H + 40.0 {
                 self.bots[side].alive = false;
+                self.bots[side].ring_out = true;
                 continue;
             }
             if (cx - self.bots[side].anchor_x).hypot(cy - self.bots[side].anchor_y) > 18.0 {
@@ -1020,6 +1223,43 @@ impl Fight {
                     out[k] = clamp(((cl.x - c.x) * sg) / 100.0, -2.0, 2.0) as f32; k += 1;
                 } else { k += 4; }
             } else { k += 4; }
+        }
+
+        // 148..154: 3-frequency internal rhythm clock
+        const RHYTHM: [f64; 3] = [0.75, 1.5, 2.8];
+        for &hz in &RHYTHM {
+            let ph = TAU * hz * self.t;
+            out[k] = ph.sin() as f32; k += 1;
+            out[k] = ph.cos() as f32; k += 1;
+        }
+
+        // 154..170: Previous action feedback
+        for i in 0..ACT_DIM {
+            out[k] = me.prev_act[i]; k += 1;
+        }
+
+        // 170..200: Enemy 6 closest intact non-Core limbs
+        if !self.solo {
+            let mut limbs: Vec<(f64, usize, usize)> = Vec::with_capacity(foe.body_indices.len());
+            for (ord, &bi) in foe.body_indices.iter().enumerate().skip(1) {
+                let p = &self.bodies[bi];
+                if p.detached { continue; }
+                let d2 = (p.x - c.x) * (p.x - c.x) + (p.y - c.y) * (p.y - c.y);
+                limbs.push((d2, ord, bi));
+            }
+            limbs.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+            for i in 0..6 {
+                if let Some(&(_, _, bi)) = limbs.get(i) {
+                    let p = &self.bodies[bi];
+                    out[k] = clamp(((p.x - c.x) * sg) / 200.0, -2.5, 2.5) as f32; k += 1;
+                    out[k] = clamp((p.y - c.y) / 140.0, -2.0, 2.0) as f32; k += 1;
+                    out[k] = clamp((p.vx * sg) / 300.0, -2.5, 2.5) as f32; k += 1;
+                    out[k] = clamp(p.vy / 300.0, -2.5, 2.5) as f32; k += 1;
+                    out[k] = if p.is_clamp { 0.5 } else if p.mat == 1 { 1.0 } else if p.mat == 2 { -0.5 } else { 0.2 }; k += 1;
+                } else {
+                    k += 5;
+                }
+            }
         }
     }
 }
@@ -1414,6 +1654,10 @@ pub unsafe extern "C" fn bb_env_reset(
     build_b: i32,
     tier: i32,
     solo: i32,
+    script_b: i32,
+    dx0: f32,
+    ang0: f32,
+    dx1: f32,
     obs_a_out: *mut f32,
     obs_b_out: *mut f32,
 ) {
@@ -1421,7 +1665,7 @@ pub unsafe extern "C" fn bb_env_reset(
     let i = env_idx as usize;
     let ba = &env.builds[build_a as usize];
     let bb = &env.builds[build_b as usize];
-    let f = Fight::new(ba, bb, tier, solo != 0);
+    let f = Fight::new(ba, bb, tier, solo != 0, script_b, dx0 as f64, ang0 as f64, dx1 as f64);
     let x0 = f.bodies[f.bots[0].core_idx].x;
     let x1 = f.bodies[f.bots[1].core_idx].x;
     if i >= env.fights.len() {
@@ -1439,6 +1683,24 @@ pub unsafe extern "C" fn bb_env_reset(
     }
 }
 
+#[no_mangle]
+pub unsafe extern "C" fn bb_env_script_batch(
+    ptr: *mut VecEnv,
+    side: i32,
+    script_ids: *const i32,
+    act_out: *mut f32,
+) {
+    let env = &mut *ptr;
+    let n = env.fights.len();
+    let sids = std::slice::from_raw_parts(script_ids, n);
+    let out = std::slice::from_raw_parts_mut(act_out, n * ACT_DIM);
+    let s = (side as usize).min(1);
+    for i in 0..n {
+        let a = env.fights[i].compute_script_act(s, sids[i]);
+        out[i * ACT_DIM..(i + 1) * ACT_DIM].copy_from_slice(&a);
+    }
+}
+
 // Steps ALL n_envs in parallel across CPU cores!
 // Each step advances DECIDE_EVERY=3 physics frames (= 20 Hz decision step).
 // shaping_w: annealed shaping weight [0..1] (decays to 0 for pure win/loss late in training!)
@@ -1446,7 +1708,7 @@ pub unsafe extern "C" fn bb_env_reset(
 pub unsafe extern "C" fn bb_env_step_batch(
     ptr: *mut VecEnv,
     act_a: *const f32,      // n_envs * ACT_DIM
-    act_b: *const f32,      // n_envs * ACT_DIM
+    act_b: *const f32,      // n_envs * ACT_DIM (ignored for envs with script_b >= 0)
     shaping_w: f32,
     obs_a_out: *mut f32,    // n_envs * OBS_DIM
     obs_b_out: *mut f32,    // n_envs * OBS_DIM
@@ -1500,8 +1762,15 @@ pub unsafe extern "C" fn bb_env_step_batch(
             s.spawn(move || {
                 for j in 0..len {
                     let f = &mut f_ch[j];
-                    f.set_action(0, &aa_ch[j * ACT_DIM..(j + 1) * ACT_DIM]);
-                    if !f.solo { f.set_action(1, &ab_ch[j * ACT_DIM..(j + 1) * ACT_DIM]); }
+                    let jerk_a = f.set_action(0, &aa_ch[j * ACT_DIM..(j + 1) * ACT_DIM]);
+                    let jerk_b = if f.solo {
+                        0.0
+                    } else if f.script_b >= 0 {
+                        let s_act = f.compute_script_act(1, f.script_b);
+                        f.set_action(1, &s_act)
+                    } else {
+                        f.set_action(1, &ab_ch[j * ACT_DIM..(j + 1) * ACT_DIM])
+                    };
                     let mut snaps_a = 0; let mut snaps_b = 0;
                     for _ in 0..DECIDE_EVERY {
                         if !f.done {
@@ -1510,29 +1779,44 @@ pub unsafe extern "C" fn bb_env_step_batch(
                             snaps_b += f.snaps_this_step[1];
                         }
                     }
-                    let x0 = f.bodies[f.bots[0].core_idx].x;
-                    let x1 = f.bodies[f.bots[1].core_idx].x;
+                    let c0 = &f.bodies[f.bots[0].core_idx];
+                    let c1 = &f.bodies[f.bots[1].core_idx];
+                    let (x0, a0, w0, vx0) = (c0.x, c0.a, c0.w, c0.vx);
+                    let (x1, a1, w1, vx1) = (c1.x, c1.a, c1.w, c1.vx);
+                    let turtle0 = a0.abs() > 1.25 && w0.abs() < 1.2 && vx0.abs() < 22.0;
+                    let turtle1 = a1.abs() > 1.25 && w1.abs() < 1.2 && vx1.abs() < 22.0;
                     let mut r0 = 0.0_f64;
                     let mut r1 = 0.0_f64;
                     if f.solo {
-                        // Stage A solo locomotion warm-up: reward crossing tabletop right, staying active & alive!
+                        // Stage A solo locomotion + self-righting: fast smooth crossing, never turtle!
                         let dx = x0 - px_ch[j][0];
-                        r0 += dx * 0.02;
-                        if x0 > f.stage_edges[1] - 75.0 { r0 += 0.05; }
-                        if f.bots[0].still_t < 0.5 { r0 += 0.004; }
-                        if !f.bots[0].alive { r0 -= 1.0; }
+                        r0 += dx * 0.035 - jerk_a * 0.00025;
+                        if x0 > f.stage_edges[1] - 80.0 { r0 += 0.08; }
+                        if turtle0 { r0 -= 0.012; }
+                        if f.bots[0].still_t < 0.5 { r0 += 0.005; }
+                        else if f.bots[0].still_t > 2.0 { r0 -= 0.006; }
+                        if !f.bots[0].alive { r0 -= 2.5; }
                     } else {
-                        // Zero-sum combat reward + annealed shaping (closing in, shoving foe toward edge, snapping enemy joints!)
+                        // Combat reward: decisive win/KO (+4/+1.2) + always-on joint snaps + edge push + flipping enemy!
                         let dist = (x1 - x0).abs();
-                        let d_close = (pd_ch[j] - dist) * 0.0025;
-                        let push_edge = ((x1 - px_ch[j][1]) + (x0 - px_ch[j][0])) * 0.0015;
-                        let snap_diff = (snaps_b - snaps_a) as f64 * 0.12;
-                        let shape = sw * (push_edge + snap_diff);
-                        r0 = shape + sw * d_close;
-                        r1 = -shape + sw * d_close;
+                        let d_close = (pd_ch[j] - dist) * 0.0040;
+                        let push_edge = ((x1 - px_ch[j][1]) + (x0 - px_ch[j][0])) * 0.0045;
+                        let snap_diff = (snaps_b - snaps_a) as f64 * 0.45;
+                        let shape = sw * (push_edge + d_close) + snap_diff;
+                        r0 = shape - jerk_a * 0.0002;
+                        r1 = -sw * push_edge + sw * d_close - snap_diff - jerk_b * 0.0002;
+                        if turtle0 { r0 -= 0.010; r1 += 0.005; }
+                        if turtle1 { r1 -= 0.010; r0 += 0.005; }
+                        if f.bots[0].still_t > 2.5 { r0 -= 0.003; }
+                        if f.bots[1].still_t > 2.5 { r1 -= 0.003; }
                         if f.done {
-                            if f.winner == 0 { r0 += 1.0; r1 -= 1.0; }
-                            else if f.winner == 1 { r0 -= 1.0; r1 += 1.0; }
+                            if f.winner == 0 {
+                                let ko = if f.bots[1].ring_out { 1.2 } else { 0.0 };
+                                r0 += 4.0 + ko; r1 -= 4.0 + ko;
+                            } else if f.winner == 1 {
+                                let ko = if f.bots[0].ring_out { 1.2 } else { 0.0 };
+                                r0 -= 4.0 + ko; r1 += 4.0 + ko;
+                            }
                         }
                         pd_ch[j] = dist;
                     }

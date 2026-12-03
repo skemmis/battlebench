@@ -44,8 +44,12 @@ def _load_lib():
     lib.bb_env_add_build.argtypes = [C.c_void_p, C.POINTER(CPartDef), C.c_int32]
     lib.bb_env_add_build.restype = C.c_int32
     lib.bb_env_reset.argtypes = [
-        C.c_void_p, C.c_int32, C.c_int32, C.c_int32, C.c_int32, C.c_int32,
+        C.c_void_p, C.c_int32, C.c_int32, C.c_int32, C.c_int32, C.c_int32, C.c_int32,
+        C.c_float, C.c_float, C.c_float,
         C.POINTER(C.c_float), C.POINTER(C.c_float),
+    ]
+    lib.bb_env_script_batch.argtypes = [
+        C.c_void_p, C.c_int32, C.POINTER(C.c_int32), C.POINTER(C.c_float),
     ]
     lib.bb_env_step_batch.argtypes = [
         C.c_void_p,
@@ -117,18 +121,30 @@ class VecContraptionsEnv:
         self.rew_b = np.zeros(n_envs, dtype=np.float32)
         self.done = np.zeros(n_envs, dtype=np.int32)
         self.winner = np.zeros(n_envs, dtype=np.int32)
+        self._script_out = np.zeros((n_envs, ACT_DIM), dtype=np.float32)
 
-    def reset_one(self, env_idx, build_a, build_b, tier=0, solo=False):
+    def reset_one(self, env_idx, build_a, build_b, tier=0, solo=False, script_b=-1, dx0=0.0, ang0=0.0, dx1=0.0):
         LIB.bb_env_reset(
-            self._ptr, env_idx, build_a, build_b, tier, 1 if solo else 0,
+            self._ptr, env_idx, build_a, build_b, tier, 1 if solo else 0, int(script_b),
+            float(dx0), float(ang0), float(dx1),
             self.obs_a[env_idx].ctypes.data_as(C.POINTER(C.c_float)),
             self.obs_b[env_idx].ctypes.data_as(C.POINTER(C.c_float)),
         )
 
-    def reset_all(self, builds_a, builds_b, tiers, solo=False):
+    def reset_all(self, builds_a, builds_b, tiers, solo=False, scripts_b=None):
         for i in range(self.n_envs):
-            self.reset_one(i, int(builds_a[i]), int(builds_b[i]), int(tiers[i]), solo=solo)
+            sb = -1 if scripts_b is None else int(scripts_b[i])
+            self.reset_one(i, int(builds_a[i]), int(builds_b[i]), int(tiers[i]), solo=solo, script_b=sb)
         return self.obs_a, self.obs_b
+
+    def script_batch(self, side, script_ids):
+        sids = np.ascontiguousarray(script_ids, dtype=np.int32)
+        LIB.bb_env_script_batch(
+            self._ptr, int(side),
+            sids.ctypes.data_as(C.POINTER(C.c_int32)),
+            self._script_out.ctypes.data_as(C.POINTER(C.c_float)),
+        )
+        return self._script_out.copy()
 
     def step(self, act_a, act_b, shaping_w=1.0):
         aa = np.ascontiguousarray(act_a, dtype=np.float32)

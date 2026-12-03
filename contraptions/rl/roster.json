@@ -358,7 +358,7 @@
   {
     "name": "Crab",
     "style": "four-legged grappler",
-    "idea": "Steady four-legged rubber-footed crab walker (alternating front & rear stride pairs keep it level over boulders) carrying a two-joint overhead grappling pincer.",
+    "idea": "Low-slung four-legged rubber-footed crab walker (staggered alternating stride pairs march briskly over boulders without tipping) carrying a strong two-joint overhead grappling pincer.",
     "parts": [
       {
         "id": "core",
@@ -370,31 +370,31 @@
         "parent": "core",
         "shape": "beam",
         "mat": "iron",
-        "w": 80,
-        "h": 12,
+        "w": 88,
+        "h": 13,
         "joint": "fixed",
         "ax": 0,
         "ay": 15,
         "bx": 0,
         "by": 0,
-        "strength": 2.6
+        "strength": 2.7
       },
       {
         "id": "legB1",
         "parent": "shell",
         "shape": "beam",
         "mat": "wood",
-        "w": 38,
+        "w": 32,
         "h": 7,
         "joint": "hinge",
-        "ax": -28,
+        "ax": -30,
         "ay": 6,
-        "bx": -14,
+        "bx": -12,
         "by": 0,
-        "angle": 90,
-        "torque": 1.35,
-        "speed": 0.9,
-        "strength": 2.2
+        "angle": 60,
+        "torque": 2.15,
+        "speed": 1.65,
+        "strength": 2.3
       },
       {
         "id": "fB1",
@@ -404,28 +404,28 @@
         "w": 12,
         "h": 10,
         "joint": "fixed",
-        "ax": 18,
+        "ax": 15,
         "ay": 0,
         "bx": 0,
         "by": 0,
-        "strength": 2.1
+        "strength": 2.2
       },
       {
         "id": "legB2",
         "parent": "shell",
         "shape": "beam",
         "mat": "wood",
-        "w": 38,
+        "w": 32,
         "h": 7,
         "joint": "hinge",
-        "ax": -28,
+        "ax": -30,
         "ay": 6,
-        "bx": -14,
+        "bx": -12,
         "by": 0,
-        "angle": -90,
-        "torque": 1.35,
-        "speed": 0.9,
-        "strength": 2.2
+        "angle": -120,
+        "torque": 2.15,
+        "speed": 1.65,
+        "strength": 2.3
       },
       {
         "id": "fB2",
@@ -435,28 +435,28 @@
         "w": 12,
         "h": 10,
         "joint": "fixed",
-        "ax": 18,
+        "ax": 15,
         "ay": 0,
         "bx": 0,
         "by": 0,
-        "strength": 2.1
+        "strength": 2.2
       },
       {
         "id": "legF1",
         "parent": "shell",
         "shape": "beam",
         "mat": "wood",
-        "w": 38,
+        "w": 32,
         "h": 7,
         "joint": "hinge",
-        "ax": 28,
+        "ax": 30,
         "ay": 6,
-        "bx": -14,
+        "bx": -12,
         "by": 0,
-        "angle": 90,
-        "torque": 1.35,
-        "speed": 0.9,
-        "strength": 2.2
+        "angle": 120,
+        "torque": 2.15,
+        "speed": 1.65,
+        "strength": 2.3
       },
       {
         "id": "fF1",
@@ -466,28 +466,28 @@
         "w": 12,
         "h": 10,
         "joint": "fixed",
-        "ax": 18,
+        "ax": 15,
         "ay": 0,
         "bx": 0,
         "by": 0,
-        "strength": 2.1
+        "strength": 2.2
       },
       {
         "id": "legF2",
         "parent": "shell",
         "shape": "beam",
         "mat": "wood",
-        "w": 38,
+        "w": 32,
         "h": 7,
         "joint": "hinge",
-        "ax": 28,
+        "ax": 30,
         "ay": 6,
-        "bx": -14,
+        "bx": -12,
         "by": 0,
-        "angle": -90,
-        "torque": 1.35,
-        "speed": 0.9,
-        "strength": 2.2
+        "angle": -60,
+        "torque": 2.15,
+        "speed": 1.65,
+        "strength": 2.3
       },
       {
         "id": "fF2",
@@ -497,11 +497,11 @@
         "w": 12,
         "h": 10,
         "joint": "fixed",
-        "ax": 18,
+        "ax": 15,
         "ay": 0,
         "bx": 0,
         "by": 0,
-        "strength": 2.1
+        "strength": 2.2
       },
       {
         "id": "upper",
@@ -516,10 +516,11 @@
         "bx": -19,
         "by": 0,
         "angle": -25,
-        "minA": -115,
+        "minA": -100,
         "maxA": 80,
-        "torque": 1.7,
-        "strength": 2.1
+        "torque": 2.1,
+        "speed": 1.35,
+        "strength": 2.2
       },
       {
         "id": "fore",
@@ -536,8 +537,9 @@
         "angle": 30,
         "minA": -80,
         "maxA": 85,
-        "torque": 1.25,
-        "strength": 2
+        "torque": 1.6,
+        "speed": 1.35,
+        "strength": 2.1
       },
       {
         "id": "claw",
@@ -549,14 +551,14 @@
         "ay": 0,
         "bx": -6,
         "by": 0,
-        "strength": 2
+        "strength": 2.1
       }
     ]
   },
   {
     "name": "Hammerhead",
     "style": "four-legged smasher",
-    "idea": "Heavy armored four-legged walker with alternating rubber-tipped stride pairs that march level over boulders and debris, carrying a massive overhead iron hammer.",
+    "idea": "Heavy armored four-legged siege walker with staggered rubber-tipped stride pairs and a forward-balanced overhead iron hammer that smashes rivals without tipping backward.",
     "parts": [
       {
         "id": "core",
@@ -568,45 +570,45 @@
         "parent": "core",
         "shape": "beam",
         "mat": "iron",
-        "w": 92,
-        "h": 12,
+        "w": 96,
+        "h": 13,
         "joint": "fixed",
         "ax": 4,
         "ay": 15,
         "bx": 0,
         "by": 0,
-        "strength": 2.7
+        "strength": 2.8
       },
       {
         "id": "frontWt",
         "parent": "hip",
         "shape": "block",
         "mat": "iron",
-        "w": 22,
-        "h": 14,
+        "w": 28,
+        "h": 15,
         "joint": "fixed",
-        "ax": 32,
+        "ax": 36,
         "ay": -10,
         "bx": 0,
         "by": 0,
-        "strength": 2.5
+        "strength": 2.6
       },
       {
         "id": "legB1",
         "parent": "hip",
         "shape": "beam",
         "mat": "wood",
-        "w": 38,
+        "w": 32,
         "h": 7,
         "joint": "hinge",
         "ax": -34,
         "ay": 6,
-        "bx": -14,
+        "bx": -12,
         "by": 0,
-        "angle": 90,
-        "torque": 1.5,
-        "speed": 0.92,
-        "strength": 2.2
+        "angle": 60,
+        "torque": 2.25,
+        "speed": 1.65,
+        "strength": 2.3
       },
       {
         "id": "fB1",
@@ -616,28 +618,28 @@
         "w": 12,
         "h": 10,
         "joint": "fixed",
-        "ax": 18,
+        "ax": 15,
         "ay": 0,
         "bx": 0,
         "by": 0,
-        "strength": 2.1
+        "strength": 2.2
       },
       {
         "id": "legB2",
         "parent": "hip",
         "shape": "beam",
         "mat": "wood",
-        "w": 38,
+        "w": 32,
         "h": 7,
         "joint": "hinge",
-        "ax": -30,
+        "ax": -34,
         "ay": 6,
-        "bx": -14,
+        "bx": -12,
         "by": 0,
-        "angle": -90,
-        "torque": 1.45,
-        "speed": 0.9,
-        "strength": 2.2
+        "angle": -120,
+        "torque": 2.25,
+        "speed": 1.65,
+        "strength": 2.3
       },
       {
         "id": "fB2",
@@ -647,28 +649,28 @@
         "w": 12,
         "h": 10,
         "joint": "fixed",
-        "ax": 18,
+        "ax": 15,
         "ay": 0,
         "bx": 0,
         "by": 0,
-        "strength": 2.1
+        "strength": 2.2
       },
       {
         "id": "legF1",
         "parent": "hip",
         "shape": "beam",
         "mat": "wood",
-        "w": 38,
+        "w": 32,
         "h": 7,
         "joint": "hinge",
-        "ax": 30,
+        "ax": 32,
         "ay": 6,
-        "bx": -14,
+        "bx": -12,
         "by": 0,
-        "angle": 90,
-        "torque": 1.45,
-        "speed": 0.9,
-        "strength": 2.2
+        "angle": 120,
+        "torque": 2.25,
+        "speed": 1.65,
+        "strength": 2.3
       },
       {
         "id": "fF1",
@@ -678,28 +680,28 @@
         "w": 12,
         "h": 10,
         "joint": "fixed",
-        "ax": 18,
+        "ax": 15,
         "ay": 0,
         "bx": 0,
         "by": 0,
-        "strength": 2.1
+        "strength": 2.2
       },
       {
         "id": "legF2",
         "parent": "hip",
         "shape": "beam",
         "mat": "wood",
-        "w": 38,
+        "w": 32,
         "h": 7,
         "joint": "hinge",
-        "ax": 30,
+        "ax": 32,
         "ay": 6,
-        "bx": -14,
+        "bx": -12,
         "by": 0,
-        "angle": -90,
-        "torque": 1.45,
-        "speed": 0.9,
-        "strength": 2.2
+        "angle": -60,
+        "torque": 2.25,
+        "speed": 1.65,
+        "strength": 2.3
       },
       {
         "id": "fF2",
@@ -709,44 +711,44 @@
         "w": 12,
         "h": 10,
         "joint": "fixed",
-        "ax": 18,
+        "ax": 15,
         "ay": 0,
         "bx": 0,
         "by": 0,
-        "strength": 2.1
+        "strength": 2.2
       },
       {
         "id": "mast",
         "parent": "core",
         "shape": "beam",
         "mat": "iron",
-        "w": 10,
-        "h": 36,
+        "w": 11,
+        "h": 24,
         "joint": "fixed",
-        "ax": 6,
-        "ay": -15,
+        "ax": 10,
+        "ay": -14,
         "bx": 0,
-        "by": 16,
-        "strength": 2.5
+        "by": 10,
+        "strength": 2.6
       },
       {
         "id": "arm",
         "parent": "mast",
         "shape": "beam",
         "mat": "wood",
-        "w": 72,
+        "w": 68,
         "h": 9,
         "joint": "hinge",
         "ax": 0,
-        "ay": -14,
-        "bx": -31,
+        "ay": -10,
+        "bx": -29,
         "by": 0,
-        "angle": -85,
-        "minA": -22,
-        "maxA": 125,
-        "torque": 2.15,
-        "speed": 1.15,
-        "strength": 2
+        "angle": -55,
+        "minA": -10,
+        "maxA": 120,
+        "torque": 2.4,
+        "speed": 1.4,
+        "strength": 2.2
       },
       {
         "id": "head",
@@ -756,11 +758,11 @@
         "w": 20,
         "h": 18,
         "joint": "fixed",
-        "ax": 35,
+        "ax": 33,
         "ay": 0,
         "bx": 0,
         "by": 0,
-        "strength": 2.1
+        "strength": 2.2
       }
     ]
   },
@@ -859,7 +861,7 @@
   {
     "name": "Scorpion",
     "style": "walking catapult",
-    "idea": "Four-legged siege walker with a coiled rubber-band scorpion tail holding a heavy boulder in its clothespin clamp. Launches its stone high across the tabletop, then marches in whipping its tail!",
+    "idea": "Four-legged siege walker with a coiled rubber-band scorpion tail holding a heavy boulder in its clothespin clamp. Hurls its stone in a high forward arc across the tabletop, then marches in whipping its tail!",
     "parts": [
       {
         "id": "core",
@@ -871,45 +873,45 @@
         "parent": "core",
         "shape": "beam",
         "mat": "iron",
-        "w": 92,
-        "h": 13,
+        "w": 90,
+        "h": 12,
         "joint": "fixed",
         "ax": 4,
-        "ay": 16,
+        "ay": 14,
         "bx": 0,
         "by": 0,
-        "strength": 2.7
+        "strength": 2.8
       },
       {
         "id": "anchor",
         "parent": "body",
         "shape": "block",
         "mat": "iron",
-        "w": 26,
-        "h": 16,
+        "w": 20,
+        "h": 12,
         "joint": "fixed",
         "ax": 32,
-        "ay": -11,
+        "ay": -9,
         "bx": 0,
         "by": 0,
-        "strength": 2.5
+        "strength": 2.6
       },
       {
         "id": "legB1",
         "parent": "body",
         "shape": "beam",
         "mat": "wood",
-        "w": 38,
+        "w": 34,
         "h": 7,
         "joint": "hinge",
         "ax": -32,
         "ay": 6,
-        "bx": -14,
+        "bx": -12,
         "by": 0,
-        "angle": 90,
-        "torque": 1.45,
-        "speed": 0.9,
-        "strength": 2.2
+        "angle": 60,
+        "torque": 2.35,
+        "speed": 1.7,
+        "strength": 2.3
       },
       {
         "id": "fB1",
@@ -919,28 +921,28 @@
         "w": 12,
         "h": 10,
         "joint": "fixed",
-        "ax": 18,
+        "ax": 16,
         "ay": 0,
         "bx": 0,
         "by": 0,
-        "strength": 2.1
+        "strength": 2.2
       },
       {
         "id": "legB2",
         "parent": "body",
         "shape": "beam",
         "mat": "wood",
-        "w": 38,
+        "w": 34,
         "h": 7,
         "joint": "hinge",
         "ax": -32,
         "ay": 6,
-        "bx": -14,
+        "bx": -12,
         "by": 0,
-        "angle": -90,
-        "torque": 1.45,
-        "speed": 0.9,
-        "strength": 2.2
+        "angle": -120,
+        "torque": 2.35,
+        "speed": 1.7,
+        "strength": 2.3
       },
       {
         "id": "fB2",
@@ -950,28 +952,28 @@
         "w": 12,
         "h": 10,
         "joint": "fixed",
-        "ax": 18,
+        "ax": 16,
         "ay": 0,
         "bx": 0,
         "by": 0,
-        "strength": 2.1
+        "strength": 2.2
       },
       {
         "id": "legF1",
         "parent": "body",
         "shape": "beam",
         "mat": "wood",
-        "w": 38,
+        "w": 34,
         "h": 7,
         "joint": "hinge",
         "ax": 32,
         "ay": 6,
-        "bx": -14,
+        "bx": -12,
         "by": 0,
-        "angle": 90,
-        "torque": 1.45,
-        "speed": 0.9,
-        "strength": 2.2
+        "angle": 120,
+        "torque": 2.35,
+        "speed": 1.7,
+        "strength": 2.3
       },
       {
         "id": "fF1",
@@ -981,28 +983,28 @@
         "w": 12,
         "h": 10,
         "joint": "fixed",
-        "ax": 18,
+        "ax": 16,
         "ay": 0,
         "bx": 0,
         "by": 0,
-        "strength": 2.1
+        "strength": 2.2
       },
       {
         "id": "legF2",
         "parent": "body",
         "shape": "beam",
         "mat": "wood",
-        "w": 38,
+        "w": 34,
         "h": 7,
         "joint": "hinge",
         "ax": 32,
         "ay": 6,
-        "bx": -14,
+        "bx": -12,
         "by": 0,
-        "angle": -90,
-        "torque": 1.45,
-        "speed": 0.9,
-        "strength": 2.2
+        "angle": -60,
+        "torque": 2.35,
+        "speed": 1.7,
+        "strength": 2.3
       },
       {
         "id": "fF2",
@@ -1012,46 +1014,46 @@
         "w": 12,
         "h": 10,
         "joint": "fixed",
-        "ax": 18,
+        "ax": 16,
         "ay": 0,
         "bx": 0,
         "by": 0,
-        "strength": 2.1
+        "strength": 2.2
       },
       {
         "id": "mast",
         "parent": "core",
         "shape": "beam",
         "mat": "iron",
-        "w": 11,
-        "h": 42,
+        "w": 10,
+        "h": 26,
         "joint": "fixed",
-        "ax": -6,
-        "ay": -17,
+        "ax": -4,
+        "ay": -15,
         "bx": 0,
-        "by": 18,
-        "strength": 2.5
+        "by": 11,
+        "strength": 2.6
       },
       {
         "id": "tail",
         "parent": "mast",
         "shape": "beam",
         "mat": "wood",
-        "w": 72,
+        "w": 68,
         "h": 8,
         "joint": "spring",
         "ax": 0,
-        "ay": -17,
-        "bx": -31,
+        "ay": -11,
+        "bx": -29,
         "by": 0,
-        "angle": -130,
-        "restOffset": 85,
-        "minA": -12,
+        "angle": -105,
+        "restOffset": 95,
+        "minA": -8,
         "maxA": 125,
-        "torque": 1.75,
-        "speed": 1.25,
-        "k": 138000,
-        "strength": 2
+        "torque": 2.35,
+        "speed": 1.45,
+        "k": 155000,
+        "strength": 2.2
       },
       {
         "id": "cup",
@@ -1059,12 +1061,12 @@
         "shape": "clamp",
         "mat": "rubber",
         "joint": "fixed",
-        "ax": 35,
+        "ax": 33,
         "ay": 0,
         "bx": -4,
         "by": 0,
         "carry": "boulder",
-        "strength": 1.9
+        "strength": 2
       }
     ]
   }

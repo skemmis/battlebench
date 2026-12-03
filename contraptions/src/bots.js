@@ -123,23 +123,23 @@ export const ROSTER = [
   {
     name: 'Crab',
     style: 'four-legged grappler',
-    idea: 'Steady four-legged rubber-footed crab walker (alternating front & rear stride pairs keep it level over boulders) carrying a two-joint overhead grappling pincer.',
+    idea: 'Low-slung four-legged rubber-footed crab walker (staggered alternating stride pairs march briskly over boulders without tipping) carrying a strong two-joint overhead grappling pincer.',
     parts: [
       { id: 'core', shape: 'core', mat: 'wood' },
-      { id: 'shell', parent: 'core', shape: 'beam', mat: 'iron', w: 80, h: 12, joint: 'fixed', ax: 0, ay: 15, bx: 0, by: 0, strength: 2.6 },
-      // 4-leg alternating RHex stride pairs (2 legs always planted front+back, 2 swinging overhead!)
-      { id: 'legB1', parent: 'shell', shape: 'beam', mat: 'wood', w: 38, h: 7, joint: 'hinge', ax: -28, ay: 6, bx: -14, by: 0, angle: 90, torque: 1.35, speed: 0.9, strength: 2.2 },
-      { id: 'fB1', parent: 'legB1', shape: 'block', mat: 'rubber', w: 12, h: 10, joint: 'fixed', ax: 18, ay: 0, bx: 0, by: 0, strength: 2.1 },
-      { id: 'legB2', parent: 'shell', shape: 'beam', mat: 'wood', w: 38, h: 7, joint: 'hinge', ax: -28, ay: 6, bx: -14, by: 0, angle: -90, torque: 1.35, speed: 0.9, strength: 2.2 },
-      { id: 'fB2', parent: 'legB2', shape: 'block', mat: 'rubber', w: 12, h: 10, joint: 'fixed', ax: 18, ay: 0, bx: 0, by: 0, strength: 2.1 },
-      { id: 'legF1', parent: 'shell', shape: 'beam', mat: 'wood', w: 38, h: 7, joint: 'hinge', ax: 28, ay: 6, bx: -14, by: 0, angle: 90, torque: 1.35, speed: 0.9, strength: 2.2 },
-      { id: 'fF1', parent: 'legF1', shape: 'block', mat: 'rubber', w: 12, h: 10, joint: 'fixed', ax: 18, ay: 0, bx: 0, by: 0, strength: 2.1 },
-      { id: 'legF2', parent: 'shell', shape: 'beam', mat: 'wood', w: 38, h: 7, joint: 'hinge', ax: 28, ay: 6, bx: -14, by: 0, angle: -90, torque: 1.35, speed: 0.9, strength: 2.2 },
-      { id: 'fF2', parent: 'legF2', shape: 'block', mat: 'rubber', w: 12, h: 10, joint: 'fixed', ax: 18, ay: 0, bx: 0, by: 0, strength: 2.1 },
+      { id: 'shell', parent: 'core', shape: 'beam', mat: 'iron', w: 88, h: 13, joint: 'fixed', ax: 0, ay: 15, bx: 0, by: 0, strength: 2.7 },
+      // Staggered alternating RHex stride pairs (60/-120 rear, 120/-60 front) -> crisp, stable forward march!
+      { id: 'legB1', parent: 'shell', shape: 'beam', mat: 'wood', w: 32, h: 7, joint: 'hinge', ax: -30, ay: 6, bx: -12, by: 0, angle: 60, torque: 2.15, speed: 1.65, strength: 2.3 },
+      { id: 'fB1', parent: 'legB1', shape: 'block', mat: 'rubber', w: 12, h: 10, joint: 'fixed', ax: 15, ay: 0, bx: 0, by: 0, strength: 2.2 },
+      { id: 'legB2', parent: 'shell', shape: 'beam', mat: 'wood', w: 32, h: 7, joint: 'hinge', ax: -30, ay: 6, bx: -12, by: 0, angle: -120, torque: 2.15, speed: 1.65, strength: 2.3 },
+      { id: 'fB2', parent: 'legB2', shape: 'block', mat: 'rubber', w: 12, h: 10, joint: 'fixed', ax: 15, ay: 0, bx: 0, by: 0, strength: 2.2 },
+      { id: 'legF1', parent: 'shell', shape: 'beam', mat: 'wood', w: 32, h: 7, joint: 'hinge', ax: 30, ay: 6, bx: -12, by: 0, angle: 120, torque: 2.15, speed: 1.65, strength: 2.3 },
+      { id: 'fF1', parent: 'legF1', shape: 'block', mat: 'rubber', w: 12, h: 10, joint: 'fixed', ax: 15, ay: 0, bx: 0, by: 0, strength: 2.2 },
+      { id: 'legF2', parent: 'shell', shape: 'beam', mat: 'wood', w: 32, h: 7, joint: 'hinge', ax: 30, ay: 6, bx: -12, by: 0, angle: -60, torque: 2.15, speed: 1.65, strength: 2.3 },
+      { id: 'fF2', parent: 'legF2', shape: 'block', mat: 'rubber', w: 12, h: 10, joint: 'fixed', ax: 15, ay: 0, bx: 0, by: 0, strength: 2.2 },
       // Two-joint overhead grappler pincer
-      { id: 'upper', parent: 'core', shape: 'beam', mat: 'wood', w: 46, h: 9, joint: 'hinge', ax: 10, ay: -14, bx: -19, by: 0, angle: -25, minA: -115, maxA: 80, torque: 1.7, strength: 2.1 },
-      { id: 'fore', parent: 'upper', shape: 'beam', mat: 'wood', w: 36, h: 8, joint: 'hinge', ax: 19, ay: 0, bx: -15, by: 0, angle: 30, minA: -80, maxA: 85, torque: 1.25, strength: 2.0 },
-      { id: 'claw', parent: 'fore', shape: 'clamp', mat: 'rubber', joint: 'fixed', ax: 18, ay: 0, bx: -6, by: 0, strength: 2.0 },
+      { id: 'upper', parent: 'core', shape: 'beam', mat: 'wood', w: 46, h: 9, joint: 'hinge', ax: 10, ay: -14, bx: -19, by: 0, angle: -25, minA: -100, maxA: 80, torque: 2.1, speed: 1.35, strength: 2.2 },
+      { id: 'fore', parent: 'upper', shape: 'beam', mat: 'wood', w: 36, h: 8, joint: 'hinge', ax: 19, ay: 0, bx: -15, by: 0, angle: 30, minA: -80, maxA: 85, torque: 1.6, speed: 1.35, strength: 2.1 },
+      { id: 'claw', parent: 'fore', shape: 'clamp', mat: 'rubber', joint: 'fixed', ax: 18, ay: 0, bx: -6, by: 0, strength: 2.1 },
     ],
     program(me, foe, w, mem) {
       const sg = me.side === 0 ? 1 : -1;
@@ -170,22 +170,22 @@ export const ROSTER = [
   {
     name: 'Hammerhead',
     style: 'four-legged smasher',
-    idea: 'Heavy armored four-legged walker with alternating rubber-tipped stride pairs that march level over boulders and debris, carrying a massive overhead iron hammer.',
+    idea: 'Heavy armored four-legged siege walker with staggered rubber-tipped stride pairs and a forward-balanced overhead iron hammer that smashes rivals without tipping backward.',
     parts: [
       { id: 'core', shape: 'core', mat: 'wood' },
-      { id: 'hip', parent: 'core', shape: 'beam', mat: 'iron', w: 92, h: 12, joint: 'fixed', ax: 4, ay: 15, bx: 0, by: 0, strength: 2.7 },
-      { id: 'frontWt', parent: 'hip', shape: 'block', mat: 'iron', w: 22, h: 14, joint: 'fixed', ax: 32, ay: -10, bx: 0, by: 0, strength: 2.5 },
-      { id: 'legB1', parent: 'hip', shape: 'beam', mat: 'wood', w: 38, h: 7, joint: 'hinge', ax: -34, ay: 6, bx: -14, by: 0, angle: 90, torque: 1.5, speed: 0.92, strength: 2.2 },
-      { id: 'fB1', parent: 'legB1', shape: 'block', mat: 'rubber', w: 12, h: 10, joint: 'fixed', ax: 18, ay: 0, bx: 0, by: 0, strength: 2.1 },
-      { id: 'legB2', parent: 'hip', shape: 'beam', mat: 'wood', w: 38, h: 7, joint: 'hinge', ax: -30, ay: 6, bx: -14, by: 0, angle: -90, torque: 1.45, speed: 0.9, strength: 2.2 },
-      { id: 'fB2', parent: 'legB2', shape: 'block', mat: 'rubber', w: 12, h: 10, joint: 'fixed', ax: 18, ay: 0, bx: 0, by: 0, strength: 2.1 },
-      { id: 'legF1', parent: 'hip', shape: 'beam', mat: 'wood', w: 38, h: 7, joint: 'hinge', ax: 30, ay: 6, bx: -14, by: 0, angle: 90, torque: 1.45, speed: 0.9, strength: 2.2 },
-      { id: 'fF1', parent: 'legF1', shape: 'block', mat: 'rubber', w: 12, h: 10, joint: 'fixed', ax: 18, ay: 0, bx: 0, by: 0, strength: 2.1 },
-      { id: 'legF2', parent: 'hip', shape: 'beam', mat: 'wood', w: 38, h: 7, joint: 'hinge', ax: 30, ay: 6, bx: -14, by: 0, angle: -90, torque: 1.45, speed: 0.9, strength: 2.2 },
-      { id: 'fF2', parent: 'legF2', shape: 'block', mat: 'rubber', w: 12, h: 10, joint: 'fixed', ax: 18, ay: 0, bx: 0, by: 0, strength: 2.1 },
-      { id: 'mast', parent: 'core', shape: 'beam', mat: 'iron', w: 10, h: 36, joint: 'fixed', ax: 6, ay: -15, bx: 0, by: 16, strength: 2.5 },
-      { id: 'arm', parent: 'mast', shape: 'beam', mat: 'wood', w: 72, h: 9, joint: 'hinge', ax: 0, ay: -14, bx: -31, by: 0, angle: -85, minA: -22, maxA: 125, torque: 2.15, speed: 1.15, strength: 2.0 },
-      { id: 'head', parent: 'arm', shape: 'block', mat: 'iron', w: 20, h: 18, joint: 'fixed', ax: 35, ay: 0, bx: 0, by: 0, strength: 2.1 },
+      { id: 'hip', parent: 'core', shape: 'beam', mat: 'iron', w: 96, h: 13, joint: 'fixed', ax: 4, ay: 15, bx: 0, by: 0, strength: 2.8 },
+      { id: 'frontWt', parent: 'hip', shape: 'block', mat: 'iron', w: 28, h: 15, joint: 'fixed', ax: 36, ay: -10, bx: 0, by: 0, strength: 2.6 },
+      { id: 'legB1', parent: 'hip', shape: 'beam', mat: 'wood', w: 32, h: 7, joint: 'hinge', ax: -34, ay: 6, bx: -12, by: 0, angle: 60, torque: 2.25, speed: 1.65, strength: 2.3 },
+      { id: 'fB1', parent: 'legB1', shape: 'block', mat: 'rubber', w: 12, h: 10, joint: 'fixed', ax: 15, ay: 0, bx: 0, by: 0, strength: 2.2 },
+      { id: 'legB2', parent: 'hip', shape: 'beam', mat: 'wood', w: 32, h: 7, joint: 'hinge', ax: -34, ay: 6, bx: -12, by: 0, angle: -120, torque: 2.25, speed: 1.65, strength: 2.3 },
+      { id: 'fB2', parent: 'legB2', shape: 'block', mat: 'rubber', w: 12, h: 10, joint: 'fixed', ax: 15, ay: 0, bx: 0, by: 0, strength: 2.2 },
+      { id: 'legF1', parent: 'hip', shape: 'beam', mat: 'wood', w: 32, h: 7, joint: 'hinge', ax: 32, ay: 6, bx: -12, by: 0, angle: 120, torque: 2.25, speed: 1.65, strength: 2.3 },
+      { id: 'fF1', parent: 'legF1', shape: 'block', mat: 'rubber', w: 12, h: 10, joint: 'fixed', ax: 15, ay: 0, bx: 0, by: 0, strength: 2.2 },
+      { id: 'legF2', parent: 'hip', shape: 'beam', mat: 'wood', w: 32, h: 7, joint: 'hinge', ax: 32, ay: 6, bx: -12, by: 0, angle: -60, torque: 2.25, speed: 1.65, strength: 2.3 },
+      { id: 'fF2', parent: 'legF2', shape: 'block', mat: 'rubber', w: 12, h: 10, joint: 'fixed', ax: 15, ay: 0, bx: 0, by: 0, strength: 2.2 },
+      { id: 'mast', parent: 'core', shape: 'beam', mat: 'iron', w: 11, h: 24, joint: 'fixed', ax: 10, ay: -14, bx: 0, by: 10, strength: 2.6 },
+      { id: 'arm', parent: 'mast', shape: 'beam', mat: 'wood', w: 68, h: 9, joint: 'hinge', ax: 0, ay: -10, bx: -29, by: 0, angle: -55, minA: -10, maxA: 120, torque: 2.4, speed: 1.4, strength: 2.2 },
+      { id: 'head', parent: 'arm', shape: 'block', mat: 'iron', w: 20, h: 18, joint: 'fixed', ax: 33, ay: 0, bx: 0, by: 0, strength: 2.2 },
     ],
     program(me, foe, w, mem) {
       const sg = me.side === 0 ? 1 : -1;
@@ -200,12 +200,12 @@ export const ROSTER = [
         } else {
           const rel = sg * arm.relA;
           if (dist < 145) {
-            if (!mem.striking && rel < -0.1) mem.striking = true;
+            if (!mem.striking && rel < -0.05) mem.striking = true;
             if (mem.striking && rel > 1.35) mem.striking = false;
             swing = mem.striking ? 1 : -0.8;
           } else {
             mem.striking = false;
-            swing = rel > -0.1 ? -0.55 : 0;
+            swing = rel > -0.05 ? -0.55 : 0;
           }
         }
       }
@@ -247,22 +247,22 @@ export const ROSTER = [
   {
     name: 'Scorpion',
     style: 'walking catapult',
-    idea: 'Four-legged siege walker with a coiled rubber-band scorpion tail holding a heavy boulder in its clothespin clamp. Launches its stone high across the tabletop, then marches in whipping its tail!',
+    idea: 'Four-legged siege walker with a coiled rubber-band scorpion tail holding a heavy boulder in its clothespin clamp. Hurls its stone in a high forward arc across the tabletop, then marches in whipping its tail!',
     parts: [
       { id: 'core', shape: 'core', mat: 'wood' },
-      { id: 'body', parent: 'core', shape: 'beam', mat: 'iron', w: 92, h: 13, joint: 'fixed', ax: 4, ay: 16, bx: 0, by: 0, strength: 2.7 },
-      { id: 'anchor', parent: 'body', shape: 'block', mat: 'iron', w: 26, h: 16, joint: 'fixed', ax: 32, ay: -11, bx: 0, by: 0, strength: 2.5 },
-      { id: 'legB1', parent: 'body', shape: 'beam', mat: 'wood', w: 38, h: 7, joint: 'hinge', ax: -32, ay: 6, bx: -14, by: 0, angle: 90, torque: 1.45, speed: 0.9, strength: 2.2 },
-      { id: 'fB1', parent: 'legB1', shape: 'block', mat: 'rubber', w: 12, h: 10, joint: 'fixed', ax: 18, ay: 0, bx: 0, by: 0, strength: 2.1 },
-      { id: 'legB2', parent: 'body', shape: 'beam', mat: 'wood', w: 38, h: 7, joint: 'hinge', ax: -32, ay: 6, bx: -14, by: 0, angle: -90, torque: 1.45, speed: 0.9, strength: 2.2 },
-      { id: 'fB2', parent: 'legB2', shape: 'block', mat: 'rubber', w: 12, h: 10, joint: 'fixed', ax: 18, ay: 0, bx: 0, by: 0, strength: 2.1 },
-      { id: 'legF1', parent: 'body', shape: 'beam', mat: 'wood', w: 38, h: 7, joint: 'hinge', ax: 32, ay: 6, bx: -14, by: 0, angle: 90, torque: 1.45, speed: 0.9, strength: 2.2 },
-      { id: 'fF1', parent: 'legF1', shape: 'block', mat: 'rubber', w: 12, h: 10, joint: 'fixed', ax: 18, ay: 0, bx: 0, by: 0, strength: 2.1 },
-      { id: 'legF2', parent: 'body', shape: 'beam', mat: 'wood', w: 38, h: 7, joint: 'hinge', ax: 32, ay: 6, bx: -14, by: 0, angle: -90, torque: 1.45, speed: 0.9, strength: 2.2 },
-      { id: 'fF2', parent: 'legF2', shape: 'block', mat: 'rubber', w: 12, h: 10, joint: 'fixed', ax: 18, ay: 0, bx: 0, by: 0, strength: 2.1 },
-      { id: 'mast', parent: 'core', shape: 'beam', mat: 'iron', w: 11, h: 42, joint: 'fixed', ax: -6, ay: -17, bx: 0, by: 18, strength: 2.5 },
-      { id: 'tail', parent: 'mast', shape: 'beam', mat: 'wood', w: 72, h: 8, joint: 'spring', ax: 0, ay: -17, bx: -31, by: 0, angle: -130, restOffset: 85, minA: -12, maxA: 125, torque: 1.75, speed: 1.25, k: 138000, strength: 2.0 },
-      { id: 'cup', parent: 'tail', shape: 'clamp', mat: 'rubber', joint: 'fixed', ax: 35, ay: 0, bx: -4, by: 0, carry: 'boulder', strength: 1.9 },
+      { id: 'body', parent: 'core', shape: 'beam', mat: 'iron', w: 90, h: 12, joint: 'fixed', ax: 4, ay: 14, bx: 0, by: 0, strength: 2.8 },
+      { id: 'anchor', parent: 'body', shape: 'block', mat: 'iron', w: 20, h: 12, joint: 'fixed', ax: 32, ay: -9, bx: 0, by: 0, strength: 2.6 },
+      { id: 'legB1', parent: 'body', shape: 'beam', mat: 'wood', w: 34, h: 7, joint: 'hinge', ax: -32, ay: 6, bx: -12, by: 0, angle: 60, torque: 2.35, speed: 1.7, strength: 2.3 },
+      { id: 'fB1', parent: 'legB1', shape: 'block', mat: 'rubber', w: 12, h: 10, joint: 'fixed', ax: 16, ay: 0, bx: 0, by: 0, strength: 2.2 },
+      { id: 'legB2', parent: 'body', shape: 'beam', mat: 'wood', w: 34, h: 7, joint: 'hinge', ax: -32, ay: 6, bx: -12, by: 0, angle: -120, torque: 2.35, speed: 1.7, strength: 2.3 },
+      { id: 'fB2', parent: 'legB2', shape: 'block', mat: 'rubber', w: 12, h: 10, joint: 'fixed', ax: 16, ay: 0, bx: 0, by: 0, strength: 2.2 },
+      { id: 'legF1', parent: 'body', shape: 'beam', mat: 'wood', w: 34, h: 7, joint: 'hinge', ax: 32, ay: 6, bx: -12, by: 0, angle: 120, torque: 2.35, speed: 1.7, strength: 2.3 },
+      { id: 'fF1', parent: 'legF1', shape: 'block', mat: 'rubber', w: 12, h: 10, joint: 'fixed', ax: 16, ay: 0, bx: 0, by: 0, strength: 2.2 },
+      { id: 'legF2', parent: 'body', shape: 'beam', mat: 'wood', w: 34, h: 7, joint: 'hinge', ax: 32, ay: 6, bx: -12, by: 0, angle: -60, torque: 2.35, speed: 1.7, strength: 2.3 },
+      { id: 'fF2', parent: 'legF2', shape: 'block', mat: 'rubber', w: 12, h: 10, joint: 'fixed', ax: 16, ay: 0, bx: 0, by: 0, strength: 2.2 },
+      { id: 'mast', parent: 'core', shape: 'beam', mat: 'iron', w: 10, h: 26, joint: 'fixed', ax: -4, ay: -15, bx: 0, by: 11, strength: 2.6 },
+      { id: 'tail', parent: 'mast', shape: 'beam', mat: 'wood', w: 68, h: 8, joint: 'spring', ax: 0, ay: -11, bx: -29, by: 0, angle: -105, restOffset: 95, minA: -8, maxA: 125, torque: 2.35, speed: 1.45, k: 155000, strength: 2.2 },
+      { id: 'cup', parent: 'tail', shape: 'clamp', mat: 'rubber', joint: 'fixed', ax: 33, ay: 0, bx: -4, by: 0, carry: 'boulder', strength: 2.0 },
     ],
     program(me, foe, w, mem) {
       const sg = me.side === 0 ? 1 : -1;
@@ -274,10 +274,10 @@ export const ROSTER = [
       const want = holding ? 0 : steerDir(me, w, foe.x - sg * 68, 56);
       let motor = 0, grab = holding;
       if (holding) {
-        if (w.t < 0.65) { motor = -0.25; grab = true; }
+        if (w.t < 0.45) { motor = -0.25; grab = true; }
         else {
           motor = 1;
-          if (rel > 0.78) grab = false;
+          if (rel > 1.02) grab = false;
         }
       } else {
         if (!mem.striking && rel < 0.05) mem.striking = true;
