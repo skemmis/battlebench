@@ -51,8 +51,12 @@ class ContraptionPolicy(nn.Module):
         if action is None:
             action = mean if deterministic else dist.sample()
         action_clamped = action.clamp(-1.0, 1.0)
-        log_prob = dist.log_prob(action).sum(-1)
-        entropy = dist.entropy().sum(-1)
+        # Mask out unused motor & clamp slots (exact 1.0/0.0 flags inside obs!) so gradients have zero phantom noise
+        motor_mask = obs[..., 36:132:8]
+        clamp_mask = obs[..., 132:148:4]
+        mask = torch.cat([motor_mask, clamp_mask], dim=-1).clamp(0.0, 1.0)
+        log_prob = (dist.log_prob(action) * mask).sum(-1)
+        entropy = (dist.entropy() * mask).sum(-1)
         value = self.get_value(obs)
         return action_clamped, action, log_prob, entropy, value
 

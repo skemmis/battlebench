@@ -43,7 +43,13 @@ with sync_playwright() as p:
         page.evaluate(f"""() => {{
             for (let t = {cur_tick}; t < {target_tick}; t++) {{
                 if (!f.result) {{
-                    if (f.tick % DECIDE_EVERY === 0) decide(f, bots);
+                    if (f.tick % DECIDE_EVERY === 0) {{
+                        decide(f, bots);
+                        if (typeof rlActs !== 'undefined') {{
+                            if (rlActs[0]) f.bots[0].act = rlActs[0](f, 0);
+                            if (rlActs[1]) f.bots[1].act = rlActs[1](f, 1);
+                        }}
+                    }}
                     step(f); eatEvents(f.events);
                 }}
                 draw(1/60);

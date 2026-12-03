@@ -123,12 +123,19 @@ def main():
         if not solo and snapshots and rng.random() < 0.35:
             opp_policy = snapshots[int(rng.integers(0, len(snapshots)))]
 
+        use_both = (not solo) and (opp_policy is policy)
         buf_obs = torch.zeros((H, N, OBS_DIM), device=device)
         buf_raw = torch.zeros((H, N, ACT_DIM), device=device)
         buf_lp = torch.zeros((H, N), device=device)
         buf_rew = torch.zeros((H, N), device=device)
         buf_done = torch.zeros((H, N), device=device)
         buf_val = torch.zeros((H, N), device=device)
+        if use_both:
+            buf_obs_b = torch.zeros((H, N, OBS_DIM), device=device)
+            buf_raw_b = torch.zeros((H, N, ACT_DIM), device=device)
+            buf_lp_b = torch.zeros((H, N), device=device)
+            buf_rew_b = torch.zeros((H, N), device=device)
+            buf_val_b = torch.zeros((H, N), device=device)
 
         wins, losses, draws = 0, 0, 0
         for step in range(H):
@@ -139,15 +146,22 @@ def main():
                 if solo:
                     act_b = torch.zeros_like(act_a)
                 else:
-                    act_b, _, _, _, _ = opp_policy.get_action_and_value(ob_t)
+                    act_b, raw_b, lp_b, _, v_b = opp_policy.get_action_and_value(ob_t)
             buf_obs[step] = oa_t
             buf_raw[step] = raw_a
             buf_lp[step] = lp_a
             buf_val[step] = v_a
+            if use_both:
+                buf_obs_b[step] = ob_t
+                buf_raw_b[step] = raw_b
+                buf_lp_b[step] = lp_b
+                buf_val_b[step] = v_b
 
-            obs_a, obs_b, rew_a, _, done, winner = env.step(act_a.cpu().numpy(), act_b.cpu().numpy(), shaping_w=shaping_w)
+            obs_a, obs_b, rew_a, rew_b, done, winner = env.step(act_a.cpu().numpy(), act_b.cpu().numpy(), shaping_w=shaping_w)
             buf_rew[step] = torch.from_numpy(rew_a).to(device)
             buf_done[step] = torch.from_numpy(done.astype(np.float32)).to(device)
+            if use_both:
+                buf_rew_b[step] = torch.from_numpy(rew_b).to(device)
 
             for idx in np.where(done > 0)[0]:
                 if winner[idx] == 0: wins += 1
@@ -158,24 +172,35 @@ def main():
                 t_i = int(rng.integers(0, max_tier + 1))
                 env.reset_one(int(idx), a_i, b_i, tier=t_i, solo=solo)
 
-        # GAE advantage computation
-        with torch.no_grad():
-            next_v = policy.get_value(torch.from_numpy(obs_a).to(device))
-            adv = torch.zeros_like(buf_rew)
-            last_gae = torch.zeros(N, device=device)
-            for t in reversed(range(H)):
-                nt = 1.0 - buf_done[t]
-                nv = next_v if t == H - 1 else buf_val[t + 1]
-                delta = buf_rew[t] + 0.99 * nv * nt - buf_val[t]
-                last_gae = delta + 0.99 * 0.95 * nt * last_gae
-                adv[t] = last_gae
-            ret = adv + buf_val
+        def calc_gae(rews, vals, last_obs):
+            with torch.no_grad():
+                next_v = policy.get_value(torch.from_numpy(last_obs).to(device))
+                adv = torch.zeros_like(rews)
+                last_gae = torch.zeros(N, device=device)
+                for t in reversed(range(H)):
+                    nt = 1.0 - buf_done[t]
+                    nv = next_v if t == H - 1 else vals[t + 1]
+                    delta = rews[t] + 0.99 * nv * nt - vals[t]
+                    last_gae = delta + 0.99 * 0.95 * nt * last_gae
+                    adv[t] = last_gae
+                return adv, adv + vals
+
+        adv_a, ret_a = calc_gae(buf_rew, buf_val, obs_a)
+        if use_both:
+            adv_b, ret_b = calc_gae(buf_rew_b, buf_val_b, obs_b)
+            all_obs = torch.cat([buf_obs.reshape(-1, OBS_DIM), buf_obs_b.reshape(-1, OBS_DIM)], dim=0)
+            all_raw = torch.cat([buf_raw.reshape(-1, ACT_DIM), buf_raw_b.reshape(-1, ACT_DIM)], dim=0)
+            all_lp = torch.cat([buf_lp.reshape(-1), buf_lp_b.reshape(-1)], dim=0)
+            all_adv = torch.cat([adv_a.reshape(-1), adv_b.reshape(-1)], dim=0)
+            all_ret = torch.cat([ret_a.reshape(-1), ret_b.reshape(-1)], dim=0)
+            all_val = torch.cat([buf_val.reshape(-1), buf_val_b.reshape(-1)], dim=0)
+        else:
+            all_obs, all_raw = buf_obs.reshape(-1, OBS_DIM), buf_raw.reshape(-1, ACT_DIM)
+            all_lp, all_adv, all_ret, all_val = buf_lp.reshape(-1), adv_a.reshape(-1), ret_a.reshape(-1), buf_val.reshape(-1)
 
         ppo_update(
-            policy, optimizer,
-            buf_obs.reshape(-1, OBS_DIM), buf_raw.reshape(-1, ACT_DIM),
-            buf_lp.reshape(-1), adv.reshape(-1), ret.reshape(-1), buf_val.reshape(-1),
-            ent_coef=0.008 if solo else max(0.002, 0.007 * (1.0 - prog)),
+            policy, optimizer, all_obs, all_raw, all_lp, all_adv, all_ret, all_val,
+            ent_coef=0.008 if solo else max(0.0015, 0.006 * (1.0 - prog)),
         )
 
         if not solo and upd % max(1, total_updates // 12) == 0:
