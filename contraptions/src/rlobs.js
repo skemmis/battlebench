@@ -1,6 +1,6 @@
 // Canonical RL Observation & Action interface for BattleBench Contraptions (v2: Memory + Enemy Limbs + Rhythm).
 // Mirrors Rust core/src/lib.rs 1:1 so trained stateful GRU pilots run identically in the browser viewer!
-import { W, H, JOINT_TYPES, wrap, clamp } from './sim.js';
+import { W, H, JOINT_TYPES, wrap, clamp, surfaceYAt } from './sim.js';
 
 export const OBS_DIM = 200;
 export const MAX_MOTORS = 12;
@@ -10,36 +10,28 @@ export const ACT_DIM = MAX_MOTORS + MAX_CLAMPS; // 16 continuous outputs: 12 mot
 const PROBE_OFFSETS = [-120, -70, -30, 0, 30, 70, 120];
 const RHYTHM_HZ = [0.75, 1.5, 2.8];
 
-function surfaceYAt(f, x) {
-  let best = H + 60;
-  for (const s of f.stage) {
-    if (x >= s.minX && x <= s.maxX) {
-      const dy = Math.tan(s.a) * (x - s.x);
-      const topY = s.y + dy - s.hh / Math.max(0.5, Math.cos(s.a));
-      if (topY < best) best = topY;
-    }
-  }
-  for (const b of f.bodies) {
-    if (b.kind === 'plank' && x >= b.minX && x <= b.maxX) {
-      const dy = Math.tan(b.a) * (x - b.x);
-      const topY = b.y + dy - b.hh / Math.max(0.5, Math.cos(b.a));
-      if (topY < best) best = topY;
-    }
-  }
-  return best;
-}
-
 export function controllableJoints(bot) {
   return bot.joints.filter(j => JOINT_TYPES[j.type]?.controllable).slice(0, MAX_MOTORS);
 }
 
+function limbGrounded(bot, body) {
+  if (body.grounded) return 1;
+  for (let i = 0; i < bot.joints.length; i++) {
+    const ch = bot.joints[i];
+    if (!ch.broken && ch.A === body && ch.type === 'fixed' && ch.B.grounded) return 1;
+  }
+  return 0;
+}
+
 export function buildObs(f, side, out = new Float32Array(OBS_DIM), solo = false, prevAct = null) {
   out.fill(0);
-  const me = f.bots[side], foe = f.bots[1 - side];
+  const me = f.bots[side];
+  const isSolo = solo || !!f.coinMode || f.bots.length < 2;
+  const foe = isSolo ? me : f.bots[1 - side];
   const sg = side === 0 ? 1 : -1;
   const c = me.core, fc = foe.core;
   const intact = me.bodies.filter(p => !p.detached).reduce((s, p) => s + p.m, 0) / me.initMass;
-  const fIntact = foe.bodies.filter(p => !p.detached).reduce((s, p) => s + p.m, 0) / foe.initMass;
+  const fIntact = isSolo ? 1 : foe.bodies.filter(p => !p.detached).reduce((s, p) => s + p.m, 0) / foe.initMass;
   const [e0, e1] = f.stageEdges;
   const edgeBack = sg > 0 ? c.x - e0 : e1 - c.x;
   const edgeFront = sg > 0 ? e1 - c.x : c.x - e0;
@@ -60,7 +52,7 @@ export function buildObs(f, side, out = new Float32Array(OBS_DIM), solo = false,
   out[k++] = clamp(edgeFront / 300, -1, 2);
   out[k++] = clamp((f.gooY - c.y) / 200, -1, 2);
   out[k++] = f.tier / 6;
-  out[k++] = solo ? 1 : 0;
+  out[k++] = isSolo ? 1 : 0;
 
   // 15..22: 7 local terrain elevation probes
   for (let i = 0; i < PROBE_OFFSETS.length; i++) {
@@ -68,8 +60,8 @@ export function buildObs(f, side, out = new Float32Array(OBS_DIM), solo = false,
     out[k++] = sy > H ? 1.5 : clamp((sy - c.y) / 120, -1.5, 1.5);
   }
 
-  // 22..32: Opponent Core state
-  if (!solo) {
+  // 22..32: Opponent Core state OR Target Coin state in Stage 1 coinMode!
+  if (!isSolo) {
     const fEdge = Math.min(fc.x - e0, e1 - fc.x);
     out[k++] = clamp(((fc.x - c.x) * sg) / 300, -2.5, 2.5);
     out[k++] = clamp((fc.y - c.y) / 160, -2, 2);
@@ -81,6 +73,15 @@ export function buildObs(f, side, out = new Float32Array(OBS_DIM), solo = false,
     out[k++] = foe.stillT / 8;
     out[k++] = fIntact;
     out[k++] = clamp(fEdge / 300, -1, 2);
+  } else if (f.coinMode) {
+    const cdx = (f.coinX - c.x) * sg;
+    const cdy = f.coinY - c.y;
+    const cdist = Math.hypot(cdx, cdy);
+    out[k++] = clamp(cdx / 300, -2.5, 2.5);
+    out[k++] = clamp(cdy / 160, -2, 2);
+    out[k++] = clamp(cdist / 300, 0, 3);
+    out[k++] = cdx > 8 ? 1 : (cdx < -8 ? -1 : cdx / 8);
+    k += 6;
   } else {
     k += 10;
   }
@@ -108,7 +109,7 @@ export function buildObs(f, side, out = new Float32Array(OBS_DIM), solo = false,
     const j = mjs[i];
     if (j) {
       out[k++] = 1;
-      out[k++] = j.type === 'hinge' ? 0.33 : j.type === 'piston' ? 0.67 : 1.0;
+      out[k++] = j.type === 'hinge' ? 0.25 : j.type === 'piston' ? 0.50 : j.type === 'spring' ? 0.75 : 1.0;
       if (j.type === 'piston') {
         const ca = Math.cos(j.A.a), sa = Math.sin(j.A.a);
         const ux = j.axisX * ca - j.axisY * sa, uy = j.axisX * sa + j.axisY * ca;
@@ -121,7 +122,7 @@ export function buildObs(f, side, out = new Float32Array(OBS_DIM), solo = false,
         out[k++] = ((j.B.w - j.A.w) * sg) / 12;
       }
       out[k++] = j.wear;
-      out[k++] = j.broken ? 1 : 0;
+      out[k++] = j.broken ? -1 : limbGrounded(me, j.B);
       out[k++] = clamp(((j.B.x - c.x) * sg) / 100, -2, 2);
       out[k++] = clamp((j.B.y - c.y) / 100, -2, 2);
     } else {
@@ -159,7 +160,7 @@ export function buildObs(f, side, out = new Float32Array(OBS_DIM), solo = false,
   }
 
   // 170..200: Enemy 6 closest non-Core limbs (6 x 5 floats: rel_x, rel_y, rel_vx, rel_vy, tag)
-  if (!solo) {
+  if (!isSolo) {
     const limbs = [];
     for (let i = 1; i < foe.bodies.length; i++) {
       const p = foe.bodies[i];

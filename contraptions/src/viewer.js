@@ -1,7 +1,8 @@
 // BattleBench Contraptions — Smooth 60 FPS Rough-Papercraft Viewer.
 // Zero HP bars: every joint pin, spring, piston, clamp, stress glow, and snap is directly visible!
-import { W, H, HZ, DECIDE_EVERY, STAGE_TIERS, JOINT_TYPES, createFight, step, decide, validateBuild } from './sim.js';
+import { W, H, HZ, DECIDE_EVERY, STAGE_TIERS, JOINT_TYPES, createFight, step, decide, validateBuild, spawnNextCoin } from './sim.js';
 import { loadPolicy } from './rlnet.js';
+import { WALKERS } from './walkers.js';
 import { ROSTER } from './bots.js';
 
 const S = 2, cv = document.getElementById('cv'), g = cv.getContext('2d');
@@ -24,10 +25,15 @@ const POLICIES = {};
 }
 
 const cam = { x: W / 2, y: H / 2, z: 1 };
+let mode = 'coins'; // 'coins' (Stage 1 Coin Course) or 'fight' (Arena Fights)
 let f = null, bots = null, rlActs = [null, null], fx = [], paused = false, speed = 1, acc = 0, last = 0, human = false, humanClamp = false, hitStop = 0;
+let upTicks = 0, totTicks = 0;
 const keys = {};
 
 // Populate UI dropdowns
+WALKERS.forEach((b, i) => {
+  const o = document.createElement('option'); o.value = i; o.textContent = `${b.name} (${b.style})`; $('walker').appendChild(o);
+});
 ROSTER.forEach((b, i) => {
   for (const sel of [$('a'), $('b')]) {
     const o = document.createElement('option'); o.value = i; o.textContent = `${b.name} (${b.style})`; sel.appendChild(o);
@@ -36,19 +42,57 @@ ROSTER.forEach((b, i) => {
 STAGE_TIERS.forEach(t => {
   const o = document.createElement('option'); o.value = t.id; o.textContent = t.name; $('tier').appendChild(o);
 });
-$('a').value = 0; // Starfish
-$('b').value = 1; // Inchworm
-$('tier').value = 4; // Start on the live Seesaw Bridge showcase!
+$('walker').value = 0; // Strider
+$('a').value = 0;      // Starfish
+$('b').value = 1;      // Inchworm
+$('tier').value = 2;   // Start on Tier 2 · Stepped Arena showcase!
 
-function pickPolicy(botName) {
-  if (!$('useRL') || !$('useRL').checked) return null;
+function setMode(nextMode) {
+  mode = nextMode;
+  const isCoins = mode === 'coins';
+  $('modeCoins').classList.toggle('active', isCoins);
+  $('modeFight').classList.toggle('active', !isCoins);
+  $('walker').classList.toggle('hidden', !isCoins);
+  $('a').classList.toggle('hidden', isCoins);
+  $('vsLbl').classList.toggle('hidden', isCoins);
+  $('b').classList.toggle('hidden', isCoins);
+  $('swap').classList.toggle('hidden', isCoins);
+  if ($('rlWrap')) $('rlWrap').classList.toggle('hidden', isCoins);
+  $('humWrap').classList.toggle('hidden', isCoins);
+  $('go').textContent = isCoins ? 'Restart' : 'Fight';
+  $('ideaB').classList.toggle('hidden', isCoins);
+  $('ideaA').className = isCoins ? 'card gold' : 'card blue';
+  $('noteBox').innerHTML = isCoins
+    ? '<b>Stage 1 · Coin Course:</b> Smooth muscle-servo walkers learning pure locomotion, upright balance, left/right steering, and step climbing before ever entering combat. <b>Click anywhere in the arena</b> to drop a gold coin and test how cleanly they walk or climb straight to it!'
+    : '<b>Arena Fights:</b> Wheel-free pure articulated physics battles. <b>Drive Blue:</b> A/D move · W/S swing arms &amp; flippers · Space toggle clamp.';
+  start();
+}
+
+function pickPolicy(botName, force = false) {
+  if (!force && (!$('useRL') || !$('useRL').checked)) return null;
   const fac = POLICIES[botName] || POLICIES[botName.replace(/\W+/g, '_')] || POLICIES.universal || null;
   return fac ? fac() : null;
 }
 
 function start() {
-  const A = ROSTER[+$('a').value], B = ROSTER[+$('b').value];
   const tier = +$('tier').value || 0;
+  upTicks = 0; totTicks = 0;
+  fx = []; acc = 0; hitStop = 0;
+  const desc = b => {
+    const v = validateBuild(b);
+    return `<b>${b.name}</b> (${b.style}) — ${b.idea} <span style="opacity:.75">[${v.parts} parts · ${v.weight} kg]</span>`;
+  };
+  if (mode === 'coins') {
+    human = false;
+    const Wk = WALKERS[+$('walker').value] || WALKERS[0];
+    const pol = pickPolicy(Wk.name, true);
+    rlActs = [pol, null];
+    bots = [pol ? { ...Wk, name: Wk.name + ' [Stage 1]', program: null } : Wk];
+    f = createFight(bots[0], null, +$('seed').value || 7, { tier, coinMode: true, maxT: 999 });
+    $('ideaA').innerHTML = desc(Wk);
+    return;
+  }
+  const A = ROSTER[+$('a').value], B = ROSTER[+$('b').value];
   human = $('human').checked;
   const polA = human ? null : pickPolicy(A.name);
   const polB = pickPolicy(B.name);
@@ -59,15 +103,13 @@ function start() {
   ];
   f = createFight(bots[0], bots[1], +$('seed').value || 1, { tier });
   humanClamp = f.bots[0].clamps.some(cl => cl.clampOn);
-  fx = []; acc = 0; hitStop = 0;
-  const desc = b => {
-    const v = validateBuild(b);
-    return `<b>${b.name}</b> (${b.style}) — ${b.idea} <span style="opacity:.75">[${v.parts} parts · ${v.weight} kg]</span>`;
-  };
   $('ideaA').innerHTML = desc(A);
   $('ideaB').innerHTML = desc(B);
 }
 
+$('modeCoins').onclick = () => setMode('coins');
+$('modeFight').onclick = () => setMode('fight');
+$('walker').onchange = start;
 $('go').onclick = start;
 $('human').onchange = start;
 $('tier').onchange = start;
@@ -76,6 +118,14 @@ $('next').onclick = () => { $('seed').value = (+$('seed').value || 0) + 1; start
 $('swap').onclick = () => { const t = $('a').value; $('a').value = $('b').value; $('b').value = t; start(); };
 $('pause').onclick = () => { paused = !paused; $('pause').textContent = paused ? 'Resume' : 'Pause'; };
 $('speed').onchange = () => { speed = +$('speed').value; };
+cv.addEventListener('click', e => {
+  if (!f || !f.coinMode || f.result) return;
+  const rect = cv.getBoundingClientRect();
+  const sx = ((e.clientX - rect.left) / rect.width) * W;
+  const wx = cam.x + (sx - W / 2) / cam.z;
+  spawnNextCoin(f, wx);
+  fx.push({ k: 'ring', x: f.coinX, y: f.coinY, col: '#fde047', t: 0, life: 0.4 });
+});
 addEventListener('keydown', e => {
   const k = e.key.toLowerCase();
   if (human && k === ' ' && !keys[k]) humanClamp = !humanClamp;
@@ -113,7 +163,14 @@ function humanAct() {
 
 function eatEvents(ev) {
   for (const e of ev) {
-    if (e.e === 'spark') {
+    if (e.e === 'coin') {
+      fx.push({ k: 'ring', x: e.x, y: e.y, col: '#fde047', t: 0, life: 0.45 });
+      fx.push({ k: 'txt', x: e.x, y: e.y - 14, s: `+1 COIN!`, col: '#fde047', t: 0, life: 0.85 });
+      for (let i = 0; i < 12; i++) {
+        const a = Math.random() * Math.PI * 2, sp = 70 + Math.random() * 140;
+        fx.push({ k: 'spark', x: e.x, y: e.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 50, t: 0, life: 0.35 + Math.random() * 0.2 });
+      }
+    } else if (e.e === 'spark') {
       const n = 5 + Math.floor(e.mag * 7);
       for (let i = 0; i < n; i++) {
         const a = Math.random() * Math.PI * 2, sp = 70 + Math.random() * 190 * e.mag;
@@ -389,13 +446,34 @@ function draw(dt) {
   for (const b of sorted) drawBody(b);
   for (const j of f.joints) if (j.type !== 'piston' && j.type !== 'clamp') drawJoint(j);
 
+  // Stage 1 Target Gold Coin (glowing spinning coin with pulsing ring!)
+  if (f.coinMode) {
+    const cx = f.coinX, cy = f.coinY + Math.sin(f.t * 4.2) * 3.5;
+    const pulse = 1 + 0.14 * Math.sin(f.t * 5.0);
+    g.save();
+    g.strokeStyle = 'rgba(253, 224, 71, 0.55)'; g.lineWidth = 2.5;
+    g.beginPath(); g.arc(cx, cy, 18 * pulse, 0, Math.PI * 2); g.stroke();
+    const spinW = Math.max(4, Math.abs(Math.cos(f.t * 3.2)) * 12);
+    g.fillStyle = '#f59e0b';
+    g.beginPath(); g.ellipse(cx, cy, spinW + 1.5, 13, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#fde047';
+    g.beginPath(); g.ellipse(cx, cy, spinW, 11.5, 0, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = '#92400e'; g.lineWidth = 1.6;
+    g.beginPath(); g.ellipse(cx, cy, spinW + 1.5, 13, 0, 0, Math.PI * 2); g.stroke();
+    if (spinW > 6) {
+      g.fillStyle = '#b45309'; g.font = 'bold 11px sans-serif'; g.textAlign = 'center';
+      g.fillText('★', cx, cy + 4);
+    }
+    g.restore();
+  }
+
   // Bot name tags + live 8-second Immobilization Countdown Ring right over a stuck Core!
   for (const bot of f.bots) {
     if (!bot.alive) continue;
     const c = bot.core;
     g.fillStyle = TEAM[bot.side]; g.font = 'bold 11px sans-serif'; g.textAlign = 'center';
     g.fillText(bot.name, c.x, c.y - 44);
-    if (bot.stillT > 1.5) {
+    if (!f.coinMode && bot.stillT > 1.5) {
       const frac = Math.min(1, bot.stillT / 8.0);
       g.strokeStyle = 'rgba(0,0,0,.45)'; g.lineWidth = 4;
       g.beginPath(); g.arc(c.x, c.y, 26, 0, Math.PI * 2); g.stroke();
@@ -420,7 +498,7 @@ function draw(dt) {
     g.restore();
   } else g.fill();
 
-  // Visual impact FX (sparks, flying scraps, SNAP! callouts)
+  // Visual impact FX (sparks, flying scraps, SNAP! & COIN! callouts)
   const keep = [];
   for (const e of fx) {
     e.t += dt; const u = e.t / e.life; if (u >= 1) continue; keep.push(e);
@@ -445,30 +523,46 @@ function draw(dt) {
   }
   fx = keep;
 
-  // Clean HUD (ZERO HP bars — shows Intact parts %, Weight, and Snapped joints!)
+  // Clean HUD
   g.setTransform(S, 0, 0, S, 0, 0);
-  f.bots.forEach((bot, s) => {
-    const x = s ? W - 215 : 14;
-    const intactM = bot.bodies.filter(p => !p.detached).reduce((acc, p) => acc + p.m, 0);
-    const intactPct = Math.round(100 * intactM / bot.initMass);
+  if (f.coinMode) {
+    const bot = f.bots[0];
     const snapped = bot.joints.filter(j => j.broken).length;
-    g.fillStyle = 'rgba(20,16,12,.58)'; g.beginPath(); g.roundRect(x, 10, 200, 34, 6); g.fill();
-    g.fillStyle = TEAM[s]; g.fillRect(x, 10, 5, 34);
-    g.fillStyle = '#fff'; g.font = 'bold 12px sans-serif'; g.textAlign = 'left';
-    g.fillText(bot.name, x + 12, 24);
-    g.fillStyle = '#ddd3c5'; g.font = '10px sans-serif';
-    g.fillText(`intact ${intactPct}% · snapped ${snapped} · ${Math.round(bot.initMass)} kg`, x + 12, 38);
-  });
+    const upPct = totTicks > 0 ? Math.round(100 * upTicks / totTicks) : 100;
+    g.fillStyle = 'rgba(20,16,12,.68)'; g.beginPath(); g.roundRect(14, 10, 250, 38, 6); g.fill();
+    g.fillStyle = '#f59e0b'; g.fillRect(14, 10, 5, 38);
+    g.fillStyle = '#fde047'; g.font = 'bold 13px sans-serif'; g.textAlign = 'left';
+    g.fillText(`${bot.name}  ·  ★ ${f.coins} Coins`, 26, 25);
+    g.fillStyle = '#ddd3c5'; g.font = '10.5px sans-serif';
+    g.fillText(`upright ${upPct}% · snapped ${snapped}${f.tier === 2 && f.reachedTopStep ? ' · top step ✓' : ''}`, 26, 41);
+
+    g.fillStyle = 'rgba(20,16,12,.58)'; g.beginPath(); g.roundRect(W - 210, 10, 196, 30, 6); g.fill();
+    g.fillStyle = '#fde047'; g.font = 'bold 11px sans-serif'; g.textAlign = 'center';
+    g.fillText('Click arena to place coin', W - 112, 29);
+  } else {
+    f.bots.forEach((bot, s) => {
+      const x = s ? W - 215 : 14;
+      const intactM = bot.bodies.filter(p => !p.detached).reduce((acc, p) => acc + p.m, 0);
+      const intactPct = Math.round(100 * intactM / bot.initMass);
+      const snapped = bot.joints.filter(j => j.broken).length;
+      g.fillStyle = 'rgba(20,16,12,.58)'; g.beginPath(); g.roundRect(x, 10, 200, 34, 6); g.fill();
+      g.fillStyle = TEAM[s]; g.fillRect(x, 10, 5, 34);
+      g.fillStyle = '#fff'; g.font = 'bold 12px sans-serif'; g.textAlign = 'left';
+      g.fillText(bot.name, x + 12, 24);
+      g.fillStyle = '#ddd3c5'; g.font = '10px sans-serif';
+      g.fillText(`intact ${intactPct}% · snapped ${snapped} · ${Math.round(bot.initMass)} kg`, x + 12, 38);
+    });
+  }
   g.textAlign = 'center'; g.fillStyle = '#1c2430'; g.font = 'bold 13px sans-serif';
   g.fillText(`${f.t.toFixed(1)}s`, W / 2, 24);
   g.font = '10px sans-serif';
-  g.fillText(STAGE_TIERS[f.tier].name + (f.t > f.floodAt ? '  ·  GOO RISING!' : ''), W / 2, 38);
+  g.fillText(STAGE_TIERS[f.tier].name + (!f.coinMode && f.t > f.floodAt ? '  ·  GOO RISING!' : ''), W / 2, 38);
 
   if (f.result) {
     const r = f.result, wn = r.winner < 0 ? null : f.bots[r.winner];
     g.fillStyle = 'rgba(20,16,12,.74)'; g.beginPath(); g.roundRect(W / 2 - 175, 84, 350, 58, 10); g.fill();
-    g.fillStyle = wn ? TEAM[r.winner] : '#fff'; g.font = 'bold 20px sans-serif';
-    g.fillText(wn ? wn.name.toUpperCase() + ' WINS!' : 'DOUBLE KNOCKOUT', W / 2, 110);
+    g.fillStyle = f.coinMode ? '#fde047' : (wn ? TEAM[r.winner] : '#fff'); g.font = 'bold 20px sans-serif';
+    g.fillText(f.coinMode ? (r.winner < 0 ? 'FELL INTO GOO' : `${r.coins} COINS COLLECTED!`) : (wn ? wn.name.toUpperCase() + ' WINS!' : 'DOUBLE KNOCKOUT'), W / 2, 110);
     g.fillStyle = '#f3ede2'; g.font = '12px sans-serif';
     g.fillText(`${r.reason} at ${r.t.toFixed(1)}s`, W / 2, 130);
   }
@@ -491,6 +585,10 @@ function frame(now) {
           }
           if (human) f.bots[0].act = humanAct();
           step(f); eatEvents(f.events);
+          if (f.coinMode && f.bots[0].alive) {
+            totTicks++;
+            if (Math.abs(f.bots[0].core.a) < 0.65) upTicks++;
+          }
         }
       }
     }
@@ -499,5 +597,5 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 
-start();
+setMode('coins');
 requestAnimationFrame(frame);

@@ -7,7 +7,7 @@ import numpy as np
 
 SHAPE_MAP = {"core": 0, "beam": 1, "block": 2, "wedge": 3, "clamp": 4}
 MAT_MAP = {"wood": 0, "iron": 1, "rubber": 2}
-JOINT_MAP = {"fixed": 0, "hinge": 1, "piston": 2, "spring": 3}
+JOINT_MAP = {"fixed": 0, "hinge": 1, "piston": 2, "spring": 3, "servo": 4}
 
 
 class CPartDef(C.Structure):
@@ -48,6 +48,7 @@ def _load_lib():
         C.c_float, C.c_float, C.c_float,
         C.POINTER(C.c_float), C.POINTER(C.c_float),
     ]
+    lib.bb_env_coin_stats.argtypes = [C.c_void_p, C.POINTER(C.c_float)]
     lib.bb_env_script_batch.argtypes = [
         C.c_void_p, C.c_int32, C.POINTER(C.c_int32), C.POINTER(C.c_float),
     ]
@@ -122,10 +123,12 @@ class VecContraptionsEnv:
         self.done = np.zeros(n_envs, dtype=np.int32)
         self.winner = np.zeros(n_envs, dtype=np.int32)
         self._script_out = np.zeros((n_envs, ACT_DIM), dtype=np.float32)
+        self._coin_stats = np.zeros((n_envs, 5), dtype=np.float32)
 
     def reset_one(self, env_idx, build_a, build_b, tier=0, solo=False, script_b=-1, dx0=0.0, ang0=0.0, dx1=0.0):
+        solo_mode = int(solo) if isinstance(solo, int) else (1 if solo else 0)
         LIB.bb_env_reset(
-            self._ptr, env_idx, build_a, build_b, tier, 1 if solo else 0, int(script_b),
+            self._ptr, env_idx, build_a, build_b, tier, solo_mode, int(script_b),
             float(dx0), float(ang0), float(dx1),
             self.obs_a[env_idx].ctypes.data_as(C.POINTER(C.c_float)),
             self.obs_b[env_idx].ctypes.data_as(C.POINTER(C.c_float)),
@@ -136,6 +139,13 @@ class VecContraptionsEnv:
             sb = -1 if scripts_b is None else int(scripts_b[i])
             self.reset_one(i, int(builds_a[i]), int(builds_b[i]), int(tiers[i]), solo=solo, script_b=sb)
         return self.obs_a, self.obs_b
+
+    def coin_stats(self):
+        LIB.bb_env_coin_stats(
+            self._ptr,
+            self._coin_stats.ctypes.data_as(C.POINTER(C.c_float)),
+        )
+        return self._coin_stats.copy()
 
     def script_batch(self, side, script_ids):
         sids = np.ascontiguousarray(script_ids, dtype=np.int32)
@@ -175,4 +185,10 @@ class VecContraptionsEnv:
 def load_roster():
     here = os.path.dirname(os.path.abspath(__file__))
     with open(os.path.join(here, "roster.json")) as f:
+        return json.load(f)
+
+
+def load_walkers():
+    here = os.path.dirname(os.path.abspath(__file__))
+    with open(os.path.join(here, "walkers.json")) as f:
         return json.load(f)

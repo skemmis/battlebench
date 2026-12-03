@@ -11,8 +11,8 @@ pub const SUBSTEPS: usize = 4;
 pub const DT: f64 = 1.0 / (HZ * SUBSTEPS as f64);
 pub const GRAV: f64 = 420.0;
 pub const DECIDE_EVERY: usize = 3;
-pub const ITER: usize = 12;
-pub const POS_ITER: usize = 4;
+pub const ITER: usize = 16;
+pub const POS_ITER: usize = 8;
 pub const MAX_PARTS: usize = 24;
 pub const MAX_MOTORS: usize = 12;
 pub const MAX_CLAMPS: usize = 4;
@@ -35,7 +35,7 @@ fn clamp(v: f64, lo: f64, hi: f64) -> f64 {
 // ----- Flat C-ABI Part Definition (matches JSON build schema 1:1) -----
 // shape: 0=core, 1=beam, 2=block, 3=wedge, 4=clamp
 // mat:   0=wood, 1=iron, 2=rubber
-// joint: 0=fixed, 1=hinge, 2=piston, 3=spring
+// joint: 0=fixed, 1=hinge, 2=piston, 3=spring, 4=servo
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 pub struct CPartDef {
@@ -78,11 +78,12 @@ const MATS: [MatSpec; 3] = [
 #[derive(Clone, Copy)]
 struct JointSpec { break_f: f64, break_t: f64, controllable: bool, max_torque: f64, max_force: f64, max_speed: f64, k: f64, damp: f64 }
 
-const JSPECS: [JointSpec; 4] = [
-    JointSpec { break_f: 36000.0, break_t: 740000.0, controllable: false, max_torque: 0.0, max_force: 0.0, max_speed: 0.0, k: 0.0, damp: 0.0 },
-    JointSpec { break_f: 32000.0, break_t: 660000.0, controllable: true,  max_torque: 210000.0, max_force: 0.0, max_speed: 9.0, k: 0.0, damp: 0.0 },
-    JointSpec { break_f: 36000.0, break_t: 740000.0, controllable: true,  max_torque: 0.0, max_force: 24000.0, max_speed: 155.0, k: 0.0, damp: 0.0 },
-    JointSpec { break_f: 32000.0, break_t: 660000.0, controllable: true,  max_torque: 205000.0, max_force: 0.0, max_speed: 13.5, k: 155000.0, damp: 6500.0 },
+const JSPECS: [JointSpec; 5] = [
+    JointSpec { break_f: 90000.0, break_t: 1850000.0, controllable: false, max_torque: 0.0, max_force: 0.0, max_speed: 0.0, k: 0.0, damp: 0.0 },
+    JointSpec { break_f: 80000.0, break_t: 1650000.0, controllable: true,  max_torque: 210000.0, max_force: 0.0, max_speed: 9.0, k: 0.0, damp: 0.0 },
+    JointSpec { break_f: 90000.0, break_t: 1850000.0, controllable: true,  max_torque: 0.0, max_force: 24000.0, max_speed: 155.0, k: 0.0, damp: 0.0 },
+    JointSpec { break_f: 80000.0, break_t: 1650000.0, controllable: true,  max_torque: 205000.0, max_force: 0.0, max_speed: 13.5, k: 155000.0, damp: 6500.0 },
+    JointSpec { break_f: 95000.0, break_t: 1950000.0, controllable: true,  max_torque: 260000.0, max_force: 0.0, max_speed: 9.0, k: 0.0, damp: 0.0 },
 ];
 
 #[derive(Clone)]
@@ -105,6 +106,7 @@ struct Body {
     regrab_cd: f64,
     impact_heat: f64,
     impact_peak: f64,
+    grounded: bool,
     lv: [[f64; 2]; 4],
     nv: usize,
     wv: [[f64; 2]; 4],
@@ -149,7 +151,7 @@ impl Body {
 
 #[derive(Clone)]
 struct Joint {
-    jtype: i32, // 0=fixed, 1=hinge, 2=piston, 3=spring, 4=clamp
+    jtype: i32, // 0=fixed, 1=hinge, 2=piston, 3=spring, 4=clamp, 5=servo
     a_idx: usize,
     b_idx: usize,
     side: i32,
@@ -162,7 +164,7 @@ struct Joint {
     k: f64, damp: f64,
     max_torque: f64, max_force: f64, max_speed: f64,
     break_f: f64, break_t: f64,
-    wear: f64, stress: f64, broken: bool, input: f64,
+    wear: f64, stress: f64, broken: bool, input: f64, target_input: f64,
     sum_jx: f64, sum_jy: f64, sum_jt: f64, j_mot: f64, j_lim: f64,
 }
 
@@ -198,6 +200,16 @@ struct BotState {
 pub struct Fight {
     pub tier: i32,
     pub solo: bool,
+    pub coin_mode: bool,
+    pub coin_rng: u32,
+    pub coin_x: f64,
+    pub coin_y: f64,
+    pub coins: i32,
+    pub coins_this_step: i32,
+    pub reached_top_step: bool,
+    pub upright_ticks: i32,
+    pub total_ticks: i32,
+    pub total_snaps_a: i32,
     pub script_b: i32, // -1 = neural act_b, 0..6 = built-in Rust scripted sparring bot
     pub tick: usize,
     pub t: f64,
@@ -231,7 +243,7 @@ fn make_static_box(x: f64, y: f64, w: f64, h: f64, a: f64, is_fulcrum: bool) -> 
         is_static: true, is_circle: false, is_boulder: false, is_plank: false, is_fulcrum, is_clamp: false,
         mat: 0, x, y, vx: 0.0, vy: 0.0, a, w: 0.0, m: 0.0, inv_m: 0.0, inv_i: 0.0,
         hw, hh, r: 0.0, mu: 1.25, e: 0.10, side: -1, tree_id: -1, detached: false,
-        clamped_joint: None, clamp_on: false, regrab_cd: 0.0, impact_heat: 0.0, impact_peak: 0.0,
+        clamped_joint: None, clamp_on: false, regrab_cd: 0.0, impact_heat: 0.0, impact_peak: 0.0, grounded: false,
         lv: make_box_lv(hw, hh), nv: 4, wv: [[0.0; 2]; 4], min_x: 0.0, max_x: 0.0, min_y: 0.0, max_y: 0.0,
     };
     b.compute_bounds();
@@ -245,7 +257,7 @@ fn make_boulder(x: f64, y: f64, r: f64) -> Body {
         is_static: false, is_circle: true, is_boulder: true, is_plank: false, is_fulcrum: false, is_clamp: false,
         mat: 1, x, y, vx: 0.0, vy: 0.0, a: 0.0, w: 0.0, m, inv_m: 1.0 / m, inv_i: 1.0 / inertia,
         hw: r, hh: r, r, mu: 0.65, e: 0.22, side: -1, tree_id: -2, detached: false,
-        clamped_joint: None, clamp_on: false, regrab_cd: 0.0, impact_heat: 0.0, impact_peak: 0.0,
+        clamped_joint: None, clamp_on: false, regrab_cd: 0.0, impact_heat: 0.0, impact_peak: 0.0, grounded: false,
         lv: [[0.0; 2]; 4], nv: 0, wv: [[0.0; 2]; 4], min_x: 0.0, max_x: 0.0, min_y: 0.0, max_y: 0.0,
     };
     b.compute_bounds();
@@ -273,9 +285,17 @@ fn empty_bot() -> BotState {
 }
 
 impl Fight {
-    pub fn new(build_a: &[CPartDef], build_b: &[CPartDef], tier: i32, solo: bool, script_b: i32, dx0: f64, ang0: f64, dx1: f64) -> Self {
+    pub fn new(build_a: &[CPartDef], build_b: &[CPartDef], tier: i32, solo_mode: i32, script_b: i32, dx0: f64, ang0: f64, dx1: f64) -> Self {
+        let solo = solo_mode != 0;
+        let coin_mode = solo_mode == 2;
+        let coin_seed = if coin_mode && script_b >= 0 { script_b as u32 } else { 7 };
+        let coin_rng = coin_seed.wrapping_mul(2654435761) ^ ((tier as u32).wrapping_mul(997).wrapping_add(17));
         let mut f = Fight {
-            tier, solo, script_b, tick: 0, t: 0.0, goo_y: H - 16.0, flood_at: 32.0, max_t: if solo { 14.0 } else { 60.0 },
+            tier, solo, coin_mode, coin_rng, coin_x: W * 0.5, coin_y: 280.0,
+            coins: 0, coins_this_step: 0, reached_top_step: false, upright_ticks: 0, total_ticks: 0, total_snaps_a: 0,
+            script_b: if coin_mode { -1 } else { script_b }, tick: 0, t: 0.0, goo_y: H - 16.0,
+            flood_at: if coin_mode { 9999.0 } else { 32.0 },
+            max_t: if coin_mode { 20.0 } else if solo { 14.0 } else { 60.0 },
             stage_edges: [95.0, W - 95.0], spawn_x: [250.0, W - 250.0],
             n_stage: 0, bodies: Vec::with_capacity(64), joints: Vec::with_capacity(64),
             bots: [empty_bot(), empty_bot()], next_debris_id: 1, done: false, winner: -1,
@@ -286,7 +306,6 @@ impl Fight {
         if !solo {
             f.spawn_bot(build_b, 1, dx1, 0.0);
         } else {
-            // Put a dummy unreachable off-stage bot for slot 1 when in solo locomotion warm-up
             let dummy = [CPartDef {
                 parent_idx: -1, shape: 0, mat: 0, joint: 0, carry_boulder: 0, has_limits: 0,
                 w: 32.0, h: 32.0, ax: 0.0, ay: 0.0, bx: 0.0, by: 0.0, angle_deg: 0.0, axis_deg: 0.0,
@@ -302,7 +321,41 @@ impl Fight {
             f.bodies[idx].y = -500.0;
             f.bodies[idx].compute_bounds();
         }
+        if coin_mode {
+            f.spawn_next_coin();
+        }
         f
+    }
+
+    fn next_coin_u32(&mut self) -> u32 {
+        self.coin_rng = self.coin_rng.wrapping_mul(1664525).wrapping_add(1013904223);
+        self.coin_rng
+    }
+
+    fn spawn_next_coin(&mut self) {
+        const S0: [f64; 6] = [155.0, 250.0, 345.0, 455.0, 550.0, 645.0];
+        const S1: [f64; 7] = [150.0, 255.0, 345.0, 400.0, 455.0, 545.0, 650.0];
+        const S2: [f64; 7] = [140.0, 255.0, 365.0, 400.0, 435.0, 545.0, 660.0];
+        const S3: [f64; 6] = [155.0, 260.0, 355.0, 445.0, 540.0, 645.0];
+        const S4: [f64; 6] = [195.0, 285.0, 365.0, 435.0, 515.0, 605.0];
+        const S5: [f64; 5] = [160.0, 250.0, 400.0, 550.0, 640.0];
+        const S6: [f64; 5] = [175.0, 275.0, 400.0, 525.0, 625.0];
+        let spots: &[f64] = match self.tier {
+            0 => &S0, 1 => &S1, 2 => &S2, 3 => &S3, 4 => &S4, 5 => &S5, _ => &S6,
+        };
+        let me_x = self.bodies[self.bots[0].core_idx].x;
+        let mut cands = [0.0_f64; 8];
+        let mut nc = 0usize;
+        for &sx in spots {
+            if (sx - me_x).abs() >= 150.0 {
+                cands[nc] = sx; nc += 1;
+            }
+        }
+        let r = self.next_coin_u32() as usize;
+        let cx = if nc > 0 { cands[r % nc] } else { spots[r % spots.len()] };
+        let sy = self.surface_y_at(cx);
+        self.coin_x = cx;
+        self.coin_y = sy.min(H - 60.0) - 28.0;
     }
 
     fn build_stage(&mut self, tier: i32) {
@@ -312,7 +365,7 @@ impl Fight {
             0 => {
                 self.bodies.push(make_static_box(W / 2.0, 348.0, 610.0, 56.0, 0.0, false));
                 self.stage_edges = [W / 2.0 - 305.0, W / 2.0 + 305.0];
-                self.spawn_x = [if self.solo { 180.0 } else { 255.0 }, W - 255.0];
+                self.spawn_x = [if self.solo && !self.coin_mode { 180.0 } else { 255.0 }, W - 255.0];
             }
             1 => {
                 self.bodies.push(make_static_box(W / 2.0, 355.0, 620.0, 50.0, 0.0, false));
@@ -350,7 +403,7 @@ impl Fight {
                     mat: 0, x: W / 2.0, y: 332.0, vx: 0.0, vy: 0.0, a: 0.0, w: 0.0,
                     m, inv_m: 1.0 / m, inv_i: 1.0 / inertia, hw: pw * 0.5, hh: ph * 0.5, r: 0.0,
                     mu: 1.30, e: 0.08, side: -1, tree_id: -3, detached: false,
-                    clamped_joint: None, clamp_on: false, regrab_cd: 0.0, impact_heat: 0.0, impact_peak: 0.0,
+                    clamped_joint: None, clamp_on: false, regrab_cd: 0.0, impact_heat: 0.0, impact_peak: 0.0, grounded: false,
                     lv: make_box_lv(pw * 0.5, ph * 0.5), nv: 4, wv: [[0.0; 2]; 4], min_x: 0.0, max_x: 0.0, min_y: 0.0, max_y: 0.0,
                 };
                 plank.compute_bounds();
@@ -392,7 +445,7 @@ impl Fight {
                         axis_x: 1.0, axis_y: 0.0, has_limits: true, min_a: -0.28, max_a: 0.28,
                         min_len: -24.0, max_len: 28.0, k: 680000.0, damp: 160000.0,
                         max_torque: 0.0, max_force: 0.0, max_speed: 0.0,
-                        break_f: 1e12, break_t: 1e12, wear: 0.0, stress: 0.0, broken: false, input: 0.0,
+                        break_f: 1e12, break_t: 1e12, wear: 0.0, stress: 0.0, broken: false, input: 0.0, target_input: 0.0,
                         sum_jx: 0.0, sum_jy: 0.0, sum_jt: 0.0, j_mot: 0.0, j_lim: 0.0,
                     });
                 }
@@ -440,7 +493,7 @@ impl Fight {
                 x: 0.0, y: 0.0, vx: 0.0, vy: 0.0, a: if def.parent_idx < 0 { wrap(init_angle) } else { 0.0 }, w: 0.0,
                 m, inv_m: 1.0 / m, inv_i: 1.0 / inertia, hw, hh, r: 0.0, mu: mat.mu, e: mat.e,
                 side: side as i32, tree_id, detached: false, clamped_joint: None, clamp_on: false,
-                regrab_cd: 0.0, impact_heat: 0.0, impact_peak: 0.0,
+                regrab_cd: 0.0, impact_heat: 0.0, impact_peak: 0.0, grounded: false,
                 lv, nv, wv: [[0.0; 2]; 4], min_x: 0.0, max_x: 0.0, min_y: 0.0, max_y: 0.0,
             };
 
@@ -457,8 +510,9 @@ impl Fight {
                 body.x = wax - (bax * c - bay * s);
                 body.y = way - (bax * s + bay * c);
 
-                let jtype = clamp(def.joint as f64, 0.0, 3.0) as i32;
-                let jspec = JSPECS[jtype as usize];
+                let jspec_idx = clamp(def.joint as f64, 0.0, 4.0) as usize;
+                let jtype = if jspec_idx == 4 { 5 } else { jspec_idx as i32 };
+                let jspec = JSPECS[jspec_idx];
                 let str_mult = MATS[parent.mat].strength.min(mat.strength) * (if def.strength > 0.0 { def.strength } else { 1.0 });
                 let axis_rad = def.axis_deg * PI / 180.0;
                 let (min_a, max_a) = if sg > 0.0 {
@@ -481,7 +535,7 @@ impl Fight {
                     max_force: (if def.force > 0.0 { def.force } else { 1.0 }) * jspec.max_force,
                     max_speed: (if def.speed > 0.0 { def.speed } else { 1.0 }) * jspec.max_speed,
                     break_f: jspec.break_f * str_mult, break_t: jspec.break_t * str_mult,
-                    wear: 0.0, stress: 0.0, broken: false, input: 0.0,
+                    wear: 0.0, stress: 0.0, broken: false, input: 0.0, target_input: 0.0,
                     sum_jx: 0.0, sum_jy: 0.0, sum_jt: 0.0, j_mot: 0.0, j_lim: 0.0,
                 });
                 joint_indices.push(jidx);
@@ -543,7 +597,7 @@ impl Fight {
             axis_x: 1.0, axis_y: 0.0, has_limits: false, min_a: 0.0, max_a: 0.0,
             min_len: 0.0, max_len: 0.0, k: 0.0, damp: 0.0,
             max_torque: 0.0, max_force: 0.0, max_speed: 0.0,
-            break_f: 48000.0, break_t: 1400000.0, wear: 0.0, stress: 0.0, broken: false, input: 0.0,
+            break_f: 48000.0, break_t: 1400000.0, wear: 0.0, stress: 0.0, broken: false, input: 0.0, target_input: 0.0,
             sum_jx: 0.0, sum_jy: 0.0, sum_jt: 0.0, j_mot: 0.0, j_lim: 0.0,
         });
         jidx
@@ -637,6 +691,7 @@ impl Fight {
             b.vy += GRAV * DT;
             b.vx *= 0.9992; b.vy *= 0.9992; b.w *= 0.997;
             b.impact_heat *= 0.96; b.impact_peak = 0.0;
+            b.grounded = false;
         }
         for ji in 0..self.joints.len() {
             if self.joints[ji].broken { continue; }
@@ -740,21 +795,27 @@ impl Fight {
             }
         }
 
-        // Localized impact heat
+        // Ground-contact sensors + localized impact heat
         for ct in &contacts {
             if ct.jn <= 0.0 { continue; }
             let (ai, bi) = (ct.a_idx, ct.b_idx);
+            if self.bodies[ai].is_static || self.bodies[ai].is_plank {
+                if !self.bodies[bi].is_static { self.bodies[bi].grounded = true; }
+            }
+            if self.bodies[bi].is_static || self.bodies[bi].is_plank {
+                if !self.bodies[ai].is_static { self.bodies[ai].grounded = true; }
+            }
             if self.bodies[ai].side == self.bodies[bi].side { continue; }
             let enemy_or_b = !self.bodies[ai].is_static && !self.bodies[bi].is_static;
-            let hard_g = (self.bodies[ai].is_static || self.bodies[bi].is_static) && ct.vn0 < -175.0;
+            let hard_g = (self.bodies[ai].is_static || self.bodies[bi].is_static) && ct.vn0 < -310.0;
             if !enemy_or_b && !hard_g { continue; }
-            if ct.jn > 35.0 {
+            if ct.jn > 55.0 {
                 if !self.bodies[ai].is_static {
-                    self.bodies[ai].impact_heat = (self.bodies[ai].impact_heat + ct.jn / 550.0).min(1.0);
+                    self.bodies[ai].impact_heat = (self.bodies[ai].impact_heat + ct.jn / 750.0).min(1.0);
                     if ct.jn > self.bodies[ai].impact_peak { self.bodies[ai].impact_peak = ct.jn; }
                 }
                 if !self.bodies[bi].is_static {
-                    self.bodies[bi].impact_heat = (self.bodies[bi].impact_heat + ct.jn / 550.0).min(1.0);
+                    self.bodies[bi].impact_heat = (self.bodies[bi].impact_heat + ct.jn / 750.0).min(1.0);
                     if ct.jn > self.bodies[bi].impact_peak { self.bodies[bi].impact_peak = ct.jn; }
                 }
             }
@@ -810,12 +871,12 @@ impl Fight {
                 let net_f = self.joints[ji].sum_jx.hypot(self.joints[ji].sum_jy) / DT;
                 let net_t = self.joints[ji].sum_jt.abs() / DT;
                 let load = (net_f / self.joints[ji].break_f).max(net_t / self.joints[ji].break_t);
-                let shocked = local_heat > 0.12 || (jtype == 4 && load > 1.45);
-                self.joints[ji].stress = (self.joints[ji].stress * 0.92).max(if shocked { load.min(1.5) } else { load * 0.15 });
-                let can_wear = shocked && (side < 0 || self.t - self.bots[side as usize].last_snap_t > 0.45);
-                if can_wear && load > 0.82 {
-                    let boost = if local_peak > 200.0 { 1.65 } else { 1.0 };
-                    let dw = ((load - 0.82) * 18.0 * boost * DT).min(0.10);
+                let shocked = local_heat > 0.18 || (jtype == 4 && load > 1.5);
+                self.joints[ji].stress = (self.joints[ji].stress * 0.92).max(if shocked { load.min(1.5) } else { load * 0.12 });
+                let can_wear = shocked && (side < 0 || self.t - self.bots[side as usize].last_snap_t > 0.55);
+                if can_wear && load > 1.15 {
+                    let boost = if local_peak > 260.0 { 1.5 } else { 1.0 };
+                    let dw = ((load - 1.15) * 7.0 * boost * DT).min(0.08);
                     self.joints[ji].wear = (self.joints[ji].wear + dw).min(1.0);
                 }
                 if self.joints[ji].wear >= 1.0 {
@@ -824,6 +885,7 @@ impl Fight {
                     if side >= 0 {
                         self.bots[side as usize].last_snap_t = self.t;
                         self.snaps_this_step[side as usize] += 1;
+                        if side == 0 { self.total_snaps_a += 1; }
                     }
                     if jtype == 4 { self.bodies[ai].clamped_joint = None; }
                 }
@@ -847,7 +909,12 @@ impl Fight {
             n_active += 1.0;
             self.bots[side].prev_act[i] = raw as f32;
             if !self.joints[ji].broken {
-                self.joints[ji].input = if self.joints[ji].jtype == 2 { raw } else { sg * raw };
+                let target = if self.joints[ji].jtype == 2 { raw } else { sg * raw };
+                if self.joints[ji].jtype == 5 {
+                    self.joints[ji].target_input = target;
+                } else {
+                    self.joints[ji].input = target;
+                }
             }
         }
         let nc = self.bots[side].clamp_bodies.len().min(MAX_CLAMPS);
@@ -1049,10 +1116,16 @@ impl Fight {
     pub fn step_frame(&mut self) {
         if self.done { return; }
         self.snaps_this_step = [0, 0];
+        self.coins_this_step = 0;
         self.tick += 1;
         let dt_frame = 1.0 / HZ;
         self.t = self.tick as f64 * dt_frame;
         if !self.solo && self.t > self.flood_at { self.goo_y -= 8.5 * dt_frame; }
+        for j in &mut self.joints {
+            if !j.broken && j.jtype == 5 {
+                j.input += 0.26 * (j.target_input - j.input);
+            }
+        }
         self.update_clamps();
         for _ in 0..SUBSTEPS { self.step_sub(); }
         for b in &mut self.bodies {
@@ -1075,9 +1148,39 @@ impl Fight {
             } else {
                 self.bots[side].still_t += dt_frame;
             }
-            if self.bots[side].still_t >= 8.0 {
+            if !self.coin_mode && self.bots[side].still_t >= 8.0 {
                 self.bots[side].alive = false;
             }
+        }
+        if self.coin_mode {
+            if self.bots[0].alive {
+                let ci = self.bots[0].core_idx;
+                let (cx, cy, ca) = (self.bodies[ci].x, self.bodies[ci].y, self.bodies[ci].a);
+                self.total_ticks += 1;
+                if ca.abs() < 0.65 { self.upright_ticks += 1; }
+                if self.tier == 2 && cx >= 315.0 && cx <= 485.0 && cy <= 285.0 {
+                    self.reached_top_step = true;
+                }
+                let mut hit = (cx - self.coin_x).hypot(cy - self.coin_y) < 42.0;
+                if !hit {
+                    for &bi in self.bots[0].body_indices.iter().skip(1) {
+                        let p = &self.bodies[bi];
+                        if !p.detached && (p.x - self.coin_x).hypot(p.y - self.coin_y) < 28.0 {
+                            hit = true; break;
+                        }
+                    }
+                }
+                if hit {
+                    self.coins += 1;
+                    self.coins_this_step += 1;
+                    self.spawn_next_coin();
+                }
+            }
+            if !self.bots[0].alive || self.t >= self.max_t {
+                self.done = true;
+                self.winner = if self.bots[0].alive { self.coins } else { -1 };
+            }
+            return;
         }
         if self.solo {
             if !self.bots[0].alive || self.t >= self.max_t {
@@ -1101,6 +1204,17 @@ impl Fight {
             .filter(|&&bi| !self.bodies[bi].detached)
             .map(|&bi| self.bodies[bi].m).sum();
         m / self.bots[side].init_mass
+    }
+
+    fn limb_grounded(&self, side: usize, b_idx: usize) -> f32 {
+        if self.bodies[b_idx].grounded { return 1.0; }
+        for &ji in &self.bots[side].joint_indices {
+            let ch = &self.joints[ji];
+            if !ch.broken && ch.a_idx == b_idx && ch.jtype == 0 && self.bodies[ch.b_idx].grounded {
+                return 1.0;
+            }
+        }
+        0.0
     }
 
     fn surface_y_at(&self, x: f64) -> f64 {
@@ -1163,6 +1277,15 @@ impl Fight {
             out[k] = (foe.still_t / 8.0) as f32; k += 1;
             out[k] = f_intact as f32; k += 1;
             out[k] = clamp(f_edge / 300.0, -1.0, 2.0) as f32; k += 1;
+        } else if self.coin_mode {
+            let cdx = (self.coin_x - c.x) * sg;
+            let cdy = self.coin_y - c.y;
+            let cdist = cdx.hypot(cdy);
+            out[k] = clamp(cdx / 300.0, -2.5, 2.5) as f32; k += 1;
+            out[k] = clamp(cdy / 160.0, -2.0, 2.0) as f32; k += 1;
+            out[k] = clamp(cdist / 300.0, 0.0, 3.0) as f32; k += 1;
+            out[k] = (if cdx > 8.0 { 1.0 } else if cdx < -8.0 { -1.0 } else { cdx / 8.0 }) as f32; k += 1;
+            k += 6;
         } else {
             k += 10;
         }
@@ -1189,7 +1312,7 @@ impl Fight {
                 let j = &self.joints[ji];
                 let a = &self.bodies[j.a_idx]; let b = &self.bodies[j.b_idx];
                 out[k] = 1.0; k += 1;
-                out[k] = if j.jtype == 1 { 0.33 } else if j.jtype == 2 { 0.67 } else { 1.0 }; k += 1;
+                out[k] = if j.jtype == 1 { 0.25 } else if j.jtype == 2 { 0.50 } else if j.jtype == 3 { 0.75 } else { 1.0 }; k += 1;
                 if j.jtype == 2 {
                     let (sa, ca) = a.a.sin_cos();
                     let ux = j.axis_x * ca - j.axis_y * sa;
@@ -1203,7 +1326,7 @@ impl Fight {
                     out[k] = (((b.w - a.w) * sg) / 12.0) as f32; k += 1;
                 }
                 out[k] = j.wear as f32; k += 1;
-                out[k] = if j.broken { 1.0 } else { 0.0 }; k += 1;
+                out[k] = if j.broken { -1.0 } else { self.limb_grounded(side, j.b_idx) }; k += 1;
                 out[k] = clamp(((b.x - c.x) * sg) / 100.0, -2.0, 2.0) as f32; k += 1;
                 out[k] = clamp((b.y - c.y) / 100.0, -2.0, 2.0) as f32; k += 1;
             } else {
@@ -1514,7 +1637,20 @@ fn solve_joint_vel(j: &mut Joint, bodies: &mut [Body]) {
             j.sum_jt += j_ang;
         } else {
             let u = clamp(j.input, -1.0, 1.0);
-            if !det_a && !det_b && u != 0.0 {
+            if j.jtype == 5 {
+                if !det_a && !det_b {
+                    let lo = if j.has_limits { j.min_a } else { -PI * 0.5 };
+                    let hi = if j.has_limits { j.max_a } else { PI * 0.5 };
+                    let target_a = 0.5 * (lo + hi) + u * 0.5 * (hi - lo);
+                    let err = wrap(target_a - rel);
+                    let target_w = clamp(err * 14.0, -j.max_speed, j.max_speed);
+                    let max_imp = j.max_torque * DT;
+                    let old = j.j_mot;
+                    j.j_mot = clamp(old + (target_w - (bodies[bi].w - bodies[ai].w)) / k_ang, -max_imp, max_imp);
+                    let djm = j.j_mot - old;
+                    bodies[ai].w -= djm * inv_ia; bodies[bi].w += djm * inv_ib;
+                }
+            } else if !det_a && !det_b && u != 0.0 {
                 let max_imp = u.abs() * j.max_torque * DT;
                 let old = j.j_mot;
                 j.j_mot = clamp(old + (u * j.max_speed - (bodies[bi].w - bodies[ai].w)) / k_ang, -max_imp, max_imp);
@@ -1552,27 +1688,27 @@ fn solve_joint_pos(j: &Joint, bodies: &mut [Body]) {
         let px = -uy; let py = ux;
         let dx = pbx - pax; let dy = pby - pay;
         if inv_sum > 1e-12 {
-            let s = clamp(dx * px + dy * py, -4.0, 4.0) * 0.55 / inv_sum;
+            let s = clamp(dx * px + dy * py, -4.0, 4.0) * 0.65 / inv_sum;
             bodies[ai].x += px * s * inv_ma; bodies[ai].y += py * s * inv_ma;
             bodies[bi].x -= px * s * inv_mb; bodies[bi].y -= py * s * inv_mb;
             let ax_pos = dx * ux + dy * uy;
             let ax_err = if ax_pos < j.min_len { ax_pos - j.min_len } else if ax_pos > j.max_len { ax_pos - j.max_len } else { 0.0 };
             if ax_err != 0.0 {
-                let su = clamp(ax_err, -4.0, 4.0) * 0.5 / inv_sum;
+                let su = clamp(ax_err, -4.0, 4.0) * 0.6 / inv_sum;
                 bodies[ai].x += ux * su * inv_ma; bodies[ai].y += uy * su * inv_ma;
                 bodies[bi].x -= ux * su * inv_mb; bodies[bi].y -= uy * su * inv_mb;
             }
         }
         let k_ang = inv_ia + inv_ib;
         if k_ang > 1e-12 {
-            let a_err = clamp(wrap((bodies[bi].a - bodies[ai].a) - j.ref_angle), -0.25, 0.25) * 0.55;
+            let a_err = clamp(wrap((bodies[bi].a - bodies[ai].a) - j.ref_angle), -0.25, 0.25) * 0.65;
             bodies[ai].a = wrap(bodies[ai].a + a_err * inv_ia / k_ang);
             bodies[bi].a = wrap(bodies[bi].a - a_err * inv_ib / k_ang);
         }
         return;
     }
 
-    let gain = if j.jtype == 4 { 0.35 } else { 0.65 };
+    let gain = if j.jtype == 4 { 0.35 } else { 0.78 };
     let dx = clamp(pbx - pax, -6.0, 6.0) * gain;
     let dy = clamp(pby - pay, -6.0, 6.0) * gain;
     if inv_sum > 1e-12 {
@@ -1593,13 +1729,13 @@ fn solve_joint_pos(j: &Joint, bodies: &mut [Body]) {
     if k_ang > 1e-12 {
         let rel = wrap((bodies[bi].a - bodies[ai].a) - j.ref_angle);
         if j.jtype == 0 || j.jtype == 4 {
-            let a_err = clamp(rel, -0.25, 0.25) * (if j.jtype == 4 { 0.3 } else { 0.6 });
+            let a_err = clamp(rel, -0.25, 0.25) * (if j.jtype == 4 { 0.3 } else { 0.75 });
             bodies[ai].a = wrap(bodies[ai].a + a_err * inv_ia / k_ang);
             bodies[bi].a = wrap(bodies[bi].a - a_err * inv_ib / k_ang);
         } else if j.has_limits {
             let a_err = if rel < j.min_a { rel - j.min_a } else if rel > j.max_a { rel - j.max_a } else { 0.0 };
             if a_err != 0.0 {
-                let c = clamp(a_err, -0.25, 0.25) * 0.5;
+                let c = clamp(a_err, -0.25, 0.25) * 0.65;
                 bodies[ai].a = wrap(bodies[ai].a + c * inv_ia / k_ang);
                 bodies[bi].a = wrap(bodies[bi].a - c * inv_ib / k_ang);
             }
@@ -1665,21 +1801,41 @@ pub unsafe extern "C" fn bb_env_reset(
     let i = env_idx as usize;
     let ba = &env.builds[build_a as usize];
     let bb = &env.builds[build_b as usize];
-    let f = Fight::new(ba, bb, tier, solo != 0, script_b, dx0 as f64, ang0 as f64, dx1 as f64);
+    let f = Fight::new(ba, bb, tier, solo, script_b, dx0 as f64, ang0 as f64, dx1 as f64);
     let x0 = f.bodies[f.bots[0].core_idx].x;
+    let y0 = f.bodies[f.bots[0].core_idx].y;
     let x1 = f.bodies[f.bots[1].core_idx].x;
+    let init_dist = if f.coin_mode { (f.coin_x - x0).hypot(f.coin_y - y0) } else { (x1 - x0).abs() };
     if i >= env.fights.len() {
         env.fights.resize_with(i + 1, || f.clone());
     } else {
         env.fights[i] = f;
     }
     env.prev_x[i] = [x0, x1];
-    env.prev_dist[i] = (x1 - x0).abs();
+    env.prev_dist[i] = init_dist;
     if !obs_a_out.is_null() {
         env.fights[i].write_obs(0, std::slice::from_raw_parts_mut(obs_a_out, OBS_DIM));
     }
     if !obs_b_out.is_null() {
         env.fights[i].write_obs(1, std::slice::from_raw_parts_mut(obs_b_out, OBS_DIM));
+    }
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn bb_env_coin_stats(
+    ptr: *mut VecEnv,
+    out_stats: *mut f32, // n_envs * 5: [coins, upright_frac, snaps, reached_top, alive]
+) {
+    let env = &*ptr;
+    let n = env.fights.len();
+    let out = std::slice::from_raw_parts_mut(out_stats, n * 5);
+    for (i, f) in env.fights.iter().enumerate() {
+        let base = i * 5;
+        out[base] = f.coins as f32;
+        out[base + 1] = if f.total_ticks > 0 { f.upright_ticks as f32 / f.total_ticks as f32 } else { 1.0 };
+        out[base + 2] = f.total_snaps_a as f32;
+        out[base + 3] = if f.reached_top_step { 1.0 } else { 0.0 };
+        out[base + 4] = if f.bots[0].alive { 1.0 } else { 0.0 };
     }
 }
 
@@ -1771,24 +1927,53 @@ pub unsafe extern "C" fn bb_env_step_batch(
                     } else {
                         f.set_action(1, &ab_ch[j * ACT_DIM..(j + 1) * ACT_DIM])
                     };
-                    let mut snaps_a = 0; let mut snaps_b = 0;
+                    let mut snaps_a = 0; let mut snaps_b = 0; let mut coins_got = 0;
                     for _ in 0..DECIDE_EVERY {
                         if !f.done {
                             f.step_frame();
                             snaps_a += f.snaps_this_step[0];
                             snaps_b += f.snaps_this_step[1];
+                            coins_got += f.coins_this_step;
                         }
                     }
                     let c0 = &f.bodies[f.bots[0].core_idx];
                     let c1 = &f.bodies[f.bots[1].core_idx];
-                    let (x0, a0, w0, vx0) = (c0.x, c0.a, c0.w, c0.vx);
+                    let (x0, y0, a0, w0, vx0) = (c0.x, c0.y, c0.a, c0.w, c0.vx);
                     let (x1, a1, w1, vx1) = (c1.x, c1.a, c1.w, c1.vx);
                     let turtle0 = a0.abs() > 1.25 && w0.abs() < 1.2 && vx0.abs() < 22.0;
                     let turtle1 = a1.abs() > 1.25 && w1.abs() < 1.2 && vx1.abs() < 22.0;
                     let mut r0 = 0.0_f64;
                     let mut r1 = 0.0_f64;
-                    if f.solo {
-                        // Stage A solo locomotion + self-righting: fast smooth crossing, never turtle!
+                    if f.coin_mode {
+                        // Stage 1 Coin-Course Locomotion: bold, upright walking, step-climbing, left/right navigation!
+                        // Gate positive coin & approach rewards by uprightness so bipeds never cheat by belly/face-crawling!
+                        let cos_a = a0.cos();
+                        let up_mult = clamp((cos_a - 0.65) / 0.35, 0.0, 1.0);
+                        let cur_dist = (f.coin_x - x0).hypot(f.coin_y - y0);
+                        if coins_got > 0 {
+                            r0 += (0.5 + 8.0 * up_mult) * coins_got as f64;
+                        } else {
+                            let prog = clamp(pd_ch[j] - cur_dist, -30.0, 30.0);
+                            if prog > 0.0 {
+                                r0 += prog * 0.095 * up_mult;
+                            } else {
+                                r0 += prog * 0.045;
+                            }
+                        }
+                        pd_ch[j] = cur_dist;
+                        // Stay proudly upright (gentle standing bonus, strong tilt/crawl penalty)
+                        if a0.abs() < 0.45 {
+                            r0 += 0.008 * cos_a;
+                        } else if a0.abs() > 0.65 {
+                            r0 -= 0.065 * (1.0 - cos_a);
+                        }
+                        if f.bots[0].still_t > 0.9 { r0 -= 0.025; }
+                        // Gentle anti-jitter + zero self-snaps + strong stay-on-stage incentive
+                        r0 -= jerk_a * 0.003;
+                        if snaps_a > 0 { r0 -= 3.0 * snaps_a as f64; }
+                        if !f.bots[0].alive { r0 -= 14.0; }
+                    } else if f.solo {
+                        // Legacy solo locomotion
                         let dx = x0 - px_ch[j][0];
                         r0 += dx * 0.035 - jerk_a * 0.00025;
                         if x0 > f.stage_edges[1] - 80.0 { r0 += 0.08; }
@@ -1797,7 +1982,7 @@ pub unsafe extern "C" fn bb_env_step_batch(
                         else if f.bots[0].still_t > 2.0 { r0 -= 0.006; }
                         if !f.bots[0].alive { r0 -= 2.5; }
                     } else {
-                        // Combat reward: decisive win/KO (+4/+1.2) + always-on joint snaps + edge push + flipping enemy!
+                        // Combat reward
                         let dist = (x1 - x0).abs();
                         let d_close = (pd_ch[j] - dist) * 0.0040;
                         let push_edge = ((x1 - px_ch[j][1]) + (x0 - px_ch[j][0])) * 0.0045;

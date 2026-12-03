@@ -16,8 +16,8 @@ export const W = 800, H = 450, HZ = 60, SUBSTEPS = 4, DT = 1 / (HZ * SUBSTEPS), 
 export const DECIDE_EVERY = 3; // 20 Hz control decisions for responsive raw-force swings & walks
 export const MAX_PARTS = 24, MAX_WEIGHT = 260;
 const TAU = Math.PI * 2;
-const ITER = 12;     // sequential impulse velocity iterations per substep
-const POS_ITER = 4;  // direct positional projection iterations (adds zero fake velocity!)
+const ITER = 16;     // sequential impulse velocity iterations per substep
+const POS_ITER = 8;  // direct positional projection iterations (crisp, non-floppy joints!)
 
 export function wrap(a) { while (a > Math.PI) a -= TAU; while (a < -Math.PI) a += TAU; return a; }
 export const clamp = (v, lo, hi) => v < lo ? lo : v > hi ? hi : v;
@@ -38,12 +38,13 @@ export const MATERIALS = {
   rubber: { density: 0.0115, mu: 2.60, e: 0.28, strength: 0.95, label: 'Grippy Rubber Pad' },
 };
 
-// Joint specs — grounded tabletop mechanical forces & break thresholds (velocity-capped inside SI loop)
+// Joint specs — sturdy bolted/taped contraption joints + smooth pose-tracking muscle servos
 export const JOINT_TYPES = {
-  fixed:  { breakF: 36000, breakT: 740000, controllable: false },
-  hinge:  { breakF: 32000, breakT: 660000, controllable: true, maxTorque: 210000, maxSpeed: 9.0 },
-  piston: { breakF: 36000, breakT: 740000, controllable: true, maxForce: 24000, maxSpeed: 155 },
-  spring: { breakF: 32000, breakT: 660000, controllable: true, maxTorque: 205000, maxSpeed: 13.5, k: 155000, damp: 6500 },
+  fixed:  { breakF: 90000, breakT: 1850000, controllable: false },
+  hinge:  { breakF: 80000, breakT: 1650000, controllable: true, maxTorque: 210000, maxSpeed: 9.0 },
+  piston: { breakF: 90000, breakT: 1850000, controllable: true, maxForce: 24000, maxSpeed: 155 },
+  spring: { breakF: 80000, breakT: 1650000, controllable: true, maxTorque: 205000, maxSpeed: 13.5, k: 155000, damp: 6500 },
+  servo:  { breakF: 95000, breakT: 1950000, controllable: true, maxTorque: 260000, maxSpeed: 9.0 },
 };
 
 export const STAGE_TIERS = [
@@ -724,9 +725,22 @@ function solveJointVel(j) {
       A.w -= jAng * A.invI; B.w += jAng * B.invI;
       j.sumJt += jAng;
     } else {
-      // Motorized hinge or spring solved INSIDE SI loop!
+      // Motorized hinge, spring, or smooth pose-tracking servo solved INSIDE SI loop!
       const u = clamp(j.input || 0, -1, 1);
-      if (!A.detached && !B.detached && u !== 0) {
+      if (j.type === 'servo') {
+        if (!A.detached && !B.detached) {
+          const lo = j.minA != null ? j.minA : -Math.PI * 0.5;
+          const hi = j.maxA != null ? j.maxA : Math.PI * 0.5;
+          const targetA = 0.5 * (lo + hi) + u * 0.5 * (hi - lo);
+          const err = wrap(targetA - rel);
+          const targetW = clamp(err * 14.0, -j.maxSpeed, j.maxSpeed);
+          const maxImp = j.maxTorque * DT;
+          const old = j.jMot;
+          j.jMot = clamp(old + (targetW - (B.w - A.w)) / kAng, -maxImp, maxImp);
+          const djm = j.jMot - old;
+          A.w -= djm * A.invI; B.w += djm * B.invI;
+        }
+      } else if (!A.detached && !B.detached && u !== 0) {
         const targetW = u * j.maxSpeed;
         const maxImp = Math.abs(u) * j.maxTorque * DT;
         const old = j.jMot;
@@ -784,7 +798,7 @@ function solvePositions(f, contacts) {
       const ux = j.axisX * ca - j.axisY * sa, uy = j.axisX * sa + j.axisY * ca;
       const px = -uy, py = ux;
       const dx = pbx - pax, dy = pby - pay;
-      const perpErr = clamp(dx * px + dy * py, -4, 4) * 0.55;
+      const perpErr = clamp(dx * px + dy * py, -4, 4) * 0.65;
       if (invSum > 1e-12) {
         const s = perpErr / invSum;
         A.x += px * s * A.invM; A.y += py * s * A.invM;
@@ -795,21 +809,21 @@ function solvePositions(f, contacts) {
       if (axPos < j.minLen) axErr = axPos - j.minLen;
       else if (axPos > j.maxLen) axErr = axPos - j.maxLen;
       if (axErr !== 0 && invSum > 1e-12) {
-        const s = clamp(axErr, -4, 4) * 0.5 / invSum;
+        const s = clamp(axErr, -4, 4) * 0.6 / invSum;
         A.x += ux * s * A.invM; A.y += uy * s * A.invM;
         B.x -= ux * s * B.invM; B.y -= uy * s * B.invM;
       }
       const kAng = A.invI + B.invI;
       if (kAng > 1e-12) {
-        const aErr = clamp(wrap((B.a - A.a) - j.refAngle), -0.25, 0.25) * 0.55;
+        const aErr = clamp(wrap((B.a - A.a) - j.refAngle), -0.25, 0.25) * 0.65;
         A.a = wrap(A.a + aErr * A.invI / kAng);
         B.a = wrap(B.a - aErr * B.invI / kAng);
       }
       continue;
     }
 
-    const dx = clamp(pbx - pax, -6, 6) * (j.type === 'clamp' ? 0.35 : 0.65);
-    const dy = clamp(pby - pay, -6, 6) * (j.type === 'clamp' ? 0.35 : 0.65);
+    const dx = clamp(pbx - pax, -6, 6) * (j.type === 'clamp' ? 0.35 : 0.78);
+    const dy = clamp(pby - pay, -6, 6) * (j.type === 'clamp' ? 0.35 : 0.78);
     if (invSum > 1e-12) {
       const raX = pax - A.x, raY = pay - A.y, rbX = pbx - B.x, rbY = pby - B.y;
       const k11 = A.invM + B.invM + raY * raY * A.invI + rbY * rbY * B.invI;
@@ -827,7 +841,7 @@ function solvePositions(f, contacts) {
     if (kAng > 1e-12) {
       const rel = wrap((B.a - A.a) - j.refAngle);
       if (j.type === 'fixed' || j.type === 'clamp') {
-        const aErr = clamp(rel, -0.25, 0.25) * (j.type === 'clamp' ? 0.3 : 0.6);
+        const aErr = clamp(rel, -0.25, 0.25) * (j.type === 'clamp' ? 0.3 : 0.75);
         A.a = wrap(A.a + aErr * A.invI / kAng);
         B.a = wrap(B.a - aErr * B.invI / kAng);
       } else if (j.minA != null && j.maxA != null) {
@@ -835,7 +849,7 @@ function solvePositions(f, contacts) {
         if (rel < j.minA) aErr = rel - j.minA;
         else if (rel > j.maxA) aErr = rel - j.maxA;
         if (aErr !== 0) {
-          const c = clamp(aErr, -0.25, 0.25) * 0.5;
+          const c = clamp(aErr, -0.25, 0.25) * 0.65;
           A.a = wrap(A.a + c * A.invI / kAng);
           B.a = wrap(B.a - c * B.invI / kAng);
         }
@@ -851,6 +865,7 @@ function stepSub(f) {
     b.vx *= 0.9992; b.vy *= 0.9992; b.w *= 0.997;
     b.impactHeat *= 0.96;
     b.impactPeak = 0;
+    b.grounded = 0;
   }
 
   // Spring passive restoring torque (gentle, clamped so springs feel springy, never explosive)
@@ -894,16 +909,19 @@ function stepSub(f) {
     for (let ji = 0; ji < f.joints.length; ji++) solveJointVel(f.joints[ji]);
   }
 
-  // Record localized impact heat ONLY on the specific bodies struck by enemy/boulder/hard slam
+  // Record foot ground-contact sensors + localized impact heat ONLY on genuinely hard hits
   for (let c = 0; c < contacts.length; c++) {
     const [A, B, ct] = contacts[c];
-    if (ct.jn <= 0 || A.side === B.side) continue;
+    if (ct.jn <= 0) continue;
+    if (A.static || A.kind === 'plank') { if (!B.static) B.grounded = 1; }
+    if (B.static || B.kind === 'plank') { if (!A.static) A.grounded = 1; }
+    if (A.side === B.side) continue;
     const isEnemyOrBoulder = !A.static && !B.static;
-    const hardGroundSlam = (A.static || B.static) && ct.vn0 < -175;
+    const hardGroundSlam = (A.static || B.static) && ct.vn0 < -310;
     if (!isEnemyOrBoulder && !hardGroundSlam) continue;
     const imp = ct.jn;
-    if (!A.static && imp > 35) { A.impactHeat = Math.min(1, A.impactHeat + imp / 550); A.impactPeak = Math.max(A.impactPeak, imp); }
-    if (!B.static && imp > 35) { B.impactHeat = Math.min(1, B.impactHeat + imp / 550); B.impactPeak = Math.max(B.impactPeak, imp); }
+    if (!A.static && imp > 55) { A.impactHeat = Math.min(1, A.impactHeat + imp / 750); A.impactPeak = Math.max(A.impactPeak, imp); }
+    if (!B.static && imp > 55) { B.impactHeat = Math.min(1, B.impactHeat + imp / 750); B.impactPeak = Math.max(B.impactPeak, imp); }
   }
 
   // Integrate positions with soft velocity safety limits (keeps tabletop speeds physically grounded)
@@ -918,12 +936,11 @@ function stepSub(f) {
   // Direct positional projection (rock-solid joints & zero-explosion overlap separation!)
   for (let pi = 0; pi < POS_ITER; pi++) solvePositions(f, contacts);
 
-  // Physical joint stress & mechanical-fuse breakage (dramatic single-limb snaps, NEVER confetti!)
+  // Physical joint stress & mechanical-fuse breakage (only breaks under real heavy punishment!)
   if (f.t > 0.8) {
     let snapped = false;
     for (const j of f.joints) {
       if (j.broken) continue;
-      // Physical clamp slip: if pulled > 16px away, the clothespin jaws slip off cleanly!
       if (j.type === 'clamp') {
         const [pax, pay] = toWorld(j.A, j.ax, j.ay), [pbx, pby] = toWorld(j.B, j.bx, j.by);
         if (Math.hypot(pbx - pax, pby - pay) > 16) {
@@ -933,21 +950,19 @@ function stepSub(f) {
         }
       }
       const bot = j.side >= 0 ? f.bots[j.side] : null;
-      // Only accumulate breakage wear on joints directly touching a recently struck part!
       const localHeat = Math.max(j.A.impactHeat || 0, j.B.impactHeat || 0);
       const localPeak = Math.max(j.A.impactPeak || 0, j.B.impactPeak || 0);
       const netF = Math.hypot(j.sumJx, j.sumJy) / DT;
       const netT = Math.abs(j.sumJt) / DT;
       const load = Math.max(netF / j.breakF, netT / j.breakT);
 
-      const shocked = (localHeat > 0.12) || (j.type === 'clamp' && load > 1.45);
-      j.stress = Math.max(j.stress * 0.92, shocked ? Math.min(1.5, load) : load * 0.15);
+      const shocked = (localHeat > 0.18) || (j.type === 'clamp' && load > 1.5);
+      j.stress = Math.max(j.stress * 0.92, shocked ? Math.min(1.5, load) : load * 0.12);
 
-      // Mechanical fuse: after a limb snaps on this bot, brief 0.45s load-relief prevents confetti explosions!
-      const canWear = shocked && (!bot || (f.t - bot.lastSnapT > 0.45));
-      if (canWear && load > 0.82) {
-        const impactBoost = localPeak > 200 ? 1.65 : 1.0;
-        const dw = Math.min(0.10, (load - 0.82) * 18.0 * impactBoost * DT);
+      const canWear = shocked && (!bot || (f.t - bot.lastSnapT > 0.55));
+      if (canWear && load > 1.15) {
+        const impactBoost = localPeak > 260 ? 1.5 : 1.0;
+        const dw = Math.min(0.08, (load - 1.15) * 7.0 * impactBoost * DT);
         j.wear = Math.min(1.0, j.wear + dw);
       }
 
@@ -1010,40 +1025,99 @@ function updateClamps(f) {
   }
 }
 
+export function surfaceYAt(f, x) {
+  let best = H + 60;
+  for (const s of f.stage) {
+    if (x >= s.minX && x <= s.maxX) {
+      const dy = Math.tan(s.a) * (x - s.x);
+      const topY = s.y + dy - s.hh / Math.max(0.5, Math.cos(s.a));
+      if (topY < best) best = topY;
+    }
+  }
+  for (const b of f.bodies) {
+    if (b.kind === 'plank' && x >= b.minX && x <= b.maxX) {
+      const dy = Math.tan(b.a) * (x - b.x);
+      const topY = b.y + dy - b.hh / Math.max(0.5, Math.cos(b.a));
+      if (topY < best) best = topY;
+    }
+  }
+  return best;
+}
+
+const COIN_SPOTS = [
+  [155, 250, 345, 455, 550, 645],                 // Tier 0 · Sumo Table
+  [150, 255, 345, 400, 455, 545, 650],            // Tier 1 · Rolling Ridge
+  [140, 255, 365, 400, 435, 545, 660],            // Tier 2 · Stepped Arena (3 spots on top step2!)
+  [155, 260, 355, 445, 540, 645],                 // Tier 3 · Boulder Yard
+  [195, 285, 365, 435, 515, 605],                 // Tier 4 · Seesaw Bridge
+  [160, 250, 400, 550, 640],                      // Tier 5 · Twin Islands
+  [175, 275, 400, 525, 625],                      // Tier 6 · Crater Bowl
+];
+
+function nextCoinU32(f) {
+  f.coinRng = (Math.imul(f.coinRng, 1664525) + 1013904223) >>> 0;
+  return f.coinRng;
+}
+
+export function spawnNextCoin(f, manualX = null) {
+  const spots = COIN_SPOTS[f.tier] || COIN_SPOTS[0];
+  let cx;
+  if (manualX != null) {
+    cx = clamp(manualX, f.stageEdges[0] + 32, f.stageEdges[1] - 32);
+  } else {
+    const meX = f.bots[0]?.core?.x ?? 250;
+    const cands = spots.filter(sx => Math.abs(sx - meX) >= 150);
+    const pool = cands.length ? cands : spots;
+    cx = pool[nextCoinU32(f) % pool.length];
+  }
+  const sy = surfaceYAt(f, cx);
+  f.coinX = cx;
+  f.coinY = Math.min(sy, H - 60) - 28;
+}
+
 export function createFight(A, B, seed, opts = {}) {
+  const coinMode = !!opts.coinMode;
   const f = {
     seed, r: rng(seed), tick: 0, t: 0,
     tier: opts.tier ?? 0,
-    gooY: H - 16, floodAt: opts.floodAt ?? 32, maxT: opts.maxT ?? 60,
+    coinMode,
+    coinRng: ((seed * 2654435761) ^ ((opts.tier ?? 0) * 997 + 17)) >>> 0,
+    coinX: W / 2, coinY: 280, coins: 0, reachedTopStep: false,
+    gooY: H - 16, floodAt: coinMode ? 9999 : (opts.floodAt ?? 32), maxT: opts.maxT ?? 60,
     stage: [], bodies: [], joints: [], bots: [], events: [],
     nextDebrisId: 1, sparkCd: 0, result: null,
   };
   buildStage(f, f.tier);
-  f.bots.push(spawnBot(f, A, 0), spawnBot(f, B, 1));
+  if (coinMode) {
+    f.bots.push(spawnBot(f, A, 0));
+    spawnNextCoin(f);
+  } else {
+    f.bots.push(spawnBot(f, A, 0), spawnBot(f, B, 1));
+  }
   return f;
 }
 
 export function observe(f, side) {
-  const me = f.bots[side], foe = f.bots[1 - side];
+  const me = f.bots[side], foe = f.bots[1 - side] || me;
   const view = b => ({
     side: b.side, x: b.core.x, y: b.core.y, vx: b.core.vx, vy: b.core.vy, a: b.core.a, w: b.core.w,
     stillT: b.stillT,
     intactFrac: b.bodies.filter(p => !p.detached).reduce((s, p) => s + p.m, 0) / b.initMass,
     parts: Object.fromEntries(b.bodies.map(p => [p.id, {
-      x: p.x, y: p.y, vx: p.vx, vy: p.vy, a: p.a, w: p.w, detached: p.detached,
+      x: p.x, y: p.y, vx: p.vx, vy: p.vy, a: p.a, w: p.w, detached: p.detached, grounded: !!p.grounded,
       holding: !!(p.clampedJoint && !p.clampedJoint.broken),
       holdingEnemy: !!(p.clampedJoint && !p.clampedJoint.broken && !p.clampedJoint.B.static),
     }])),
     joints: Object.fromEntries(b.joints.map(j => [j.id, { broken: j.broken, wear: j.wear, relA: wrap((j.B.a - j.A.a) - j.refAngle), relW: j.B.w - j.A.w }])),
   });
   const loose = f.bodies.filter(b => b.side < 0 || b.detached).map(b => ({ id: b.id, x: b.x, y: b.y, vx: b.vx, vy: b.vy, r: b.r || b.hw }));
-  return [view(me), view(foe), { t: f.t, gooY: f.gooY, edges: f.stageEdges, tier: f.tier, loose }];
+  return [view(me), view(foe), { t: f.t, gooY: f.gooY, edges: f.stageEdges, tier: f.tier, loose, coinX: f.coinX, coinY: f.coinY, coinMode: f.coinMode }];
 }
 
 export function decide(f, bots) {
-  for (let s = 0; s < 2; s++) {
+  for (let s = 0; s < f.bots.length; s++) {
     const b = f.bots[s];
-    if (!b.alive || !bots[s].program) continue;
+    if (!b.alive || !bots[s]?.program) continue;
     try {
       const [me, foe, world] = observe(f, s);
       b.act = bots[s].program(me, foe, world, b.mem) || {};
@@ -1066,7 +1140,9 @@ export function step(f) {
     for (const j of bot.joints) {
       if (j.broken || !JOINT_TYPES[j.type]?.controllable) continue;
       const raw = motors[j.id];
-      j.input = Number.isFinite(raw) ? (j.type === 'piston' ? raw : sg * raw) : 0;
+      const target = Number.isFinite(raw) ? clamp(j.type === 'piston' ? raw : sg * raw, -1, 1) : 0;
+      if (j.type === 'servo') j.input += 0.26 * (target - j.input);
+      else j.input = target;
     }
   }
   updateClamps(f);
@@ -1089,11 +1165,37 @@ export function step(f) {
     const moved = Math.hypot(c.x - bot.anchorX, c.y - bot.anchorY);
     if (moved > 18) { bot.anchorX = c.x; bot.anchorY = c.y; bot.stillT = 0; }
     else { bot.stillT += dtFrame; }
-    if (bot.stillT >= 8.0) {
+    if (!f.coinMode && bot.stillT >= 8.0) {
       bot.alive = false;
       bot.cause = 'immobilized (8s count-out)';
       f.events.push({ e: 'ko', x: c.x, y: c.y });
     }
+  }
+
+  if (f.coinMode) {
+    const a = f.bots[0];
+    if (a.alive) {
+      const c = a.core;
+      if (f.tier === 2 && c.x >= 315 && c.x <= 485 && c.y <= 285) f.reachedTopStep = true;
+      let hit = Math.hypot(c.x - f.coinX, c.y - f.coinY) < 42;
+      if (!hit) {
+        for (let i = 1; i < a.bodies.length; i++) {
+          const p = a.bodies[i];
+          if (!p.detached && Math.hypot(p.x - f.coinX, p.y - f.coinY) < 28) { hit = true; break; }
+        }
+      }
+      if (hit) {
+        f.coins++;
+        f.events.push({ e: 'coin', x: f.coinX, y: f.coinY, n: f.coins });
+        spawnNextCoin(f);
+      }
+    }
+    if (!a.alive) {
+      f.result = { winner: -1, reason: a.cause, t: f.t, coins: f.coins };
+    } else if (f.t >= f.maxT) {
+      f.result = { winner: 0, reason: `${f.coins} coins collected`, t: f.t, coins: f.coins };
+    }
+    return f.result;
   }
 
   const [a, b] = f.bots;
@@ -1111,7 +1213,7 @@ export function step(f) {
 }
 
 export function runFight(A, B, seed, opts = {}) {
-  const f = createFight(A, B, seed, opts), bots = [A, B];
+  const f = createFight(A, B, seed, opts), bots = opts.coinMode ? [A] : [A, B];
   while (!f.result) {
     if (f.tick % DECIDE_EVERY === 0) decide(f, bots);
     step(f);

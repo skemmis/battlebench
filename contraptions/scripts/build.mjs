@@ -23,46 +23,53 @@ if (existsSync(trainedDir)) {
 const js =
   'globalThis.__ART = ' + JSON.stringify(art) + ';\n' +
   'globalThis.__POLICIES = ' + JSON.stringify(policies) + ';\n' +
-  ['sim', 'rlobs', 'rlnet', 'bots', 'viewer'].map(n => strip(readFileSync(new URL(`../src/${n}.js`, import.meta.url), 'utf8'))).join('\n');
+  ['sim', 'rlobs', 'rlnet', 'walkers', 'bots', 'viewer'].map(n => strip(readFileSync(new URL(`../src/${n}.js`, import.meta.url), 'utf8'))).join('\n');
 
 const hasPolicies = Object.keys(policies).length > 0;
-const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>BattleBench Contraptions — Wheel-Free Pure Physics</title>
+const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>BattleBench Contraptions — Stage 1 Locomotion &amp; Arena</title>
 <style>
   *{box-sizing:border-box}
   body{margin:0;background:#1b1815;color:#f3ede2;font:14px/1.45 system-ui,-apple-system,sans-serif}
   main{max-width:1160px;margin:0 auto;padding:12px 16px 32px}
-  canvas{width:100%;height:auto;border-radius:10px;display:block;background:#8fd3ff;box-shadow:0 8px 28px rgba(0,0,0,.45)}
+  canvas{width:100%;height:auto;border-radius:10px;display:block;background:#8fd3ff;box-shadow:0 8px 28px rgba(0,0,0,.45);cursor:crosshair}
   .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0 10px}
   .brand{font-weight:800;font-size:16px;color:#ffd27d;margin-right:4px}
   select,input,button{font:inherit;padding:5px 10px;border-radius:7px;border:1px solid #4d4339;background:#2a2520;color:inherit}
   button{cursor:pointer}button:hover{background:#3a332b}
   button.primary{background:#d46b2c;border-color:#e5884a;color:#fff;font-weight:600}
   button.primary:hover{background:#e37a3a}
+  button.tab{border-color:#625649}
+  button.tab.active{background:#f59e0b;border-color:#fbbf24;color:#1b140d;font-weight:700}
   input[type=number]{width:62px}
   label{display:inline-flex;align-items:center;gap:5px;cursor:pointer;user-select:none}
   .cards{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0 6px}
   .card{background:#26211c;border:1px solid #3c342b;border-radius:8px;padding:9px 12px;font-size:13px;color:#d8cfc2}
   .card.blue{border-left:4px solid #3b82f6}.card.red{border-left:4px solid #ef4444}
+  .card.gold{border-left:4px solid #f59e0b;grid-column:1 / -1}
   .note{color:#a89e90;font-size:12.5px;margin:6px 0}
+  .hidden{display:none!important}
   @media(max-width:820px){.cards{grid-template-columns:1fr}}
 </style></head><body><main>
 <div class="bar">
   <span class="brand">BattleBench Contraptions</span>
-  <select id="a"></select> <span>vs</span> <select id="b"></select>
-  <button id="swap" title="Swap sides">⇄</button>
+  <button id="modeCoins" class="tab active">Stage 1 · Coin Course</button>
+  <button id="modeFight" class="tab">Arena Fights</button>
+  <select id="walker"></select>
+  <select id="a" class="hidden"></select> <span id="vsLbl" class="hidden">vs</span> <select id="b" class="hidden"></select>
+  <button id="swap" class="hidden" title="Swap sides">⇄</button>
   <select id="tier"></select>
-  <span>seed</span> <input id="seed" type="number" value="1">
-  <button id="go" class="primary">Fight</button>
+  <span>seed</span> <input id="seed" type="number" value="7">
+  <button id="go" class="primary">Restart</button>
   <button id="next">Next seed</button>
   <button id="pause">Pause</button>
   <select id="speed"><option value="1">1x</option><option value="0.25">0.25x</option><option value="0.5">0.5x</option><option value="2">2x</option></select>
-  ${hasPolicies ? '<label><input id="useRL" type="checkbox" checked> <b>Trained AI</b></label>' : ''}
-  <label><input id="human" type="checkbox"> <b>Play (drive Blue)</b></label>
-  <label><input id="zoom" type="checkbox" checked> follow cam</label>
+  ${hasPolicies ? '<label id="rlWrap" class="hidden"><input id="useRL" type="checkbox" checked> <b>Trained AI</b></label>' : ''}
+  <label id="humWrap" class="hidden"><input id="human" type="checkbox"> <b>Play (drive Blue)</b></label>
+  <label><input id="zoom" type="checkbox"> follow cam</label>
 </div>
 <canvas id="cv"></canvas>
 <div class="cards"><div class="card blue" id="ideaA"></div><div class="card red" id="ideaB"></div></div>
-<div class="note"><b>Zero wheels, zero HP bars, zero pre-made weapons.</b> Every creature moves and fights purely with popsicle-wood sticks, duct-taped iron weights, grippy rubber pads, brass-brad hinges, foil pistons, rubber-band springs, and clothespin clamps (which can even grab the cardboard table and tilting seesaw!).<br><b>7 Terrains:</b> Sumo Table · Rolling Ridge · Stepped Arena · Boulder Yard · live pivoting <i>Seesaw Bridge</i> · <i>Twin Islands</i> · <i>Crater Bowl</i>.<br><b>Drive Blue:</b> A/D walk, crawl, hop, or cartwheel · W/S swing arms &amp; flippers · Space toggle clamp.</div>
+<div class="note" id="noteBox"><b>Stage 1 · Coin Course:</b> Smooth muscle-servo walkers learning pure locomotion, upright balance, left/right steering, and step climbing before ever entering combat. <b>Click anywhere in the arena</b> to drop a gold coin and test how cleanly they walk or climb straight to it!</div>
 </main><script>${js}</script></body></html>`;
 
 mkdirSync(new URL('../dist/', import.meta.url), { recursive: true });
