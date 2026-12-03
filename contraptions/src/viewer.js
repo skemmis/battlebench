@@ -67,10 +67,12 @@ function setMode(nextMode) {
 }
 globalThis.__setMode = setMode;
 
-function pickPolicy(botName, preferStage2 = false) {
-  const fac = preferStage2
-    ? (POLICIES[botName + '_s2'] || POLICIES[botName] || null)
-    : (POLICIES[botName] || POLICIES[botName + '_s2'] || null);
+function pickPolicy(botName, stageTag = 's1') {
+  const fac = stageTag === 's2b'
+    ? (POLICIES[botName + '_s2b'] || POLICIES[botName + '_s2a'] || POLICIES[botName] || null)
+    : stageTag === 's2a'
+    ? (POLICIES[botName + '_s2a'] || POLICIES[botName] || null)
+    : (POLICIES[botName] || null);
   return fac ? fac() : null;
 }
 
@@ -84,7 +86,7 @@ function start() {
   };
   if (mode === 'coins') {
     const Wk = WALKERS[+$('walker').value] || WALKERS[0];
-    const pol = pickPolicy(Wk.name, false);
+    const pol = pickPolicy(Wk.name, 's1');
     rlActs = [pol, null];
     bots = [pol ? { ...Wk, name: Wk.name + ' [Stage 1]', program: null } : Wk];
     f = createFight(bots[0], null, +$('seed').value || 7, { tier, coinMode: true, maxT: 999 });
@@ -93,21 +95,21 @@ function start() {
   }
   if (mode === 'crate') {
     const Wk = WALKERS[+$('walker').value] || WALKERS[0];
-    const pol = pickPolicy(Wk.name, true);
+    const pol = pickPolicy(Wk.name, 's2a');
     rlActs = [pol, null];
-    bots = [pol ? { ...Wk, name: Wk.name + ' [Stage 2]', program: null } : Wk];
+    bots = [pol ? { ...Wk, name: Wk.name + ' [Stage 2a]', program: null } : Wk];
     f = createFight(bots[0], null, +$('seed').value || 7, { tier, crateMode: true, maxT: 999 });
     $('ideaA').innerHTML = desc(Wk);
     return;
   }
   const A = WALKERS[+$('a').value] || WALKERS[0];
   const B = WALKERS[+$('b').value] || WALKERS[1] || WALKERS[0];
-  const polA = pickPolicy(A.name, true);
-  const polB = pickPolicy(B.name, true);
+  const polA = pickPolicy(A.name, 's2b');
+  const polB = pickPolicy(B.name, 's2b');
   rlActs = [polA, polB];
   bots = [
-    polA ? { ...A, name: A.name + ' [S2]', program: null } : A,
-    polB ? { ...B, name: B.name + ' [S2]', program: null } : B,
+    polA ? { ...A, name: A.name + ' [S2b]', program: null } : A,
+    polB ? { ...B, name: B.name + ' [S2b]', program: null } : B,
   ];
   f = createFight(bots[0], bots[1], +$('seed').value || 7, { tier });
   $('ideaA').innerHTML = desc(A);
@@ -263,7 +265,7 @@ function drawBody(b) {
     g.fillStyle = 'rgba(239,68,68,.82)';
     g.fillRect(-hw + 2, -5, hw * 2 - 4, 10);
     g.fillStyle = '#fef3c7'; g.font = 'bold 8.5px sans-serif'; g.textAlign = 'center';
-    g.fillText('34 KG', 0, 3);
+    g.fillText('30 KG', 0, 3);
     g.strokeStyle = '#374151'; g.lineWidth = 3.2;
     g.beginPath(); g.roundRect(-hw, -hh, hw * 2, hh * 2, 4); g.stroke();
     g.restore(); return;

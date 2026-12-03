@@ -320,15 +320,15 @@ impl Fight {
             f.spawn_bot(&dummy, 1, 0.0, 0.0);
             let idx = f.bots[1].core_idx;
             if crate_mode {
-                // Turn bots[1].core into a pushable dynamic Sumo Crate (44x36, 34 kg, wood sliding block)!
-                let hw = 22.0; let hh = 18.0; let m = 34.0;
-                let inertia = m * (44.0 * 44.0 + 36.0 * 36.0) / 12.0;
+                // Turn bots[1].core into a tall, pushable dynamic Sumo Crate (40x54, 30 kg) so walkers shove instead of climbing over it!
+                let hw = 20.0; let hh = 27.0; let m = 30.0;
+                let inertia = m * (40.0 * 40.0 + 54.0 * 54.0) / 12.0;
                 f.bodies[idx].is_static = false;
                 f.bodies[idx].is_circle = false;
                 f.bodies[idx].hw = hw; f.bodies[idx].hh = hh;
                 f.bodies[idx].lv = make_box_lv(hw, hh); f.bodies[idx].nv = 4;
                 f.bodies[idx].m = m; f.bodies[idx].inv_m = 1.0 / m; f.bodies[idx].inv_i = 1.0 / inertia;
-                f.bodies[idx].mu = 0.26; f.bodies[idx].e = 0.14;
+                f.bodies[idx].mu = 0.22; f.bodies[idx].e = 0.14;
                 f.bodies[idx].side = 1; f.bodies[idx].tree_id = -3;
                 f.bots[1].init_mass = m;
                 f.spawn_next_crate();
@@ -402,7 +402,7 @@ impl Fight {
         let idx = self.bots[1].core_idx;
         let b = &mut self.bodies[idx];
         b.x = cx;
-        b.y = sy.min(H - 60.0) - 22.0;
+        b.y = sy.min(H - 60.0) - 29.0;
         b.vx = 0.0; b.vy = 0.0; b.a = 0.0; b.w = 0.0;
         b.compute_bounds();
         self.bots[1].alive = true;
@@ -1324,7 +1324,7 @@ impl Fight {
         out[k] = clamp(edge_front / 300.0, -1.0, 2.0) as f32; k += 1;
         out[k] = clamp((self.goo_y - c.y) / 200.0, -1.0, 2.0) as f32; k += 1;
         out[k] = (self.tier as f64 / 6.0) as f32; k += 1;
-        out[k] = if self.solo && !self.crate_mode { 1.0 } else { 0.0 }; k += 1;
+        out[k] = if !self.solo { 1.0 } else if self.crate_mode { 0.5 } else { 0.0 }; k += 1;
 
         const PROBES: [f64; 7] = [-120.0, -70.0, -30.0, 0.0, 30.0, 70.0, 120.0];
         for &off in &PROBES {
@@ -1332,28 +1332,35 @@ impl Fight {
             out[k] = if sy > H { 1.5 } else { clamp((sy - c.y) / 120.0, -1.5, 1.5) as f32 };
             k += 1;
         }
+        // 22..32: UNIFIED target senses across Stage 1 (Coin), Stage 2a (Crate), and Stage 2b (1v1 Rival)!
+        // Exact same [dx, dy, dist, dir_x] in 22..25 and zero-at-rest [vx, vy, sin_a, 1-cos_a, 1-intact, edge] in 26..31!
         if !self.solo || self.crate_mode {
             let f_intact = if self.crate_mode { 1.0 } else { self.intact_frac(1 - side) };
             let f_edge = (fc.x - e0).min(e1 - fc.x);
-            out[k] = clamp(((fc.x - c.x) * sg) / 300.0, -2.5, 2.5) as f32; k += 1;
-            out[k] = clamp((fc.y - c.y) / 160.0, -2.0, 2.0) as f32; k += 1;
+            let tdx = (fc.x - c.x) * sg;
+            let tdy = fc.y - c.y;
+            let tdist = tdx.hypot(tdy);
+            out[k] = clamp(tdx / 300.0, -2.5, 2.5) as f32; k += 1;
+            out[k] = clamp(tdy / 160.0, -2.0, 2.0) as f32; k += 1;
+            out[k] = clamp(tdist / 300.0, 0.0, 3.0) as f32; k += 1;
+            out[k] = (if tdx > 8.0 { 1.0 } else if tdx < -8.0 { -1.0 } else { tdx / 8.0 }) as f32; k += 1;
             out[k] = ((fc.vx * sg) / 300.0) as f32; k += 1;
             out[k] = (fc.vy / 300.0) as f32; k += 1;
             out[k] = (fc.a * sg).sin() as f32; k += 1;
-            out[k] = fc.a.cos() as f32; k += 1;
-            out[k] = ((fc.w * sg) / 12.0) as f32; k += 1;
-            out[k] = (foe.still_t / 8.0) as f32; k += 1;
-            out[k] = f_intact as f32; k += 1;
+            out[k] = (1.0 - fc.a.cos()) as f32; k += 1;
+            out[k] = (1.0 - f_intact) as f32; k += 1;
             out[k] = clamp(f_edge / 300.0, -1.0, 2.0) as f32; k += 1;
         } else if self.coin_mode {
             let cdx = (self.coin_x - c.x) * sg;
             let cdy = self.coin_y - c.y;
             let cdist = cdx.hypot(cdy);
+            let c_edge = (self.coin_x - e0).min(e1 - self.coin_x);
             out[k] = clamp(cdx / 300.0, -2.5, 2.5) as f32; k += 1;
             out[k] = clamp(cdy / 160.0, -2.0, 2.0) as f32; k += 1;
             out[k] = clamp(cdist / 300.0, 0.0, 3.0) as f32; k += 1;
             out[k] = (if cdx > 8.0 { 1.0 } else if cdx < -8.0 { -1.0 } else { cdx / 8.0 }) as f32; k += 1;
-            k += 6;
+            k += 5; // vx, vy, sin_a, 1-cos_a, 1-intact are all 0 for upright stationary coin
+            out[k] = clamp(c_edge / 300.0, -1.0, 2.0) as f32; k += 1;
         } else {
             k += 10;
         }
@@ -2055,15 +2062,15 @@ pub unsafe extern "C" fn bb_env_step_batch(
                         let cr_edge = (x1 - e0).min(e1 - x1);
                         let prev_cr_edge = (px_ch[j][1] - e0).min(e1 - px_ch[j][1]);
                         if coins_got > 0 {
-                            r0 += (4.0 + 12.0 * up_mult) * coins_got as f64 + 6.0 * speed_bonus * up_mult;
+                            r0 += (4.0 + 14.0 * up_mult) * coins_got as f64 + 10.0 * speed_bonus * up_mult;
                         } else {
                             if cur_dist > 46.0 {
                                 let prog = clamp(pd_ch[j] - cur_dist, -30.0, 30.0);
-                                r0 += prog * if prog > 0.0 { 0.055 * up_mult } else { 0.025 };
+                                r0 += prog * if prog > 0.0 { 0.065 * up_mult } else { 0.025 };
                             }
-                            if cur_dist < 130.0 {
+                            if cur_dist < 135.0 {
                                 let push_e = clamp(prev_cr_edge - cr_edge, -25.0, 25.0);
-                                r0 += push_e * if push_e > 0.0 { 0.15 * up_mult } else { 0.04 };
+                                r0 += push_e * if push_e > 0.0 { 0.22 * up_mult } else { 0.05 };
                             }
                         }
                         pd_ch[j] = cur_dist;

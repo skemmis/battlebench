@@ -1100,7 +1100,7 @@ export function spawnNextCrate(f, manualX = null) {
   const sy = surfaceYAt(f, cx);
   const b = f.crateBody;
   b.x = cx;
-  b.y = Math.min(sy, H - 60) - 22;
+  b.y = Math.min(sy, H - 60) - 29;
   b.vx = 0; b.vy = 0; b.a = 0; b.w = 0;
   computeBounds(b);
   f.bots[1].alive = true;
@@ -1128,13 +1128,13 @@ export function createFight(A, B, seed, opts = {}) {
     spawnNextCoin(f);
   } else if (crateMode) {
     f.bots.push(spawnBot(f, A, 0));
-    const hw = 22, hh = 18, m = 34;
-    const I = m * (44 * 44 + 36 * 36) / 12;
+    const hw = 20, hh = 27, m = 30;
+    const I = m * (40 * 40 + 54 * 54) / 12;
     const cb = {
       id: 'crate', kind: 'crate', shape: 'box', mat: 'iron',
       static: false, x: W / 2, y: 200, vx: 0, vy: 0, a: 0, w: 0,
       m, invM: 1 / m, I, invI: 1 / I, hw, hh,
-      mu: 0.26, e: 0.14, side: 1, treeId: -3, detached: false,
+      mu: 0.22, e: 0.14, side: 1, treeId: -3, detached: false,
       lv: [[-hw, -hh], [hw, -hh], [hw, hh], [-hw, hh]], wv: null,
       minX: 0, maxX: 0, minY: 0, maxY: 0, impactHeat: 0, impactPeak: 0, grounded: false,
     };

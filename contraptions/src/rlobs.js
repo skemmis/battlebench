@@ -52,7 +52,7 @@ export function buildObs(f, side, out = new Float32Array(OBS_DIM), solo = false,
   out[k++] = clamp(edgeFront / 300, -1, 2);
   out[k++] = clamp((f.gooY - c.y) / 200, -1, 2);
   out[k++] = f.tier / 6;
-  out[k++] = isSolo ? 1 : 0;
+  out[k++] = (!isSolo && !f.crateMode) ? 1 : (f.crateMode ? 0.5 : 0);
 
   // 15..22: 7 local terrain elevation probes
   for (let i = 0; i < PROBE_OFFSETS.length; i++) {
@@ -60,28 +60,33 @@ export function buildObs(f, side, out = new Float32Array(OBS_DIM), solo = false,
     out[k++] = sy > H ? 1.5 : clamp((sy - c.y) / 120, -1.5, 1.5);
   }
 
-  // 22..32: Opponent Core / Sumo Crate state OR Target Coin state in Stage 1 coinMode!
+  // 22..32: UNIFIED target senses across Stage 1 (Coin), Stage 2a (Crate), and Stage 2b (1v1 Rival)!
   if (!isSolo) {
     const fEdge = Math.min(fc.x - e0, e1 - fc.x);
-    out[k++] = clamp(((fc.x - c.x) * sg) / 300, -2.5, 2.5);
-    out[k++] = clamp((fc.y - c.y) / 160, -2, 2);
+    const tdx = (fc.x - c.x) * sg;
+    const tdy = fc.y - c.y;
+    const tdist = Math.hypot(tdx, tdy);
+    out[k++] = clamp(tdx / 300, -2.5, 2.5);
+    out[k++] = clamp(tdy / 160, -2, 2);
+    out[k++] = clamp(tdist / 300, 0, 3);
+    out[k++] = tdx > 8 ? 1 : (tdx < -8 ? -1 : tdx / 8);
     out[k++] = (fc.vx * sg) / 300;
     out[k++] = fc.vy / 300;
     out[k++] = Math.sin(fc.a * sg);
-    out[k++] = Math.cos(fc.a);
-    out[k++] = (fc.w * sg) / 12;
-    out[k++] = foe.stillT / 8;
-    out[k++] = fIntact;
+    out[k++] = 1 - Math.cos(fc.a);
+    out[k++] = 1 - fIntact;
     out[k++] = clamp(fEdge / 300, -1, 2);
   } else if (f.coinMode) {
     const cdx = (f.coinX - c.x) * sg;
     const cdy = f.coinY - c.y;
     const cdist = Math.hypot(cdx, cdy);
+    const cEdge = Math.min(f.coinX - e0, e1 - f.coinX);
     out[k++] = clamp(cdx / 300, -2.5, 2.5);
     out[k++] = clamp(cdy / 160, -2, 2);
     out[k++] = clamp(cdist / 300, 0, 3);
     out[k++] = cdx > 8 ? 1 : (cdx < -8 ? -1 : cdx / 8);
-    k += 6;
+    k += 5;
+    out[k++] = clamp(cEdge / 300, -1, 2);
   } else {
     k += 10;
   }

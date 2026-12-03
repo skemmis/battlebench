@@ -68,68 +68,6 @@ def eval_crate_push(policy, walkers, bot_idx, device, tiers=(0, 1, 2, 3, 4), see
     }
 
 
-def align_stage2_to_stage1_obs(obs_s2):
-    """Map Stage 2 target-core obs into Stage 1 coin-obs format so Stage 1 brains drive crates immediately."""
-    ob = obs_s2.copy()
-    ob[:, 14] = 1.0
-    dx = ob[:, 22] * 300.0
-    dy = ob[:, 23] * 160.0
-    ob[:, 24] = np.hypot(dx, dy) / 300.0
-    ob[:, 25] = np.where(dx > 8.0, 1.0, np.where(dx < -8.0, -1.0, dx / 8.0))
-    ob[:, 26:32] = 0.0
-    return ob
-
-
-def bridge_stage1_to_stage2(policy, walkers, bot_idx, device, rng, steps=16384, epochs=20):
-    """Fast (~3s) obs-bridge so Stage 1 walking brain reads Stage 2 target-core slots without freezing!"""
-    teacher = copy.deepcopy(policy).eval()
-    N = 64
-    T = max(64, steps // N)
-    ev = VecContraptionsEnv(walkers, n_envs=N)
-    for i in range(N):
-        ev.reset_one(i, bot_idx, bot_idx, tier=int(i % 5), solo=3, script_b=int(rng.integers(1, 10000)))
-    obs_buf = np.zeros((T, N, OBS_DIM), dtype=np.float32)
-    act_buf = np.zeros((T, N, ACT_DIM), dtype=np.float32)
-    zb = np.zeros((N, ACT_DIM), dtype=np.float32)
-    ht = teacher.init_hidden(N, device)
-    for t in range(T):
-        obs_buf[t] = ev.obs_a
-        ob_s1 = align_stage2_to_stage1_obs(ev.obs_a)
-        with torch.no_grad():
-            a, _, _, _, ht = teacher.step_single(torch.from_numpy(ob_s1).to(device), ht, deterministic=True)
-        an = a.cpu().numpy()
-        act_buf[t] = an
-        _, _, _, _, done, _ = ev.step(an, zb)
-        done_ids = np.where(done > 0)[0]
-        if len(done_ids) > 0:
-            for idx in done_ids:
-                ev.reset_one(int(idx), bot_idx, bot_idx, tier=int(idx % 5), solo=3, script_b=int(rng.integers(1, 10000)))
-            d_t = torch.from_numpy(done_ids).to(device)
-            ht[0][:, d_t] = 0.0; ht[1][:, d_t] = 0.0
-    ev.close()
-
-    # Match ONLY fc1(obs_s2) -> teacher.fc1(obs_s1) so 100% of Stage 1 GRU memory & walking gait transfers intact!
-    X_s2 = torch.from_numpy(obs_buf.reshape(-1, OBS_DIM)).to(device)
-    X_s1 = torch.from_numpy(align_stage2_to_stage1_obs(obs_buf.reshape(-1, OBS_DIM))).to(device)
-    with torch.no_grad():
-        Y_h = teacher.fc1(X_s1)
-    B = X_s2.shape[0]
-    opt = optim.Adam(policy.fc1.parameters(), lr=4e-3)
-    bs = 256
-    for _ in range(epochs):
-        perm = torch.randperm(B, device=device)
-        for i in range(0, B, bs):
-            idx = perm[i:i + bs]
-            pred = policy.fc1(X_s2[idx])
-            loss = ((pred - Y_h[idx]) ** 2).mean()
-            opt.zero_grad()
-            loss.backward()
-            opt.step()
-    ev_res = eval_crate_push(policy, walkers, bot_idx, device)
-    tk = ev_res["t_kos"]
-    print(f"  [S1->S2 Bridge] {walkers[bot_idx]['name']}: crates={ev_res['mean_kos']:.1f} [T0:{tk[0]:.1f} T1:{tk[1]:.1f} T2:{tk[2]:.1f} T3:{tk[3]:.1f} T4:{tk[4]:.1f}] up={100*ev_res['upright']:.1f}% alive={100*ev_res['alive']:.0f}% sn={int(ev_res['snaps'])} loss={loss.item():.5f}", flush=True)
-
-
 def train_crate_mode(args):
     walkers = load_walkers()
     bot_idx = args.bot
@@ -145,10 +83,9 @@ def train_crate_mode(args):
         sd = dict(ck["best_policy"] if ck.get("best_policy") is not None else ck["policy"])
         sd.pop("mbins", None)
         policy.load_state_dict(sd, strict=False)
-        print(f"Initialized Stage 2a {bot_name} from Stage 1 brain: {init_path}", flush=True)
-        bridge_stage1_to_stage2(policy, walkers, bot_idx, device, rng)
+        print(f"Direct consecutive transfer Stage 1 -> Stage 2a for {bot_name} from {init_path} (ZERO bridge!)", flush=True)
     with torch.no_grad():
-        policy.log_std.fill_(-0.65)
+        policy.log_std.fill_(-0.70)
 
     optimizer = optim.Adam(policy.parameters(), lr=args.lr, eps=1e-5)
     os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
@@ -508,7 +445,7 @@ def train_sumo_mode(args):
             steps_done = upd * N * H
             wr, ko_r, up, sn = eval_sumo_league(policies, walkers, device)
             for bi, wk in enumerate(walkers):
-                out_p = f"trained/{wk['name']}_s2.json"
+                out_p = f"trained/{wk['name']}_s2b.json"
                 policies[bi].export_json(out_p, meta={
                     "bot": bi, "name": wk["name"], "stage": "2b",
                     "steps": steps_done, "win_rate": round(100 * float(wr[bi]), 1),
