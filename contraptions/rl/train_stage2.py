@@ -289,24 +289,26 @@ def train_sumo_mode(args):
     device = torch.device("cpu")
     torch.manual_seed(args.seed)
     rng = np.random.default_rng(args.seed)
+    tag = args.tag
 
     policies = []
     optimizers = []
     for bi, wk in enumerate(walkers):
         p = ContraptionPolicy(OBS_DIM, ACT_DIM, hidden=args.hidden, discrete=False).to(device)
-        init_p = f"rl/ckpts/{wk['name']}_s2b.pt" if args.resume else f"rl/ckpts/{wk['name']}_s2a.pt"
-        if not os.path.exists(init_p):
-            init_p = f"rl/ckpts/{wk['name']}_s2a.pt"
-        if not os.path.exists(init_p):
-            init_p = f"rl/ckpts/{wk['name']}_s1.pt"
-        if os.path.exists(init_p):
+        cands = (
+            [f"rl/ckpts/{wk['name']}_{tag}.pt", f"rl/ckpts/{wk['name']}_s2b.pt", f"rl/ckpts/{wk['name']}_s2a.pt", f"rl/ckpts/{wk['name']}_s1.pt"]
+            if args.resume else
+            [f"rl/ckpts/{wk['name']}_s2b.pt", f"rl/ckpts/{wk['name']}_s2a.pt", f"rl/ckpts/{wk['name']}_s1.pt"]
+        )
+        init_p = next((c for c in cands if os.path.exists(c)), "")
+        if init_p:
             ck = torch.load(init_p, map_location=device, weights_only=False)
             sd = dict(ck["best_policy"] if ck.get("best_policy") is not None else ck["policy"])
             sd.pop("mbins", None)
             p.load_state_dict(sd, strict=False)
-            print(f"Loaded Stage 2b fighter [{bi}] {wk['name']} from {init_p}", flush=True)
+            print(f"Loaded {tag.upper()} fighter [{bi}] {wk['name']} from {init_p}", flush=True)
         with torch.no_grad():
-            p.log_std.fill_(-0.75)
+            p.log_std.fill_(-0.72)
         policies.append(p)
         optimizers.append(optim.Adam(p.parameters(), lr=args.lr, eps=1e-5))
 
@@ -321,13 +323,13 @@ def train_sumo_mode(args):
 
     def reset_env(i):
         a = int(i % B)
-        # Mix mirror + cross-species bouts
-        b = int(rng.integers(0, B)) if rng.random() < 0.75 else a
+        # Mix cross-species (82%) + mirror (18%) bouts
+        b = int(rng.integers(0, B)) if rng.random() < 0.82 else a
         r = rng.random()
-        if r < 0.18: tier = 0
-        elif r < 0.34: tier = 1
-        elif r < 0.72: tier = 2
-        elif r < 0.86: tier = 3
+        if r < 0.22: tier = 0
+        elif r < 0.40: tier = 1
+        elif r < 0.70: tier = 2
+        elif r < 0.85: tier = 3
         else: tier = 4
         dx0 = float(rng.uniform(-25.0, 25.0))
         dx1 = float(rng.uniform(-25.0, 25.0))
@@ -340,7 +342,7 @@ def train_sumo_mode(args):
     ha = [p.init_hidden(N, device) for p in policies]
     hb = [p.init_hidden(N, device) for p in policies]
 
-    print(f"=== Stage 2b Live 1v1 Articulated Sumo League ({B} fighters) | steps={args.steps:,} ({total_updates} upd) ===", flush=True)
+    print(f"=== {tag.upper()} Live 1v1 Articulated Combat League ({B} fighters) | steps={args.steps:,} ({total_updates} upd) ===", flush=True)
     t0 = time.perf_counter()
 
     for upd in range(1, total_updates + 1):
@@ -349,22 +351,19 @@ def train_sumo_mode(args):
         for opt in optimizers:
             for pg in opt.param_groups:
                 pg["lr"] = cur_lr
-        cur_max_ls = -0.65 - 0.65 * prog
-        sw = float(1.0 - 0.55 * prog)  # keep gentle push shaping + strong KO/upright discipline
+        cur_max_ls = -0.62 - 0.65 * prog
+        sw = float(1.0 - 0.50 * prog)
 
-        # Collect symmetric rollouts (both Blue AND Red perspectives train their respective specialist brain!)
         buf_obs_a = torch.zeros((H, N, OBS_DIM), device=device)
         buf_raw_a = torch.zeros((H, N, ACT_DIM), device=device)
         buf_lp_a = torch.zeros((H, N), device=device)
         buf_rew_a = torch.zeros((H, N), device=device)
         buf_val_a = torch.zeros((H, N), device=device)
         buf_done = torch.zeros((H, N), device=device)
-        buf_aid = np.zeros((H, N), dtype=np.int32)
         h0_a_chunks = torch.zeros((n_chunks, N, args.hidden), device=device)
         h0_va_chunks = torch.zeros((n_chunks, N, args.hidden), device=device)
 
         for step in range(H):
-            buf_aid[step] = a_ids
             if step % S == 0:
                 ci = step // S
                 for i in range(N):
@@ -407,7 +406,6 @@ def train_sumo_mode(args):
                     ha[bi][0][:, d_t] = 0.0; ha[bi][1][:, d_t] = 0.0
                     hb[bi][0][:, d_t] = 0.0; hb[bi][1][:, d_t] = 0.0
 
-        # Next values for Blue side (each env keeps fixed a_ids[i] = i % B!)
         next_v = torch.zeros(N, device=device)
         with torch.no_grad():
             for bi in range(B):
@@ -445,24 +443,25 @@ def train_sumo_mode(args):
             steps_done = upd * N * H
             wr, ko_r, up, sn = eval_sumo_league(policies, walkers, device)
             for bi, wk in enumerate(walkers):
-                out_p = f"trained/{wk['name']}_s2b.json"
+                out_p = f"trained/{wk['name']}_{tag}.json"
                 policies[bi].export_json(out_p, meta={
-                    "bot": bi, "name": wk["name"], "stage": "2b",
+                    "bot": bi, "name": wk["name"], "stage": tag,
                     "steps": steps_done, "win_rate": round(100 * float(wr[bi]), 1),
                     "upright_pct": round(100 * float(up[bi]), 1),
                 })
                 torch.save({"policy": policies[bi].state_dict(), "best_policy": policies[bi].state_dict(), "total_steps": steps_done},
-                           f"rl/ckpts/{wk['name']}_s2b.pt")
-            s_str = " | ".join(f"{walkers[i]['name']}: WR={100*wr[i]:4.0f}% KO={100*ko_r[i]:3.0f}% up={100*up[i]:4.1f}%" for i in range(B))
+                           f"rl/ckpts/{wk['name']}_{tag}.pt")
+            s_str = " | ".join(f"{walkers[i]['name'][:4]}:{100*wr[i]:3.0f}%(u{100*up[i]:2.0f})" for i in range(B))
             print(f"  [{upd:2d}/{total_updates}] {steps_done:7,d} ({steps_done/elapsed:4,.0f}/s) kl={np.mean(kls):.3f} sn={int(sn)} | {s_str}", flush=True)
 
-    print("Finished Stage 2b 1v1 Articulated Sumo League!\n", flush=True)
+    print(f"Finished {tag.upper()} 1v1 Articulated Combat League!\n", flush=True)
     env.close()
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--mode", choices=["crate", "sumo"], default="crate")
+    ap.add_argument("--tag", type=str, default="s2b")
     ap.add_argument("--bot", type=int, default=0)
     ap.add_argument("--init", type=str, default="")
     ap.add_argument("--envs", type=int, default=60)
@@ -474,7 +473,7 @@ def main():
     ap.add_argument("--ent", type=float, default=0.0002)
     ap.add_argument("--critic-burnin", type=int, default=5)
     ap.add_argument("--ckpt", type=str, default="")
-    ap.add_argument("--out", type=str, default="trained/Strider_s2.json")
+    ap.add_argument("--out", type=str, default="trained/Strider_s2a.json")
     ap.add_argument("--resume", action="store_true")
     ap.add_argument("--seed", type=int, default=201)
     args = ap.parse_args()

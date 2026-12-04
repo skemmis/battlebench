@@ -11,12 +11,16 @@ for (const fn of ['sky.jpg', 'cardboard.jpg', 'goo.jpg', 'p_core.png', 'p_boulde
     art[fn.replace(/\.(jpg|png)$/, '')] = 'data:image/' + (fn.endsWith('.png') ? 'png' : 'jpeg') + ';base64,' + readFileSync(p).toString('base64');
   }
 }
+const activePrefixes = ['Strider', 'Raptor', 'Beetle', 'Scorpion', 'Grappler'];
 const trainedDir = new URL('../trained/', import.meta.url);
 const policies = {};
 if (existsSync(trainedDir)) {
   for (const fn of readdirSync(trainedDir)) {
     if (fn.endsWith('.json')) {
-      policies[fn.replace(/\.json$/, '')] = JSON.parse(readFileSync(new URL(fn, trainedDir), 'utf8'));
+      const key = fn.replace(/\.json$/, '');
+      if (activePrefixes.some(p => key === p || key.startsWith(p + '_'))) {
+        policies[key] = JSON.parse(readFileSync(new URL(fn, trainedDir), 'utf8'));
+      }
     }
   }
 }
@@ -26,7 +30,7 @@ const js =
   ['sim', 'rlobs', 'rlnet', 'walkers', 'bots', 'viewer'].map(n => strip(readFileSync(new URL(`../src/${n}.js`, import.meta.url), 'utf8'))).join('\n');
 
 const hasPolicies = Object.keys(policies).length > 0;
-const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>BattleBench Contraptions — Stage 1 Locomotion &amp; Arena</title>
+const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>BattleBench Contraptions — Walk, Push &amp; 1v1 Combat Arena</title>
 <style>
   *{box-sizing:border-box}
   body{margin:0;background:#1b1815;color:#f3ede2;font:14px/1.45 system-ui,-apple-system,sans-serif}
@@ -54,10 +58,11 @@ const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta n
   <span class="brand">BattleBench Contraptions</span>
   <button id="modeCoins" class="tab active">Stage 1 · Coin Course</button>
   <button id="modeCrate" class="tab">Stage 2 · Crate Push</button>
-  <button id="modeSumo" class="tab">Stage 2 · 1v1 Sumo</button>
+  <button id="modeSumo" class="tab">Stage 3 · 1v1 Combat</button>
   <select id="walker"></select>
   <select id="a" class="hidden"></select> <span id="vsLbl" class="hidden">vs</span> <select id="b" class="hidden"></select>
   <button id="swap" class="hidden" title="Swap sides">⇄</button>
+  <button id="randMatch" class="hidden" title="Random matchup">🎲</button>
   <select id="tier"></select>
   <span>seed</span> <input id="seed" type="number" value="7">
   <button id="go" class="primary">Restart</button>

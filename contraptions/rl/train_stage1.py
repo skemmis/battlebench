@@ -154,16 +154,23 @@ def cpg_demo_action(obs, bot_idx):
             knee = dir_x * (0.14 + 0.72 * swing)
             act[:, leg_i * 2] = np.clip(hip, -0.92, 0.92)
             act[:, leg_i * 2 + 1] = np.clip(knee, -0.92, 0.92)
-    elif bot_idx == 2:
-        # Beetle: motor 0=horn (held level while trotting), motors 1..8=4 stout articulated hip+knee legs
-        act[:, 0] = np.clip(-body_a * 0.6, -0.4, 0.4)
+    elif bot_idx in (2, 3, 4):
+        # Quadrupeds with weapon servos first:
+        # bot 2 (Beetle): m0=horn, legs m1..8
+        # bot 3 (Scorpion): m0..2=tail1/tail2/stinger, legs m3..10
+        # bot 4 (Grappler): m0..1=arm1/arm2, legs m2..9, clamp0=OFF while running
+        leg_off = 1 if bot_idx == 2 else (3 if bot_idx == 3 else 2)
+        for m in range(leg_off):
+            act[:, m] = np.clip(-body_a * 0.4, -0.35, 0.35)
+        if bot_idx == 4:
+            act[:, 12] = -0.8  # keep claw open while running coins!
         grav = np.clip(-0.45 * body_a / np.radians(78.0), -0.35, 0.35)
         for leg_i, sign in [(0, 1.0), (1, -1.0), (2, -1.0), (3, 1.0)]:
             hip = grav + dir_x * (-0.08 + 0.45 * (sign * c))
             swing = np.maximum(0.0, sign * s)
             knee = dir_x * (0.14 + 0.72 * swing)
-            act[:, 1 + leg_i * 2] = np.clip(hip, -0.92, 0.92)
-            act[:, 1 + leg_i * 2 + 1] = np.clip(knee, -0.92, 0.92)
+            act[:, leg_off + leg_i * 2] = np.clip(hip, -0.92, 0.92)
+            act[:, leg_off + leg_i * 2 + 1] = np.clip(knee, -0.92, 0.92)
     else:
         # Raptor: verified upright bipedal stride + flat-foot ankle balance + tail pitch trim
         # Motors: 0=tail1, 1=tail2, 2=th_L, 3=sh_L, 4=ft_L, 5=th_R, 6=sh_R, 7=ft_R
@@ -233,7 +240,10 @@ def prime_gait(policy, walkers, bot_idx, device, rng, steps=24576, epochs=25):
             nn.utils.clip_grad_norm_(bc_params, 1.0)
             opt.step()
     with torch.no_grad():
+        policy.fc1.weight[:, 14].zero_()
+        policy.fc1.weight[:, 26:31].zero_()
         policy.fc1.weight[:, 154:170].zero_()
+        policy.fc1.weight[:, 170:200].zero_()
         policy.log_std.fill_(-0.75)
     ev_res = eval_coin_course(policy, walkers, bot_idx, device)
     tc = ev_res["t_coins"]

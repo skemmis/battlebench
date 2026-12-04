@@ -916,12 +916,20 @@ function stepSub(f) {
     if (A.static || A.kind === 'plank') { if (!B.static) B.grounded = 1; }
     if (B.static || B.kind === 'plank') { if (!A.static) A.grounded = 1; }
     if (A.side === B.side) continue;
-    const isEnemyOrBoulder = !A.static && !B.static;
-    const hardGroundSlam = (A.static || B.static) && ct.vn0 < -310;
+    const isBotClash = !f.coinMode && !f.crateMode && A.side >= 0 && B.side >= 0;
+    const hardClash = isBotClash && ct.vn0 < -110;
+    const isEnemyOrBoulder = !A.static && !B.static && A.kind !== 'plank' && B.kind !== 'plank';
+    const hardGroundSlam = (A.static || B.static || A.kind === 'plank' || B.kind === 'plank') && ct.vn0 < -310;
     if (!isEnemyOrBoulder && !hardGroundSlam) continue;
     const imp = ct.jn;
-    if (!A.static && imp > 55) { A.impactHeat = Math.min(1, A.impactHeat + imp / 750); A.impactPeak = Math.max(A.impactPeak, imp); }
-    if (!B.static && imp > 55) { B.impactHeat = Math.min(1, B.impactHeat + imp / 750); B.impactPeak = Math.max(B.impactPeak, imp); }
+    if (!A.static && A.kind !== 'plank' && imp > 55) {
+      A.impactHeat = Math.min(1, A.impactHeat + imp / 750);
+      if (hardClash) A.impactPeak = Math.max(A.impactPeak, imp);
+    }
+    if (!B.static && B.kind !== 'plank' && imp > 55) {
+      B.impactHeat = Math.min(1, B.impactHeat + imp / 750);
+      if (hardClash) B.impactPeak = Math.max(B.impactPeak, imp);
+    }
   }
 
   // Integrate positions with soft velocity safety limits (keeps tabletop speeds physically grounded)
@@ -960,10 +968,17 @@ function stepSub(f) {
       j.stress = Math.max(j.stress * 0.92, shocked ? Math.min(1.5, load) : load * 0.12);
 
       const canWear = shocked && (!bot || (f.t - bot.lastSnapT > 0.55));
-      if (canWear && load > 1.15) {
-        const impactBoost = localPeak > 260 ? 1.5 : 1.0;
-        const dw = Math.min(0.08, (load - 1.15) * 7.0 * impactBoost * DT);
-        j.wear = Math.min(1.0, j.wear + dw);
+      if (canWear) {
+        let dw = 0;
+        if (load > 1.15) {
+          const impactBoost = localPeak > 260 ? 1.5 : 1.0;
+          dw += Math.min(0.08, (load - 1.15) * 7.0 * impactBoost * DT);
+        }
+        if (localPeak > 190 && j.type !== 'fixed') {
+          const strScale = 240000 / Math.max(80000, j.breakF);
+          dw += Math.min(0.16, ((localPeak - 190) / 1400) * strScale);
+        }
+        if (dw > 0) j.wear = Math.min(1.0, j.wear + dw);
       }
 
       if (j.wear >= 1.0) {

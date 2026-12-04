@@ -39,10 +39,10 @@ WALKERS.forEach((b, i) => {
 STAGE_TIERS.slice(0, 5).forEach(t => {
   const o = document.createElement('option'); o.value = t.id; o.textContent = t.name; $('tier').appendChild(o);
 });
-$('walker').value = 0; // Strider
-$('a').value = 0;      // Strider
-$('b').value = Math.min(2, WALKERS.length - 1); // Beetle
-$('tier').value = 2;   // Start on Tier 2 · Stepped Arena showcase!
+$('walker').value = Math.min(3, WALKERS.length - 1); // Scorpion
+$('a').value = Math.min(3, WALKERS.length - 1); // Scorpion
+$('b').value = Math.min(4, WALKERS.length - 1); // Grappler
+$('tier').value = 0;   // Start on Tier 0 · Sumo Table for crisp Stage 3 duel showcase!
 
 function setMode(nextMode) {
   mode = nextMode;
@@ -55,21 +55,22 @@ function setMode(nextMode) {
   $('vsLbl').classList.toggle('hidden', !isSumo);
   $('b').classList.toggle('hidden', !isSumo);
   $('swap').classList.toggle('hidden', !isSumo);
+  if ($('randMatch')) $('randMatch').classList.toggle('hidden', !isSumo);
   $('go').textContent = isSumo ? 'Fight' : 'Restart';
   $('ideaB').classList.toggle('hidden', !isSumo);
   $('ideaA').className = isSumo ? 'card blue' : 'card gold';
   $('noteBox').innerHTML = mode === 'coins'
     ? '<b>Stage 1 · Coin Course:</b> Smooth muscle-servo walkers trained with an explicit speed bonus to sprint, stay upright, and climb every terrain. <b>Click anywhere in the arena</b> to drop a gold coin!'
     : mode === 'crate'
-    ? '<b>Stage 2a · Heavy Crate Push:</b> Built directly on their Stage 1 walking brains—now learning to sprint up to a heavy 68 kg Sumo Crate, brace or scoop it, and shove it off the arena edge. <b>Click anywhere</b> to drop a crate!'
-    : '<b>Stage 2b · 1v1 Articulated Sumo:</b> Live head-to-head shoving matches between our Stage 2 walkers—keeping their upright gait, step-climbing, and sturdy joints intact instead of flipping and flailing!';
+    ? '<b>Stage 2 · Heavy Crate Push:</b> Built directly on their Stage 1 walking brains—learning to sprint up to a 30 kg Sumo Crate, brace, scoop, or grab it, and shove it off the arena edge. <b>Click anywhere</b> to drop a crate!'
+    : '<b>Stage 3 · 1v1 Articulated Combat:</b> Five distinct wheel-free fighters (Strider, Raptor, Beetle, Scorpion, Grappler) trained consecutively from walking → pushing → full weaponized combat with overhead strikes, grappling claws, and breakable enemy limbs!';
   start();
 }
 globalThis.__setMode = setMode;
 
 function pickPolicy(botName, stageTag = 's1') {
-  const fac = stageTag === 's2b'
-    ? (POLICIES[botName + '_s2b'] || POLICIES[botName + '_s2a'] || POLICIES[botName] || null)
+  const fac = stageTag === 's3'
+    ? (POLICIES[botName + '_s3'] || POLICIES[botName + '_s2b'] || POLICIES[botName + '_s2a'] || POLICIES[botName] || null)
     : stageTag === 's2a'
     ? (POLICIES[botName + '_s2a'] || POLICIES[botName] || null)
     : (POLICIES[botName] || null);
@@ -97,19 +98,19 @@ function start() {
     const Wk = WALKERS[+$('walker').value] || WALKERS[0];
     const pol = pickPolicy(Wk.name, 's2a');
     rlActs = [pol, null];
-    bots = [pol ? { ...Wk, name: Wk.name + ' [Stage 2a]', program: null } : Wk];
+    bots = [pol ? { ...Wk, name: Wk.name + ' [Stage 2]', program: null } : Wk];
     f = createFight(bots[0], null, +$('seed').value || 7, { tier, crateMode: true, maxT: 999 });
     $('ideaA').innerHTML = desc(Wk);
     return;
   }
   const A = WALKERS[+$('a').value] || WALKERS[0];
   const B = WALKERS[+$('b').value] || WALKERS[1] || WALKERS[0];
-  const polA = pickPolicy(A.name, 's2b');
-  const polB = pickPolicy(B.name, 's2b');
+  const polA = pickPolicy(A.name, 's3');
+  const polB = pickPolicy(B.name, 's3');
   rlActs = [polA, polB];
   bots = [
-    polA ? { ...A, name: A.name + ' [S2b]', program: null } : A,
-    polB ? { ...B, name: B.name + ' [S2b]', program: null } : B,
+    polA ? { ...A, name: A.name + ' [S3]', program: null } : A,
+    polB ? { ...B, name: B.name + ' [S3]', program: null } : B,
   ];
   f = createFight(bots[0], bots[1], +$('seed').value || 7, { tier });
   $('ideaA').innerHTML = desc(A);
@@ -126,6 +127,16 @@ $('go').onclick = start;
 $('tier').onchange = start;
 $('next').onclick = () => { $('seed').value = (+$('seed').value || 0) + 1; start(); };
 $('swap').onclick = () => { const t = $('a').value; $('a').value = $('b').value; $('b').value = t; start(); };
+if ($('randMatch')) $('randMatch').onclick = () => {
+  const n = WALKERS.length;
+  const ia = Math.floor(Math.random() * n);
+  let ib = Math.floor(Math.random() * (n - 1));
+  if (ib >= ia) ib++;
+  $('a').value = ia; $('b').value = ib;
+  $('tier').value = Math.floor(Math.random() * 5);
+  $('seed').value = Math.floor(Math.random() * 900) + 1;
+  start();
+};
 $('pause').onclick = () => { paused = !paused; $('pause').textContent = paused ? 'Resume' : 'Pause'; };
 $('speed').onchange = () => { speed = +$('speed').value; };
 cv.addEventListener('click', e => {
@@ -612,5 +623,5 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 
-setMode('coins');
+setMode('sumo');
 requestAnimationFrame(frame);
