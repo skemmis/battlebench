@@ -92,7 +92,7 @@ def eval_foraging(policy, orgs, bot_idx, mask, up_idx, dn_idx, device, seeds=(7,
 
 
 @torch.no_grad()
-def es_discover_swimming(policy, orgs, bot_idx, mask, up_idx, dn_idx, device, gens=80, pop=48, sigma=0.18, lr=0.08, seed=7, save_fn=None):
+def es_discover_swimming(policy, orgs, bot_idx, mask, up_idx, dn_idx, device, gens=80, pop=48, sigma=0.18, lr=0.08, seed=7, save_fn=None, snapshot_dir=""):
     """Pure parameter-space OpenAI-ES on the tiny shared local segment brain (~1.6k actor params).
     Zero free lunches & zero hand-coded strokes: mutating the shared local weights directly produces
     coherent waves across 24–28 parallel cilia/fins instead of uncorrelated noise that cancels out!"""
@@ -114,6 +114,12 @@ def es_discover_swimming(policy, orgs, bot_idx, mask, up_idx, dn_idx, device, ge
     best_theta = theta.clone()
     det_n0, det_ret0, det_sp0 = eval_foraging(policy, orgs, bot_idx, mask, up_idx, dn_idx, device)
     best_eval_score = det_ret0 + det_n0 * 5.0
+    if snapshot_dir:
+        os.makedirs(snapshot_dir, exist_ok=True)
+        policy.export_json(os.path.join(snapshot_dir, f"gen_000.json"), meta={
+            "gen": 0, "bot": bot_idx, "name": orgs[bot_idx]["name"],
+            "nutrients": round(det_n0, 2), "return": round(det_ret0, 1), "speed": round(det_sp0, 1),
+        })
     vel = torch.zeros_like(theta)
     ev = VecFluidEnv(orgs, n_envs=pop)
     zb = np.zeros((pop, MAX_MOTORS), dtype=np.float32)
@@ -194,7 +200,8 @@ def es_discover_swimming(policy, orgs, bot_idx, mask, up_idx, dn_idx, device, ge
         vel = 0.6 * vel + cur_lr * step_dir
         theta = theta * 0.9985 + vel
 
-        if gen == 1 or gen % 10 == 0 or gen == gens:
+        do_snap = bool(snapshot_dir) and (gen % 5 == 0 or gen == gens)
+        if gen == 1 or gen % 10 == 0 or gen == gens or do_snap:
             set_flat(theta)
             det_n, det_ret, det_sp = eval_foraging(policy, orgs, bot_idx, mask, up_idx, dn_idx, device)
             sc = det_ret + det_n * 5.0
@@ -203,11 +210,17 @@ def es_discover_swimming(policy, orgs, bot_idx, mask, up_idx, dn_idx, device, ge
                 best_theta = theta.clone()
                 if save_fn is not None:
                     save_fn(det_n, det_ret, det_sp, sc)
-            print(
-                f"  [ES {gen:2d}/{gens}] ({time.perf_counter()-t0:5.1f}s) pop_best={fit[best_i]:5.1f} maxN={max_nut:3.0f} | "
-                f"DET ret={det_ret:5.1f}  nutrients={det_n:4.1f}  avg_sp={det_sp:5.1f}",
-                flush=True,
-            )
+            if do_snap:
+                policy.export_json(os.path.join(snapshot_dir, f"gen_{gen:03d}.json"), meta={
+                    "gen": gen, "bot": bot_idx, "name": orgs[bot_idx]["name"],
+                    "nutrients": round(det_n, 2), "return": round(det_ret, 1), "speed": round(det_sp, 1),
+                })
+            if gen == 1 or gen % 10 == 0 or gen == gens:
+                print(
+                    f"  [ES {gen:2d}/{gens}] ({time.perf_counter()-t0:5.1f}s) pop_best={fit[best_i]:5.1f} maxN={max_nut:3.0f} | "
+                    f"DET ret={det_ret:5.1f}  nutrients={det_n:4.1f}  avg_sp={det_sp:5.1f}",
+                    flush=True,
+                )
 
     set_flat(best_theta)
     ev.close()
@@ -260,6 +273,7 @@ def train_stage1(args):
             policy, orgs, bi, mask, up_idx, dn_idx, device,
             gens=args.es_gens, pop=48, sigma=0.14 if args.resume else 0.18,
             lr=0.06 if args.resume else 0.08, seed=args.seed + bi * 71, save_fn=save_best,
+            snapshot_dir=args.snapshot_dir,
         )
         det_n, det_ret, det_sp = eval_foraging(policy, orgs, bi, mask, up_idx, dn_idx, device)
         save_best(det_n, det_ret, det_sp, det_ret + det_n * 5.0)
@@ -748,6 +762,7 @@ def main():
     ap.add_argument("--critic-burnin", type=int, default=3)
     ap.add_argument("--ckpt", type=str, default="")
     ap.add_argument("--out", type=str, default="")
+    ap.add_argument("--snapshot-dir", type=str, default="")
     ap.add_argument("--resume", action="store_true")
     ap.add_argument("--seed", type=int, default=101)
     args = ap.parse_args()
