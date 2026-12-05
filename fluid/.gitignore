@@ -1,4 +1,5 @@
 core/target/
+core_team/target/
 rl/ckpts/
 rl/__pycache__/
 dist/
