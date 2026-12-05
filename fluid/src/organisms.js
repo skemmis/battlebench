@@ -192,9 +192,206 @@ function makeJellyfish() {
   };
 }
 
+function makeMantis() {
+  // 31 parts: 3-cell body + 24 propulsion side-fins (role 0) + 4 heavy grippy front pincer arms (role 1)!
+  const parts = [
+    { id: 'head', parent: null, shape: 'cell', r: 12, x: 0, y: 0, joint: 'none', density: 1.35, bounce: 0.40, grip: 0.45, flank: 0, chainPos: 0, rowPos: 1.0, depth: 0 },
+    { id: 'mid',  parent: 'head', shape: 'cell', r: 12, ax: -18, ay: 0, bx: 0, by: 0, joint: 'fixed', density: 1.15, flank: 0, chainPos: 0.5, rowPos: 0.0, depth: 0 },
+    { id: 'tail', parent: 'mid',  shape: 'cell', r: 9,  ax: -17, ay: 0, bx: 0, by: 0, joint: 'fixed', density: 1.0, flank: 0, chainPos: 1.0, rowPos: -1.0, depth: 0 },
+  ];
+  const rays = [
+    { par: 'head', ax:  2, ry: 11, row:  1.00, w1: 19, w2: 18 },
+    { par: 'head', ax: -6, ry: 12, row:  0.60, w1: 23, w2: 21 },
+    { par: 'mid',  ax:  4, ry: 12, row:  0.20, w1: 25, w2: 23 },
+    { par: 'mid',  ax: -6, ry: 12, row: -0.20, w1: 23, w2: 21 },
+    { par: 'tail', ax:  3, ry:  9, row: -0.60, w1: 20, w2: 18 },
+    { par: 'tail', ax: -6, ry:  8, row: -1.00, w1: 16, w2: 15 },
+  ];
+  for (const flank of [-1, 1]) {
+    const tag = flank < 0 ? 'L' : 'R';
+    rays.forEach((ry, idx) => {
+      const aId = `cil_${tag}${idx}_a`, bId = `cil_${tag}${idx}_b`;
+      const prevA = idx > 0 ? `cil_${tag}${idx - 1}_a` : null;
+      const nextA = idx < rays.length - 1 ? `cil_${tag}${idx + 1}_a` : null;
+      parts.push({
+        id: aId, parent: ry.par, shape: 'rod', w: ry.w1, h: 4.0,
+        ax: ry.ax, ay: flank * ry.ry, bx: -ry.w1 * 0.45, by: 0,
+        angle: flank * 92, minA: -76, maxA: 76, torque: 3.1, speed: 5.5,
+        joint: 'servo', role: 0, density: 1.0, bounce: 0.50, grip: 0.25,
+        flank, chainPos: 0.28, rowPos: ry.row, depth: 0,
+        upNeighbor: prevA, dnNeighbor: bId,
+      });
+      parts.push({
+        id: bId, parent: aId, shape: 'rod', w: ry.w2, h: 3.2,
+        ax: ry.w1 * 0.48, ay: 0, bx: -ry.w2 * 0.45, by: 0,
+        angle: 0, minA: -92, maxA: 92, torque: 2.5, speed: 5.8,
+        joint: 'servo', role: 0, density: 0.9, bounce: 0.50, grip: 0.25,
+        flank, chainPos: 0.90, rowPos: ry.row, depth: 1,
+        upNeighbor: aId, dnNeighbor: nextA,
+      });
+    });
+    // Heavy grippy front cupping pincers (role: 1 -> driven directly by HeadCortex!)
+    const p1 = `pin_${tag}0`, p2 = `pin_${tag}1`;
+    parts.push({
+      id: p1, parent: 'head', shape: 'rod', w: 23, h: 6.0,
+      ax: 9, ay: flank * 9, bx: -10, by: 0,
+      angle: flank * 42, minA: -48, maxA: 55, torque: 3.6, speed: 5.6,
+      joint: 'servo', role: 1, density: 2.0, bounce: 0.14, grip: 0.85,
+      flank, chainPos: 0.35, rowPos: 1.0, depth: 0,
+      upNeighbor: null, dnNeighbor: p2,
+    });
+    parts.push({
+      id: p2, parent: p1, shape: 'rod', w: 21, h: 5.2,
+      ax: 10.5, ay: 0, bx: -9, by: 0,
+      angle: -flank * 34, minA: -55, maxA: 50, torque: 3.0, speed: 5.8,
+      joint: 'servo', role: 1, density: 1.85, bounce: 0.12, grip: 0.88,
+      flank, chainPos: 0.90, rowPos: 1.0, depth: 1,
+      upNeighbor: p1, dnNeighbor: null,
+    });
+  }
+  return {
+    name: 'Mantis',
+    style: '31-part pincer dribbler & grappler',
+    idea: 'Propelled by 24 rippling side-fins with heavy, high-grip front pincer arms that open to trap the orb, clamp shut to dribble, or shove rivals off the ball.',
+    color: '#fbbf24',
+    parts,
+  };
+}
+
+function makeThresher() {
+  // 30 parts: 2-cell sleek core + 24 propulsion side-fins (role 0) + 4-segment heavy springy whip-tail (role 1)!
+  const parts = [
+    { id: 'head', parent: null, shape: 'cell', r: 12, x: 0, y: 0, joint: 'none', density: 1.25, flank: 0, chainPos: 0, rowPos: 1.0, depth: 0 },
+    { id: 'mid',  parent: 'head', shape: 'cell', r: 11, ax: -18, ay: 0, bx: 0, by: 0, joint: 'fixed', density: 1.15, flank: 0, chainPos: 0.5, rowPos: 0.0, depth: 0 },
+  ];
+  const rays = [
+    { par: 'head', ax:  5, ry: 11, row:  1.00, w1: 19, w2: 18 },
+    { par: 'head', ax: -2, ry: 12, row:  0.60, w1: 24, w2: 22 },
+    { par: 'head', ax: -9, ry: 12, row:  0.20, w1: 25, w2: 23 },
+    { par: 'mid',  ax:  4, ry: 11, row: -0.20, w1: 24, w2: 22 },
+    { par: 'mid',  ax: -2, ry: 10, row: -0.60, w1: 20, w2: 18 },
+    { par: 'mid',  ax: -8, ry:  9, row: -1.00, w1: 16, w2: 15 },
+  ];
+  for (const flank of [-1, 1]) {
+    const tag = flank < 0 ? 'L' : 'R';
+    rays.forEach((ry, idx) => {
+      const aId = `fin_${tag}${idx}_a`, bId = `fin_${tag}${idx}_b`;
+      const prevA = idx > 0 ? `fin_${tag}${idx - 1}_a` : null;
+      const nextA = idx < rays.length - 1 ? `fin_${tag}${idx + 1}_a` : null;
+      parts.push({
+        id: aId, parent: ry.par, shape: 'rod', w: ry.w1, h: 4.0,
+        ax: ry.ax, ay: flank * ry.ry, bx: -ry.w1 * 0.45, by: 0,
+        angle: flank * 92, minA: -76, maxA: 76, torque: 3.3, speed: 5.6,
+        joint: 'servo', role: 0, density: 1.0, bounce: 0.55, grip: 0.25,
+        flank, chainPos: 0.28, rowPos: ry.row, depth: 0,
+        upNeighbor: prevA, dnNeighbor: bId,
+      });
+      parts.push({
+        id: bId, parent: aId, shape: 'rod', w: ry.w2, h: 3.2,
+        ax: ry.w1 * 0.48, ay: 0, bx: -ry.w2 * 0.45, by: 0,
+        angle: 0, minA: -92, maxA: 92, torque: 2.6, speed: 5.9,
+        joint: 'servo', role: 0, density: 0.9, bounce: 0.55, grip: 0.25,
+        flank, chainPos: 0.90, rowPos: ry.row, depth: 1,
+        upNeighbor: aId, dnNeighbor: nextA,
+      });
+    });
+  }
+  // 4-segment heavy springy striker whip-tail (role: 1 -> driven directly by HeadCortex!)
+  for (let i = 0; i < 4; i++) {
+    const id = `whip_${i}`, par = i === 0 ? 'mid' : `whip_${i - 1}`;
+    const w = 21 - i * 1.4, h = 6.0 - i * 0.4;
+    const prevW = i === 0 ? 18 : (21 - (i - 1) * 1.4);
+    parts.push({
+      id, parent: par, shape: 'rod', w, h,
+      ax: i === 0 ? -9 : -prevW * 0.46, ay: 0, bx: w * 0.46, by: 0,
+      angle: 0, minA: -68, maxA: 68, torque: 4.2 - 0.35 * i, speed: 6.4,
+      joint: 'servo', role: 1, density: 2.3 - 0.12 * i, bounce: 1.18, grip: 0.20,
+      flank: 0, chainPos: (i + 1) / 4, rowPos: -1.0, depth: i % 2,
+      upNeighbor: i > 0 ? `whip_${i - 1}` : null,
+      dnNeighbor: i < 3 ? `whip_${i + 1}` : null,
+    });
+  }
+  return {
+    name: 'Thresher',
+    style: '30-part whip-tail power striker',
+    idea: 'Agile 24-fin swimmer armed with a dense, springy 4-segment striker tail that coils and cracks sideways to launch booming shots and passes.',
+    color: '#2dd4bf',
+    parts,
+  };
+}
+
+function makeBulwark() {
+  // 31 parts: heavy armored 3-cell core + 24 propulsion side-fins (role 0) + 4 wide heavy armored bumper-wings (role 1)!
+  const parts = [
+    { id: 'head', parent: null, shape: 'cell', r: 13, x: 0, y: 0, joint: 'none', density: 1.9, bounce: 0.78, flank: 0, chainPos: 0, rowPos: 1.0, depth: 0 },
+    { id: 'mid',  parent: 'head', shape: 'cell', r: 13, ax: -20, ay: 0, bx: 0, by: 0, joint: 'fixed', density: 1.6, bounce: 0.72, flank: 0, chainPos: 0.5, rowPos: 0.0, depth: 0 },
+    { id: 'tail', parent: 'mid',  shape: 'cell', r: 10, ax: -18, ay: 0, bx: 0, by: 0, joint: 'fixed', density: 1.3, bounce: 0.60, flank: 0, chainPos: 1.0, rowPos: -1.0, depth: 0 },
+  ];
+  const rays = [
+    { par: 'head', ax:  1, ry: 12, row:  1.00, w1: 20, w2: 19 },
+    { par: 'head', ax: -7, ry: 13, row:  0.60, w1: 25, w2: 23 },
+    { par: 'mid',  ax:  4, ry: 13, row:  0.20, w1: 27, w2: 24 },
+    { par: 'mid',  ax: -6, ry: 13, row: -0.20, w1: 25, w2: 23 },
+    { par: 'tail', ax:  3, ry: 10, row: -0.60, w1: 21, w2: 19 },
+    { par: 'tail', ax: -6, ry:  9, row: -1.00, w1: 17, w2: 16 },
+  ];
+  for (const flank of [-1, 1]) {
+    const tag = flank < 0 ? 'L' : 'R';
+    rays.forEach((ry, idx) => {
+      const aId = `cil_${tag}${idx}_a`, bId = `cil_${tag}${idx}_b`;
+      const prevA = idx > 0 ? `cil_${tag}${idx - 1}_a` : null;
+      const nextA = idx < rays.length - 1 ? `cil_${tag}${idx + 1}_a` : null;
+      parts.push({
+        id: aId, parent: ry.par, shape: 'rod', w: ry.w1, h: 4.2,
+        ax: ry.ax, ay: flank * ry.ry, bx: -ry.w1 * 0.45, by: 0,
+        angle: flank * 92, minA: -76, maxA: 76, torque: 3.6, speed: 5.4,
+        joint: 'servo', role: 0, density: 1.05, bounce: 0.55, grip: 0.25,
+        flank, chainPos: 0.28, rowPos: ry.row, depth: 0,
+        upNeighbor: prevA, dnNeighbor: bId,
+      });
+      parts.push({
+        id: bId, parent: aId, shape: 'rod', w: ry.w2, h: 3.4,
+        ax: ry.w1 * 0.48, ay: 0, bx: -ry.w2 * 0.45, by: 0,
+        angle: 0, minA: -92, maxA: 92, torque: 2.9, speed: 5.7,
+        joint: 'servo', role: 0, density: 0.95, bounce: 0.55, grip: 0.25,
+        flank, chainPos: 0.90, rowPos: ry.row, depth: 1,
+        upNeighbor: aId, dnNeighbor: nextA,
+      });
+    });
+    // Wide armored front bumper-shields (role: 1 -> sweep wide to block shots or shove rivals!)
+    const s1 = `shd_${tag}0`, s2 = `shd_${tag}1`;
+    parts.push({
+      id: s1, parent: 'head', shape: 'rod', w: 25, h: 7.2,
+      ax: 10, ay: flank * 10, bx: -11, by: 0,
+      angle: flank * 72, minA: -52, maxA: 48, torque: 4.2, speed: 4.8,
+      joint: 'servo', role: 1, density: 2.4, bounce: 0.92, grip: 0.45,
+      flank, chainPos: 0.35, rowPos: 1.0, depth: 0,
+      upNeighbor: null, dnNeighbor: s2,
+    });
+    parts.push({
+      id: s2, parent: s1, shape: 'rod', w: 23, h: 6.6,
+      ax: 11.5, ay: 0, bx: -10, by: 0,
+      angle: flank * 14, minA: -58, maxA: 58, torque: 3.5, speed: 5.0,
+      joint: 'servo', role: 1, density: 2.15, bounce: 0.92, grip: 0.45,
+      flank, chainPos: 0.90, rowPos: 1.0, depth: 1,
+      upNeighbor: s1, dnNeighbor: null,
+    });
+  }
+  return {
+    name: 'Bulwark',
+    style: '31-part armored sweeper & blocker',
+    idea: 'Dense armored core with twin wide bumper-shields that flare out to block shots or body-check rivals off the orb and boost pads.',
+    color: '#818cf8',
+    parts,
+  };
+}
+
 export const ORGANISMS = [
   makeParamecium(),
   makeSerpent(),
   makeFlatworm(),
   makeJellyfish(),
+  makeMantis(),
+  makeThresher(),
+  makeBulwark(),
 ];

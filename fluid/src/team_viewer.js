@@ -1,8 +1,8 @@
-// BattleBench Fluid Team — 60 FPS Bioluminescent 3v3 / 5v5 Microscope Viewer!
-// Visualizes Rocket-League-style respawning nutrient fuel pads, live fuel gauges & limp-home mode,
-// emergent bioluminescent light signaling between teammates, and glowing fluid wakes.
+// BattleBench Fluid Team v2 — 60 FPS Interactive 3v3 / 5v5 Microscope Viewer!
+// Visualizes armored pincers / whip-tails / bumper-shields, tactile impact sparks,
+// limited local vision rings, whole-dish long-range bioluminescent light beams, and fuel pads!
 import {
-  TW, TH, TMARGIN, TBEVEL, TGOAL_HALF_H, TORB_R, THZ, TDECIDE_EVERY,
+  TW, TH, TMARGIN, TBEVEL, TGOAL_HALF_H, TORB_R, TVISION_R, TLIGHT_THRESH, THZ, TDECIDE_EVERY,
   createTeamMatch, stepTeamDecision, stepTeamDish,
 } from './team_sim.js';
 import { loadLocalPolicy } from './localnet.js';
@@ -15,6 +15,9 @@ cv.width = TW; cv.height = TH;
 const $ = id => document.getElementById(id);
 
 const TEAM_COL = ['#38bdf8', '#fb7185'];
+const ARMOR_COL = ['#bae6fd', '#fecdd3'];
+const FALLBACK_PROP = { Mantis: 'Flatworm', Thresher: 'Flatworm', Bulwark: 'Flatworm' };
+
 const LOCAL_POLICIES = {};
 {
   const raw = globalThis.__LOCAL_POLICIES || {};
@@ -30,36 +33,44 @@ const MOTES = Array.from({ length: 85 }, (_, i) => ({
 let m = null, cortexNets = [], localNets = [];
 let wakes = [], fx = [], lightRings = [];
 let paused = false, speed = 1, acc = 0, last = 0;
-let showWaves = true, showLights = true, showFuel = true;
+let showWaves = true, showLights = true, showFuel = true, showVision = false;
 
 function buildSquadIds(nPerTeam, preset) {
-  if (preset === 'serpent') return Array(nPerTeam * 2).fill(1);
-  if (preset === 'paramecium') return Array(nPerTeam * 2).fill(0);
-  if (preset === 'flatworm') return Array(nPerTeam * 2).fill(2);
-  if (preset === 'jellyfish') return Array(nPerTeam * 2).fill(3);
-  if (preset === 'clash') {
-    // Blue = Paramecium/Serpent/Jellyfish mix vs Red = Flatworm/Serpent/Paramecium mix
-    const b = Array.from({ length: nPerTeam }, (_, i) => [0, 1, 3, 2, 1][i % 5]);
-    const r = Array.from({ length: nPerTeam }, (_, i) => [2, 1, 0, 3, 2][i % 5]);
+  // 0=Paramecium, 1=Serpent, 2=Flatworm, 3=Jellyfish, 4=Mantis, 5=Thresher, 6=Bulwark
+  if (preset === 'specialists') {
+    const base = [5, 4, 6, 1, 0]; // Thresher striker, Mantis pincer dribbler, Bulwark blocker!
+    const b = Array.from({ length: nPerTeam }, (_, i) => base[i % base.length]);
+    const r = Array.from({ length: nPerTeam }, (_, i) => base[i % base.length]);
     return [...b, ...r];
   }
-  // Default 'mixed': balanced diverse bioluminescent squads!
-  const b = Array.from({ length: nPerTeam }, (_, i) => [1, 0, 3, 2, 1][i % 5]);
-  const r = Array.from({ length: nPerTeam }, (_, i) => [1, 2, 3, 0, 2][i % 5]);
+  if (preset === 'clash') {
+    // Interactive Specialists vs Pure Swimmers!
+    const b = Array.from({ length: nPerTeam }, (_, i) => [5, 4, 6, 5, 4][i % 5]);
+    const r = Array.from({ length: nPerTeam }, (_, i) => [1, 0, 3, 2, 1][i % 5]);
+    return [...b, ...r];
+  }
+  if (preset === 'mantis') return Array(nPerTeam * 2).fill(4);
+  if (preset === 'thresher') return Array(nPerTeam * 2).fill(5);
+  if (preset === 'bulwark') return Array(nPerTeam * 2).fill(6);
+  if (preset === 'serpent') return Array(nPerTeam * 2).fill(1);
+  // 'mixed': diverse blend of all 7 species!
+  const b = Array.from({ length: nPerTeam }, (_, i) => [5, 4, 6, 1, 3][i % 5]);
+  const r = Array.from({ length: nPerTeam }, (_, i) => [1, 4, 6, 2, 0][i % 5]);
   return [...b, ...r];
 }
 
 function initNets() {
-  cortexNets = m.agents.map(() => (CORTEX_FACTORY ? CORTEX_FACTORY() : { reset() {}, step() { return new Float32Array(5); } }));
+  cortexNets = m.agents.map(() => (CORTEX_FACTORY ? CORTEX_FACTORY() : { reset() {}, step() { return new Float32Array(8); } }));
   localNets = m.agents.map(ag => {
-    const fac = LOCAL_POLICIES[ag.name + '_s1'];
+    const fb = FALLBACK_PROP[ag.name] || 'Paramecium';
+    const fac = LOCAL_POLICIES[ag.name + '_s1'] || LOCAL_POLICIES[fb + '_s1'];
     return fac ? fac(ag.topo) : { reset() {}, step() { return new Float32Array(28); } };
   });
 }
 
 function start() {
   const nPerTeam = +$('modeSize').value || 3;
-  const preset = $('preset').value || 'mixed';
+  const preset = $('preset').value || 'specialists';
   const seed = +$('seed').value || 7;
   wakes = []; fx = []; lightRings = []; acc = 0;
   const squadIds = buildSquadIds(nPerTeam, preset);
@@ -79,6 +90,7 @@ $('preset').onchange = start;
 $('chkWaves').onchange = () => { showWaves = $('chkWaves').checked; };
 $('chkLights').onchange = () => { showLights = $('chkLights').checked; };
 $('chkFuel').onchange = () => { showFuel = $('chkFuel').checked; };
+$('chkVision').onchange = () => { showVision = $('chkVision').checked; };
 
 cv.addEventListener('click', ev => {
   if (!m || !m.orb || m.goalPause > 0) return;
@@ -92,8 +104,7 @@ cv.addEventListener('click', ev => {
 });
 
 function lightToColor(la, lb) {
-  // Smoothly map 2D bioluminescent signal vector to vivid distinct hues
-  const ang = Math.atan2(lb, la); // -PI..PI
+  const ang = Math.atan2(lb, la);
   const hue = ((ang / (2 * Math.PI)) * 360 + 360) % 360;
   return `hsl(${Math.round(hue)}, 95%, 64%)`;
 }
@@ -103,28 +114,27 @@ function spawnWakesAndSignals() {
     for (const ag of m.agents) {
       const col = TEAM_COL[ag.team];
       for (const b of ag.bodies) {
-        if (b.isCircle || b.wakePush < 20) continue;
+        if (b.isCircle || b.wakePush < 22) continue;
         const nx = -Math.sin(b.a), ny = Math.cos(b.a), sign = b.vPerp >= 0 ? 1 : -1;
         wakes.push({
           x: b.x + nx * sign * 4, y: b.y + ny * sign * 4,
           vx: nx * sign * Math.min(44, b.wakePush * 0.16),
           vy: ny * sign * Math.min(44, b.wakePush * 0.16),
-          r: 2.0 + Math.min(3.0, b.wakePush * 0.011),
-          t: 0, life: 0.44 + Math.min(0.28, b.wakePush * 0.0012), col,
+          r: 2.0 + Math.min(3.2, b.wakePush * 0.011),
+          t: 0, life: 0.42 + Math.min(0.28, b.wakePush * 0.0012), col,
         });
       }
     }
     if (wakes.length > 420) wakes.splice(0, wakes.length - 420);
   }
-  // Emit visible bioluminescent light pulse rings when an organism flashes!
   if (showLights && m.tick % 10 === 0) {
     for (const ag of m.agents) {
       const mag = Math.hypot(ag.light[0], ag.light[1]);
-      if (mag > 0.18) {
+      if (mag > 0.16) {
         lightRings.push({
           x: ag.core.x, y: ag.core.y,
           col: lightToColor(ag.light[0], ag.light[1]),
-          mag: Math.min(1, mag * 2.1), t: 0, life: 0.65,
+          mag: Math.min(1, mag * 2.0), t: 0, life: 0.65,
         });
       }
     }
@@ -139,6 +149,13 @@ function eatEvents(evs) {
     } else if (e.e === 'fuel') {
       fx.push({ k: 'ring', x: e.x, y: e.y, r: e.big ? 16 : 12, t: 0, life: 0.55, col: '#fde047' });
       fx.push({ k: 'txt', x: e.x, y: e.y - 12, t: 0, life: 0.75, txt: e.big ? '+FUEL!' : '+fuel', col: '#fef08a' });
+    } else if (e.e === 'hit') {
+      fx.push({
+        k: 'spark', x: e.x, y: e.y,
+        r: Math.min(18, 5 + e.imp * 0.04),
+        t: 0, life: 0.28,
+        col: e.kind === 'orb' ? '#fef08a' : '#f472b6',
+      });
     } else if (e.e === 'goal') {
       fx.push({ k: 'ring', x: e.x, y: e.y, r: 22, t: 0, life: 0.9, col: TEAM_COL[e.side] });
       fx.push({ k: 'txt', x: TW * 0.5, y: TH * 0.44, t: 0, life: 1.0, txt: e.side === 0 ? 'BLUE GOAL!' : 'RED GOAL!', col: TEAM_COL[e.side], big: true });
@@ -172,34 +189,25 @@ function drawDish() {
     g.beginPath(); g.arc(mx, my, pt.r, 0, Math.PI * 2); g.fill();
   }
 
-  // Beveled petri-dish rim
   g.strokeStyle = 'rgba(125, 211, 252, 0.36)';
   g.lineWidth = 3;
   g.beginPath();
-  g.moveTo(TMARGIN + TBEVEL, TMARGIN);
-  g.lineTo(TW - TMARGIN - TBEVEL, TMARGIN);
-  g.lineTo(TW - TMARGIN, TMARGIN + TBEVEL);
-  g.lineTo(TW - TMARGIN, TH - TMARGIN - TBEVEL);
-  g.lineTo(TW - TMARGIN - TBEVEL, TH - TMARGIN);
-  g.lineTo(TMARGIN + TBEVEL, TH - TMARGIN);
-  g.lineTo(TMARGIN, TH - TMARGIN - TBEVEL);
-  g.lineTo(TMARGIN, TMARGIN + TBEVEL);
-  g.closePath();
-  g.stroke();
+  g.moveTo(TMARGIN + TBEVEL, TMARGIN); g.lineTo(TW - TMARGIN - TBEVEL, TMARGIN);
+  g.lineTo(TW - TMARGIN, TMARGIN + TBEVEL); g.lineTo(TW - TMARGIN, TH - TMARGIN - TBEVEL);
+  g.lineTo(TW - TMARGIN - TBEVEL, TH - TMARGIN); g.lineTo(TMARGIN + TBEVEL, TH - TMARGIN);
+  g.lineTo(TMARGIN, TH - TMARGIN - TBEVEL); g.lineTo(TMARGIN, TMARGIN + TBEVEL);
+  g.closePath(); g.stroke();
 
-  // Glowing goal membranes
   const gTop = TH * 0.5 - TGOAL_HALF_H, gH = TGOAL_HALF_H * 2;
-  g.fillStyle = 'rgba(56, 189, 248, 0.15)';
-  g.fillRect(5, gTop, TMARGIN - 5, gH);
+  g.fillStyle = 'rgba(56, 189, 248, 0.15)'; g.fillRect(5, gTop, TMARGIN - 5, gH);
   g.strokeStyle = '#38bdf8'; g.lineWidth = 4.5;
   g.beginPath(); g.moveTo(TMARGIN, gTop); g.lineTo(TMARGIN, gTop + gH); g.stroke();
 
-  g.fillStyle = 'rgba(251, 113, 133, 0.15)';
-  g.fillRect(TW - TMARGIN, gTop, TMARGIN - 5, gH);
+  g.fillStyle = 'rgba(251, 113, 133, 0.15)'; g.fillRect(TW - TMARGIN, gTop, TMARGIN - 5, gH);
   g.strokeStyle = '#fb7185'; g.lineWidth = 4.5;
   g.beginPath(); g.moveTo(TW - TMARGIN, gTop); g.lineTo(TW - TMARGIN, gTop + gH); g.stroke();
 
-  // Rocket-League-style Nutrient Fuel Pads!
+  // Nutrient fuel pads
   for (const pad of m.pads) {
     if (pad.cooldown <= 0) {
       const pulse = 1 + 0.14 * Math.sin(m.t * 5.5 + pad.x * 0.02);
@@ -209,13 +217,11 @@ function drawDish() {
       rg.addColorStop(1, 'rgba(250, 204, 21, 0)');
       g.fillStyle = rg;
       g.beginPath(); g.arc(pad.x, pad.y, pad.r * 2.5 * pulse, 0, Math.PI * 2); g.fill();
-
       g.fillStyle = pad.big ? '#fde047' : '#86efac';
       g.beginPath(); g.arc(pad.x, pad.y, pad.r * 0.62, 0, Math.PI * 2); g.fill();
       g.strokeStyle = 'rgba(255,255,255,0.75)'; g.lineWidth = 1.5;
       g.beginPath(); g.arc(pad.x, pad.y, pad.r, 0, Math.PI * 2); g.stroke();
     } else {
-      // Dimmed socket + smooth radial recharge timer arc!
       const prog = 1 - pad.cooldown / pad.respawnDur;
       g.strokeStyle = 'rgba(148, 163, 184, 0.22)'; g.lineWidth = 2;
       g.beginPath(); g.arc(pad.x, pad.y, pad.r, 0, Math.PI * 2); g.stroke();
@@ -225,14 +231,49 @@ function drawDish() {
   }
 }
 
+function drawLongRangeLightLinks() {
+  if (!showLights) return;
+  // Subtle glowing sight-rays when a teammate broadcasts strongly from BEYOND direct local vision range!
+  for (let i = 0; i < m.agents.length; i++) {
+    const a = m.agents[i];
+    const mag = Math.hypot(a.light[0], a.light[1]);
+    if (mag < 0.22) continue;
+    const col = lightToColor(a.light[0], a.light[1]);
+    for (let j = 0; j < m.agents.length; j++) {
+      if (i === j || m.agents[j].team !== a.team) continue;
+      const b = m.agents[j];
+      const d = Math.hypot(a.core.x - b.core.x, a.core.y - b.core.y);
+      if (d > TVISION_R * 0.85) {
+        g.save();
+        g.strokeStyle = col;
+        g.globalAlpha = Math.min(0.26, mag * 0.28);
+        g.lineWidth = 1.4;
+        g.setLineDash([6, 8]);
+        g.beginPath(); g.moveTo(a.core.x, a.core.y); g.lineTo(b.core.x, b.core.y); g.stroke();
+        g.restore();
+      }
+    }
+  }
+}
+
 function drawAgent(ag) {
   const baseCol = TEAM_COL[ag.team];
+  const armorCol = ARMOR_COL[ag.team];
   const isLimp = ag.fuel < 0.15;
+
+  // Optional local vision radius ring (420px)
+  if (showVision) {
+    g.save();
+    g.strokeStyle = baseCol; g.globalAlpha = 0.11; g.lineWidth = 1.2;
+    g.setLineDash([4, 6]);
+    g.beginPath(); g.arc(ag.core.x, ag.core.y, TVISION_R, 0, Math.PI * 2); g.stroke();
+    g.restore();
+  }
 
   // Bioluminescent light signal halo radiating from core!
   if (showLights) {
     const rawMag = Math.hypot(ag.light[0], ag.light[1]);
-    const mag = Math.min(1, rawMag * 2.1);
+    const mag = Math.min(1, rawMag * 2.0);
     if (mag > 0.12) {
       const lCol = lightToColor(ag.light[0], ag.light[1]);
       const rad = 20 + mag * 34;
@@ -247,36 +288,51 @@ function drawAgent(ag) {
     }
   }
 
-  // Articulated segments (cilia / spine / ribbon-fins / bell)
+  // 1) Thin propulsion rods (role 0) first
   for (const b of ag.bodies) {
-    if (b.isCircle) continue;
+    if (b.isCircle || b.role === 1) continue;
     g.save();
     g.translate(b.x, b.y); g.rotate(b.a);
     const waveAmt = showWaves && b.motorIdx >= 0 ? (ag.waveMsg[b.motorIdx * 2] || 0) : 0;
     const glow = Math.max(0, waveAmt);
     g.fillStyle = glow > 0.18 ? `rgba(253, 224, 71, ${0.32 + 0.52 * glow})` : baseCol;
-    g.globalAlpha = isLimp ? 0.52 : 0.84;
+    g.globalAlpha = isLimp ? 0.50 : 0.82;
     g.beginPath(); g.roundRect(-b.hw, -b.hh, b.hw * 2, b.hh * 2, b.hh); g.fill();
-    g.globalAlpha = isLimp ? 0.4 : 0.9;
+    g.globalAlpha = isLimp ? 0.4 : 0.85;
     g.strokeStyle = 'rgba(255,255,255,0.42)'; g.lineWidth = 0.9; g.stroke();
     g.restore();
   }
 
-  // Body cells
+  // 2) Heavy armored manipulator appendages (role 1: Mantis pincers, Thresher whip-tail, Bulwark bumper-shields!)
+  for (const b of ag.bodies) {
+    if (b.isCircle || b.role !== 1) continue;
+    g.save();
+    g.translate(b.x, b.y); g.rotate(b.a);
+    // Distinct armored styling: grippy pincers get golden-amber inner edge; bouncy strikers get bright metallic white trim!
+    g.fillStyle = armorCol;
+    g.globalAlpha = isLimp ? 0.65 : 0.95;
+    g.beginPath(); g.roundRect(-b.hw, -b.hh, b.hw * 2, b.hh * 2, b.hh * 0.85); g.fill();
+    g.globalAlpha = 1;
+    g.strokeStyle = b.grip > 0.65 ? '#fde047' : (b.bounce > 1.0 ? '#2dd4bf' : '#ffffff');
+    g.lineWidth = 2.0; g.stroke();
+    g.restore();
+  }
+
+  // 3) Body cells
   for (const b of ag.bodies) {
     if (!b.isCircle) continue;
     g.save();
     g.translate(b.x, b.y); g.rotate(b.a);
-    g.fillStyle = baseCol; g.globalAlpha = isLimp ? 0.62 : 0.92;
+    g.fillStyle = baseCol; g.globalAlpha = isLimp ? 0.62 : 0.94;
     g.beginPath(); g.arc(0, 0, b.r, 0, Math.PI * 2); g.fill();
     g.globalAlpha = 1;
-    g.strokeStyle = isLimp ? '#fb923c' : 'rgba(255,255,255,0.75)'; g.lineWidth = isLimp ? 2.0 : 1.4; g.stroke();
+    g.strokeStyle = isLimp ? '#fb923c' : (b.density > 1.8 ? '#e2e8f0' : 'rgba(255,255,255,0.75)');
+    g.lineWidth = isLimp ? 2.1 : (b.density > 1.8 ? 2.4 : 1.4); g.stroke();
     if (b === ag.core) {
-      // Bioluminescent core emitter dot!
       const mag = Math.hypot(ag.light[0], ag.light[1]);
-      if (showLights && mag > 0.15) {
+      if (showLights && mag > TLIGHT_THRESH) {
         g.fillStyle = lightToColor(ag.light[0], ag.light[1]);
-        g.beginPath(); g.arc(-b.r * 0.18, 0, 3.2 + mag * 2.5, 0, Math.PI * 2); g.fill();
+        g.beginPath(); g.arc(-b.r * 0.18, 0, 3.2 + Math.min(4, mag * 4.5), 0, Math.PI * 2); g.fill();
       }
       g.fillStyle = '#04101d';
       g.beginPath(); g.arc(b.r * 0.42, -b.r * 0.28, 2.0, 0, Math.PI * 2); g.fill();
@@ -285,7 +341,7 @@ function drawAgent(ag) {
     g.restore();
   }
 
-  // Sleek Fuel Gauge Arc around core (+ pulsing amber warning in Limp-Home Mode!)
+  // Fuel gauge arc + Limp-Home warning
   if (showFuel) {
     const cx = ag.core.x, cy = ag.core.y, fr = ag.core.r + 6.5;
     g.strokeStyle = 'rgba(15, 23, 42, 0.72)'; g.lineWidth = 3.2;
@@ -315,8 +371,8 @@ function drawOrb() {
 }
 
 function drawHud() {
-  g.fillStyle = 'rgba(4, 11, 20, 0.84)';
-  g.beginPath(); g.roundRect(TW * 0.5 - 195, 10, 390, 44, 10); g.fill();
+  g.fillStyle = 'rgba(4, 11, 20, 0.85)';
+  g.beginPath(); g.roundRect(TW * 0.5 - 205, 10, 410, 44, 10); g.fill();
   g.strokeStyle = 'rgba(56, 189, 248, 0.34)'; g.lineWidth = 1.2; g.stroke();
 
   g.font = '800 17px system-ui, sans-serif'; g.textAlign = 'right';
@@ -330,7 +386,7 @@ function drawHud() {
   const bFuel = Math.round(100 * m.agents.slice(0, m.nPerTeam).reduce((s, a) => s + a.fuel, 0) / m.nPerTeam);
   const rFuel = Math.round(100 * m.agents.slice(m.nPerTeam).reduce((s, a) => s + a.fuel, 0) / m.nPerTeam);
   g.textAlign = 'center'; g.fillStyle = '#94a3b8'; g.font = '600 11.5px system-ui';
-  g.fillText(`Fuel: Blue ${bFuel}% · Red ${rFuel}%  |  ${rem}s  ·  Click to drop orb`, TW * 0.5, 48);
+  g.fillText(`Fuel: Blue ${bFuel}% · Red ${rFuel}%  |  ${rem}s  ·  Click dish to drop orb`, TW * 0.5, 48);
 
   if (m.result) {
     g.fillStyle = 'rgba(4, 11, 20, 0.88)';
@@ -343,7 +399,8 @@ function drawHud() {
 
 function draw(dt) {
   drawDish();
-  // Fluid wakes
+  drawLongRangeLightLinks();
+
   for (let i = wakes.length - 1; i >= 0; i--) {
     const p = wakes[i]; p.t += dt;
     if (p.t >= p.life) { wakes.splice(i, 1); continue; }
@@ -354,7 +411,6 @@ function draw(dt) {
   }
   g.globalAlpha = 1;
 
-  // Expanding bioluminescent light ripples!
   for (let i = lightRings.length - 1; i >= 0; i--) {
     const lr = lightRings[i]; lr.t += dt;
     if (lr.t >= lr.life) { lightRings.splice(i, 1); continue; }
@@ -364,11 +420,9 @@ function draw(dt) {
   }
   g.globalAlpha = 1;
 
-  // Draw agents & orb
   for (const ag of m.agents) drawAgent(ag);
   drawOrb();
 
-  // Pickup & goal FX
   for (let i = fx.length - 1; i >= 0; i--) {
     const f = fx[i]; f.t += dt;
     if (f.t >= f.life) { fx.splice(i, 1); continue; }
@@ -377,6 +431,11 @@ function draw(dt) {
     if (f.k === 'ring') {
       g.strokeStyle = f.col; g.lineWidth = 3.2 * k;
       g.beginPath(); g.arc(f.x, f.y, f.r + (1 - k) * 44, 0, Math.PI * 2); g.stroke();
+    } else if (f.k === 'spark') {
+      g.fillStyle = f.col;
+      g.beginPath(); g.arc(f.x, f.y, f.r * k, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = '#ffffff'; g.lineWidth = 1.6 * k;
+      g.beginPath(); g.arc(f.x, f.y, f.r * (1.8 - k), 0, Math.PI * 2); g.stroke();
     } else if (f.k === 'txt') {
       g.fillStyle = f.col; g.font = f.big ? '800 32px system-ui' : '700 13px system-ui'; g.textAlign = 'center';
       g.fillText(f.txt, f.x, f.y - (1 - k) * 26);
@@ -386,7 +445,6 @@ function draw(dt) {
   drawHud();
 }
 
-// Expose deterministic step helper for visual QA strips!
 globalThis.__stepTeamTick = () => {
   if (!m.result) {
     if (m.tick % TDECIDE_EVERY === 0 && m.goalPause <= 0) stepTeamDecision(m, cortexNets, localNets);

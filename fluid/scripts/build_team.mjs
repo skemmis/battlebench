@@ -1,4 +1,4 @@
-// Bundles BattleBench Fluid Team (3v3 / 5v5 Fuel & Bioluminescent Light-Signaling Fluid Soccer!)
+// Bundles BattleBench Fluid Team v2 (3v3/5v5 Interactive Pincers/Whip-Tails/Shields + Fuel + Limited Vision + Lights!)
 import { readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync } from 'node:fs';
 
 const strip = s => s.replace(/^import[\s\S]*?from\s+['"][^'"]+['"];?\s*$/gm, '').replace(/^export /gm, '');
@@ -24,55 +24,57 @@ const js =
     .join('\n');
 
 const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>BattleBench Fluid 3v3 — Fuel &amp; Bioluminescent Team Soccer</title>
+<title>BattleBench Fluid 3v3 — Interactive Limb, Fuel &amp; Bioluminescent Team Soccer</title>
 <style>
   *{box-sizing:border-box}
   body{margin:0;background:#040a12;color:#e2e8f0;font:14px/1.45 system-ui,-apple-system,sans-serif}
   main{max-width:1240px;margin:0 auto;padding:12px 16px 28px}
   canvas{width:100%;height:auto;border-radius:14px;display:block;background:#061422;box-shadow:0 14px 44px rgba(0,0,0,.65);cursor:crosshair;border:1px solid #16304b}
-  .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0 10px;background:#071320;border:1px solid #16304b;border-radius:11px;padding:8px 12px}
-  .brand{font-weight:800;font-size:15.5px;color:#38bdf8;margin-right:4px}
-  select,input,button{font:inherit;padding:5px 9px;border-radius:7px;border:1px solid #1e3a52;background:#0d2133;color:inherit;font-size:13px}
+  .bar{display:flex;flex-wrap:wrap;gap:7px;align-items:center;margin:6px 0 10px;background:#071320;border:1px solid #16304b;border-radius:11px;padding:8px 12px}
+  .brand{font-weight:800;font-size:15px;color:#38bdf8;margin-right:4px}
+  select,input,button{font:inherit;padding:5px 8px;border-radius:7px;border:1px solid #1e3a52;background:#0d2133;color:inherit;font-size:12.5px}
   button{cursor:pointer}button:hover{background:#16344f}
   button.primary{background:#0284c7;border-color:#38bdf8;color:#fff;font-weight:600}
-  input[type=number]{width:58px}
-  label{display:inline-flex;align-items:center;gap:4px;cursor:pointer;user-select:none;font-size:12.5px;color:#bae6fd}
+  input[type=number]{width:56px}
+  label{display:inline-flex;align-items:center;gap:4px;cursor:pointer;user-select:none;font-size:12px;color:#bae6fd}
   .info{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;margin-top:8px;padding:9px 12px;background:#081624;border:1px solid #16304b;border-radius:9px;font-size:12.5px;color:#cbd5e1}
   .legend{color:#94a3b8;font-size:12px;margin-top:6px}
 </style></head><body><main>
 <div class="bar">
-  <span class="brand">BattleBench Fluid · Team Arena</span>
+  <span class="brand">BattleBench Fluid · 3v3 Sandbox</span>
   <select id="modeSize">
     <option value="3" selected>3v3 Team Soccer</option>
-    <option value="5">5v5 Swarm Soccer</option>
+    <option value="5">5v5 Swarm</option>
     <option value="2">2v2 Duo</option>
     <option value="1">1v1 Fuel Duel</option>
   </select>
   <select id="preset">
-    <option value="mixed" selected>Mixed Species Squads</option>
-    <option value="clash">Species Clash</option>
+    <option value="specialists" selected>Specialists (Thresher · Mantis · Bulwark)</option>
+    <option value="clash">Specialists vs Pure Swimmers</option>
+    <option value="mixed">All-Species Mixed</option>
+    <option value="mantis">All Mantis (Pincer Grapplers)</option>
+    <option value="thresher">All Thresher (Whip-Tail Strikers)</option>
+    <option value="bulwark">All Bulwark (Armored Blockers)</option>
     <option value="serpent">All Serpents</option>
-    <option value="paramecium">All Paramecia</option>
-    <option value="jellyfish">All Jellyfish</option>
-    <option value="flatworm">All Flatworms</option>
   </select>
   <span>seed</span><input id="seed" type="number" value="7">
   <button id="go" class="primary">Kickoff</button>
   <button id="next">Next</button>
   <button id="pause">Pause</button>
   <select id="speed"><option value="1">1x</option><option value="0.5">0.5x</option><option value="2">2x</option></select>
-  <label><input id="chkLights" type="checkbox" checked> Light Signals</label>
-  <label><input id="chkFuel" type="checkbox" checked> Fuel Rings</label>
-  <label><input id="chkWaves" type="checkbox" checked> Wave Glow</label>
+  <label><input id="chkLights" type="checkbox" checked> Lights</label>
+  <label><input id="chkFuel" type="checkbox" checked> Fuel</label>
+  <label><input id="chkWaves" type="checkbox" checked> Waves</label>
+  <label><input id="chkVision" type="checkbox"> Vision Rings</label>
 </div>
 <canvas id="cv"></canvas>
 <div class="info">
   <div id="squadInfo"></div>
-  <div><b style="color:#fde047">Corner Pads:</b> +65% fuel (9s) &nbsp;·&nbsp; <b style="color:#86efac">Mid Motes:</b> +40% fuel (6s) &nbsp;·&nbsp; <b style="color:#fb923c">Empty Tank:</b> Limp-home mode</div>
+  <div><b style="color:#fde047">Mantis:</b> grippy pincers &nbsp;·&nbsp; <b style="color:#2dd4bf">Thresher:</b> springy whip-tail &nbsp;·&nbsp; <b style="color:#818cf8">Bulwark:</b> armored bumper-shields</div>
 </div>
-<div class="legend">Every organism swims purely using its 25–33 part emergent fluid body while a central strategic brain decides when to contest the orb, detour for fuel pads, throttle down to glide, and flash live bioluminescent light signals to teammates. <b>Click anywhere</b> in the dish to drop the orb!</div>
+<div class="legend">Creatures have <b>limited local vision</b> (~1/3 of the dish) + live <b>part touch sensors</b>, while <b>bioluminescent light flashes</b> pierce the entire dark dish so teammates can signal across the field. <b>Click anywhere</b> to drop the orb!</div>
 <script>${js}</script></body></html>`;
 
 mkdirSync(new URL('../dist/', import.meta.url), { recursive: true });
 writeFileSync(new URL('../dist/fluid_team.html', import.meta.url), html);
-console.log(`built dist/fluid_team.html ${Math.round(html.length / 1024)} KB (local brains: ${Object.keys(localPolicies).length}, team cortex: ${teamCortex ? 'YES' : 'NO'})`);
+console.log(`built dist/fluid_team.html ${Math.round(html.length / 1024)} KB (local brains: ${Object.keys(localPolicies).length}, team cortex v${teamCortex?.v || 1}: ${teamCortex ? 'YES' : 'NO'})`);

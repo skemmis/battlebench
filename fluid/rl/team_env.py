@@ -1,11 +1,12 @@
-"""Python ctypes bridge to Rust 3v3/5v5 Fuel & Bioluminescent Fluid Soccer engine (bb_fluid_team)."""
+"""Python ctypes bridge to Rust 3v3/5v5 Interactive Fluid Soccer Engine v2 (bb_fluid_team)."""
 import ctypes
 import json
 import os
 import numpy as np
 
-CORTEX_OBS_DIM = 36
-CORTEX_ACT_DIM = 5
+CORTEX_OBS_DIM = 48
+CORTEX_ACT_DIM = 8
+GLOBAL_STATE_DIM = 68
 SEG_OBS_DIM = 20
 MSG_DIM = 2
 
@@ -15,10 +16,12 @@ class CSegDef(ctypes.Structure):
         ("shape", ctypes.c_int32),
         ("parent_idx", ctypes.c_int32),
         ("jtype", ctypes.c_int32),
+        ("role", ctypes.c_int32),
         ("w", ctypes.c_float), ("h", ctypes.c_float), ("r", ctypes.c_float),
         ("ax", ctypes.c_float), ("ay", ctypes.c_float), ("bx", ctypes.c_float), ("by", ctypes.c_float),
         ("angle_deg", ctypes.c_float), ("min_deg", ctypes.c_float), ("max_deg", ctypes.c_float),
         ("torque", ctypes.c_float), ("speed", ctypes.c_float),
+        ("density", ctypes.c_float), ("bounce", ctypes.c_float), ("grip", ctypes.c_float),
         ("flank", ctypes.c_float), ("chain_pos", ctypes.c_float), ("row_pos", ctypes.c_float), ("depth", ctypes.c_float),
         ("up_mi", ctypes.c_int32), ("dn_mi", ctypes.c_int32),
     ]
@@ -41,8 +44,8 @@ def _get_lib():
         ]
         lib.tvec_create.restype = ctypes.c_void_p
         lib.tvec_free.argtypes = [ctypes.c_void_p]
-        lib.tvec_reset_one.argtypes = [ctypes.c_void_p, ctypes.c_int32, i32p, ctypes.c_uint64, f32p]
-        lib.tvec_step.argtypes = [ctypes.c_void_p, f32p, ctypes.c_float, f32p, f32p, i32p, i32p]
+        lib.tvec_reset_one.argtypes = [ctypes.c_void_p, ctypes.c_int32, i32p, ctypes.c_uint64, f32p, f32p]
+        lib.tvec_step.argtypes = [ctypes.c_void_p, f32p, ctypes.c_float, f32p, f32p, f32p, i32p, i32p]
         lib.tvec_stats.argtypes = [ctypes.c_void_p, f32p]
         _LIB = lib
     return _LIB
@@ -53,8 +56,18 @@ def load_organisms_and_brains():
     with open(os.path.join(here, "organisms.json")) as f:
         orgs = json.load(f)
     brains = []
+    # For our 3 new cilia/fin-propelled interactive archetypes (Mantis, Thresher, Bulwark),
+    # if a dedicated _s1.json isn't present yet, reuse our emergent Paramecium/Flatworm shared local cilia brain zero-shot!
+    fallback_map = {
+        "Mantis": "Flatworm",
+        "Thresher": "Flatworm",
+        "Bulwark": "Flatworm",
+    }
     for org in orgs:
         p = os.path.join(here, "..", "trained", f"{org['name']}_s1.json")
+        if not os.path.exists(p):
+            fb = fallback_map.get(org["name"], "Paramecium")
+            p = os.path.join(here, "..", "trained", f"{fb}_s1.json")
         with open(p) as f:
             brains.append(json.load(f))
     return orgs, brains
@@ -86,24 +99,26 @@ def pack_orgs(orgs):
     flat = []
     for org in orgs:
         id_to_idx = {p["id"]: i for i, p in enumerate(org["parts"])}
-        servos = [p for p in org["parts"] if p.get("joint") == "servo"]
-        id_to_mi = {p["id"]: i for i, p in enumerate(servos)}
+        prop_servos = [p for p in org["parts"] if p.get("joint") == "servo" and int(p.get("role", 0)) == 0]
+        id_to_mi = {p["id"]: i for i, p in enumerate(prop_servos)}
         for p in org["parts"]:
             j = p.get("joint", "none")
             jtype = 2 if j == "servo" else (1 if j == "fixed" else 0)
+            role = int(p.get("role", 0))
             par = p.get("parent")
             p_idx = id_to_idx[par] if par in id_to_idx else -1
             up = p.get("upNeighbor")
             dn = p.get("dnNeighbor")
-            up_mi = id_to_mi[up] if up in id_to_mi else -1
-            dn_mi = id_to_mi[dn] if dn in id_to_mi else -1
+            up_mi = id_to_mi[up] if (role == 0 and up in id_to_mi) else -1
+            dn_mi = id_to_mi[dn] if (role == 0 and dn in id_to_mi) else -1
             flat.append(CSegDef(
                 0 if p.get("shape") == "cell" else 1,
-                p_idx, jtype,
+                p_idx, jtype, role,
                 float(p.get("w", 16)), float(p.get("h", 4)), float(p.get("r", 10)),
                 float(p.get("ax", 0)), float(p.get("ay", 0)), float(p.get("bx", 0)), float(p.get("by", 0)),
                 float(p.get("angle", 0)), float(p.get("minA", -65)), float(p.get("maxA", 65)),
                 float(p.get("torque", 1.0)), float(p.get("speed", 2.0)),
+                float(p.get("density", 1.0)), float(p.get("bounce", 0.55)), float(p.get("grip", 0.30)),
                 float(p.get("flank", 0)), float(p.get("chainPos", 0)), float(p.get("rowPos", 0)), float(p.get("depth", 0)),
                 up_mi, dn_mi,
             ))
@@ -112,7 +127,7 @@ def pack_orgs(orgs):
 
 
 class VecTeamFluidEnv:
-    def __init__(self, orgs, brains, n_envs=24, n_per_team=3):
+    def __init__(self, orgs, brains, n_envs=20, n_per_team=3):
         self.lib = _get_lib()
         self.n_envs = n_envs
         self.n_per_team = n_per_team
@@ -128,10 +143,11 @@ class VecTeamFluidEnv:
             w_arr.shape[1],
         )
         self.obs = np.zeros((n_envs, self.n_agents, CORTEX_OBS_DIM), dtype=np.float32)
+        self.g_state = np.zeros((n_envs, GLOBAL_STATE_DIM), dtype=np.float32)
         self.rew = np.zeros((n_envs, self.n_agents), dtype=np.float32)
         self.done = np.zeros((n_envs,), dtype=np.int32)
         self.win = np.zeros((n_envs,), dtype=np.int32)
-        self._st = np.zeros((n_envs, 6), dtype=np.float32)
+        self._st = np.zeros((n_envs, 8), dtype=np.float32)
 
     def reset_one(self, env_i, bot_ids, seed):
         ids = np.ascontiguousarray(bot_ids, dtype=np.int32)
@@ -140,6 +156,7 @@ class VecTeamFluidEnv:
             ids.ctypes.data_as(ctypes.POINTER(ctypes.c_int32)),
             int(seed),
             self.obs[env_i].ctypes.data_as(ctypes.POINTER(ctypes.c_float)),
+            self.g_state[env_i].ctypes.data_as(ctypes.POINTER(ctypes.c_float)),
         )
 
     def step(self, acts, shaping_w=1.0):
@@ -149,11 +166,12 @@ class VecTeamFluidEnv:
             a.ctypes.data_as(ctypes.POINTER(ctypes.c_float)),
             float(shaping_w),
             self.obs.ctypes.data_as(ctypes.POINTER(ctypes.c_float)),
+            self.g_state.ctypes.data_as(ctypes.POINTER(ctypes.c_float)),
             self.rew.ctypes.data_as(ctypes.POINTER(ctypes.c_float)),
             self.done.ctypes.data_as(ctypes.POINTER(ctypes.c_int32)),
             self.win.ctypes.data_as(ctypes.POINTER(ctypes.c_int32)),
         )
-        return self.obs, self.rew, self.done, self.win
+        return self.obs, self.g_state, self.rew, self.done, self.win
 
     def stats(self):
         self.lib.tvec_stats(self.ptr, self._st.ctypes.data_as(ctypes.POINTER(ctypes.c_float)))

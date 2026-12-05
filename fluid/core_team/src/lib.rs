@@ -1,6 +1,11 @@
-//! BattleBench Fluid Team — High-Speed 3v3 / 5v5 Top-Down Fluid Soccer Engine
-//! with Rocket-League-Style Nutrient Fuel Pads, Limp-Home Mode, Bioluminescent Light Signaling,
-//! and Native Frozen Local-Segment Swimming Brains!
+//! BattleBench Fluid Team v2 — 3v3 / 5v5 Interactive Top-Down Fluid Soccer Engine
+//! Features:
+//!  - Real per-part density, bounce, tangential contact grip, and manipulator roles (pincers, whip-tails, shields!)
+//!  - Live per-part tactile contact sensing (orb touch, opponent body-check touch, wall touch)
+//!  - Rocket-League-style respawning nutrient fuel pads + metabolic effort burn + limp-home mode
+//!  - Realistic Limited Local Vision (420px) + Whole-Dish Long-Range Bioluminescent Light Signaling (1500px!)
+//!  - Unfrozen Head->Limb control (8-float HeadCortex actions: swim, throttle, 3 limb/whip/clamp channels, 2 lights)
+//!  - Full Bird's-Eye Global State (68 floats) for Centralized Team Critic (MAPPO) training!
 
 use std::f64::consts::PI;
 
@@ -11,8 +16,12 @@ pub const BEVEL: f64 = 110.0;
 pub const GOAL_HALF_H: f64 = 130.0;
 pub const ORB_R: f64 = 20.0;
 
+pub const VISION_R: f64 = 520.0;  // Local vision radius (~40% of pitch width — still blind across dish!)
+pub const PAD_SCENT_R: f64 = 540.0; // Local nutrient scent radius
+pub const LIGHT_THRESH: f32 = 0.10; // Bioluminescent flashes pierce the ENTIRE dark dish!
+
 pub const HZ: f64 = 60.0;
-pub const SUB: usize = 3; // crisp & 33% faster for 6–10 organisms!
+pub const SUB: usize = 3;
 pub const DT: f64 = 1.0 / (HZ * (SUB as f64));
 pub const ITER: usize = 8;
 pub const POS_ITER: usize = 2;
@@ -21,9 +30,10 @@ pub const DECIDE_EVERY: usize = 3; // 20 Hz decisions
 pub const MAX_MOTORS: usize = 28;
 pub const SEG_OBS_DIM: usize = 20;
 pub const MSG_DIM: usize = 2;
-pub const MAX_AGENTS: usize = 10; // supports up to 5v5!
-pub const CORTEX_OBS_DIM: usize = 36;
-pub const CORTEX_ACT_DIM: usize = 5; // cmd_fwd, cmd_lat, throttle, light_a, light_b
+pub const MAX_AGENTS: usize = 10;
+pub const CORTEX_OBS_DIM: usize = 48;
+pub const CORTEX_ACT_DIM: usize = 8; // cmd_fwd, cmd_lat, throttle, limb_a, limb_b, limb_c, light_a, light_b
+pub const GLOBAL_STATE_DIM: usize = 68; // Bird's-eye coach state (4 orb + 6*9 agents + 6 pads + 4 meta)
 pub const NUM_PADS: usize = 6;
 
 #[inline]
@@ -67,28 +77,25 @@ pub struct CSegDef {
     pub shape: i32,
     pub parent_idx: i32,
     pub jtype: i32,
+    pub role: i32, // 0 = propulsor swimmer, 1 = direct manipulator (pincer / whip-tail / bumper-shield)
     pub w: f32, pub h: f32, pub r: f32,
     pub ax: f32, pub ay: f32, pub bx: f32, pub by: f32,
     pub angle_deg: f32, pub min_deg: f32, pub max_deg: f32,
     pub torque: f32, pub speed: f32,
+    pub density: f32, pub bounce: f32, pub grip: f32,
     pub flank: f32, pub chain_pos: f32, pub row_pos: f32, pub depth: f32,
     pub up_mi: i32, pub dn_mi: i32,
 }
 
 #[derive(Clone)]
-struct LocalBrainWeights {
+pub(crate) struct LocalBrainWeights {
     h: usize,
     in_dim: usize,
-    w_fc: Vec<f32>,  // (h, in_dim)
-    b_fc: Vec<f32>,  // (h)
-    w_ih: Vec<f32>,  // (3h, h)
-    b_ih: Vec<f32>,  // (3h)
-    w_hh: Vec<f32>,  // (3h, h)
-    b_hh: Vec<f32>,  // (3h)
-    w_act: Vec<f32>, // (h)
-    b_act: f32,
-    w_msg: Vec<f32>, // (2, h)
-    b_msg: [f32; 2],
+    w_fc: Vec<f32>, b_fc: Vec<f32>,
+    w_ih: Vec<f32>, b_ih: Vec<f32>,
+    w_hh: Vec<f32>, b_hh: Vec<f32>,
+    w_act: Vec<f32>, b_act: f32,
+    w_msg: Vec<f32>, b_msg: [f32; 2],
 }
 
 impl LocalBrainWeights {
@@ -162,11 +169,12 @@ impl LocalBrainWeights {
 struct Body {
     is_circle: bool,
     is_orb: bool,
+    role: i32,
     x: f64, y: f64, vx: f64, vy: f64, a: f64, w: f64,
     inv_m: f64, inv_i: f64,
     hw: f64, hh: f64, r: f64,
+    density: f64, bounce: f64, grip: f64,
     agent_id: i32,
-    tree_id: i32,
     v_par: f64, v_perp: f64,
     flank: f64, chain_pos: f64, row_pos: f64, depth: f64,
 }
@@ -189,6 +197,7 @@ impl Body {
 #[derive(Clone)]
 struct Joint {
     jtype: i32,
+    role: i32,
     a_idx: usize, b_idx: usize,
     ax: f64, ay: f64, bx: f64, by: f64,
     ref_angle: f64, min_a: f64, max_a: f64,
@@ -200,31 +209,46 @@ struct Joint {
 #[derive(Clone)]
 struct NutrientPad {
     x: f64, y: f64,
-    value: f64,      // 0.65 (large corner pad) or 0.40 (midfield pad)
+    value: f64,
     respawn_dur: f64,
-    cooldown: f64,   // 0.0 => active & glowing!
+    cooldown: f64,
     r: f64,
 }
 
 #[derive(Clone)]
 struct AgentState {
     bot_id: usize,
-    team: usize, // 0 = Blue (attacks right), 1 = Red (attacks left)
+    team: usize,
+    slot: usize, // 0, 1, 2 (role specialization identity!)
     core_idx: usize,
     body_start: usize,
     body_end: usize,
-    motor_joints: Vec<usize>,
+    prop_joints: Vec<usize>, // role 0 swimming segments
+    manip_joints: Vec<usize>, // role 1 manipulator appendages (pincers / whip-tail / shields)
     up_idx: [i32; MAX_MOTORS],
     dn_idx: [i32; MAX_MOTORS],
-    prev_act: [f64; MAX_MOTORS],
+    prev_prop: [f64; MAX_MOTORS],
+    prev_manip: [f64; 12],
     h_seg: Vec<f32>,
     msg: [f32; MAX_MOTORS * MSG_DIM],
     fuel: f64,
     throttle: f64,
     light: [f32; 2],
+    mean_density: f64,
+    has_manip: f32,
+    // Live tactile contact sensors (reset each decision step!)
+    touch_orb_imp: f64,
+    touch_orb_fx: f64,
+    touch_orb_fy: f64,
+    touch_opp_imp: f64,
+    touch_opp_fx: f64,
+    touch_opp_fy: f64,
+    touch_wall: f64,
     prev_atk_dist: f64,
     fuel_pickups: i32,
     limp_ticks: i32,
+    orb_hits_cnt: i32,
+    opp_hits_cnt: i32,
     light_sum: f64,
 }
 
@@ -233,10 +257,11 @@ fn make_orb(x: f64, y: f64, vx: f64, vy: f64) -> Body {
     let r = ORB_R;
     let inertia = 0.5 * m * r * r;
     Body {
-        is_circle: true, is_orb: true,
+        is_circle: true, is_orb: true, role: 0,
         x, y, vx, vy, a: 0.0, w: 0.0,
         inv_m: 1.0 / m, inv_i: 1.0 / inertia,
-        hw: r, hh: r, r, agent_id: -1, tree_id: 0,
+        hw: r, hh: r, r, density: 1.0, bounce: 0.90, grip: 0.25,
+        agent_id: -1,
         v_par: 0.0, v_perp: 0.0, flank: 0.0, chain_pos: 0.0, row_pos: 0.0, depth: 0.0,
     }
 }
@@ -419,12 +444,12 @@ fn closest_on_rod(b: &Body, px: f64, py: f64) -> (f64, f64, f64) {
     (b.x + proj * ca, b.y + proj * sa, b.hh + 1.5)
 }
 
-fn resolve_pair(bodies: &mut [Body], i: usize, j: usize, orb_hit: &mut [f64; MAX_AGENTS]) {
+fn resolve_pair(bodies: &mut [Body], agents: &mut [AgentState], i: usize, j: usize) {
     let a_orb = bodies[i].is_orb;
     let b_orb = bodies[j].is_orb;
     let a_ag = bodies[i].agent_id;
     let b_ag = bodies[j].agent_id;
-    let (cax, cay, ra) = closest_on_rod(&bodies[i], bodies[j].x, bodies[j].y);
+    let (cax, cay, _ra) = closest_on_rod(&bodies[i], bodies[j].x, bodies[j].y);
     let (cbx, cby, rb) = closest_on_rod(&bodies[j], cax, cay);
     let (cax, cay, ra) = closest_on_rod(&bodies[i], cbx, cby);
 
@@ -440,11 +465,13 @@ fn resolve_pair(bodies: &mut [Body], i: usize, j: usize, orb_hit: &mut [f64; MAX
     let msum = inv_ma + inv_mb;
     if msum <= 0.0 { return; }
 
-    let corr = (pen - 0.25).max(0.0) * 0.65 / msum;
+    let corr = (pen - 0.22).max(0.0) * 0.70 / msum;
     bodies[i].x -= nx * corr * inv_ma; bodies[i].y -= ny * corr * inv_ma;
     bodies[j].x += nx * corr * inv_mb; bodies[j].y += ny * corr * inv_mb;
 
-    let (rax, ray) = (cax + nx * ra - bodies[i].x, cay + ny * ra - bodies[i].y);
+    let cx = cax + nx * ra;
+    let cy = cay + ny * ra;
+    let (rax, ray) = (cx - bodies[i].x, cy - bodies[i].y);
     let (rbx, rby) = (cbx - nx * rb - bodies[j].x, cby - ny * rb - bodies[j].y);
     let vax = bodies[i].vx - bodies[i].w * ray; let vay = bodies[i].vy + bodies[i].w * rax;
     let vbx = bodies[j].vx - bodies[j].w * rby; let vby = bodies[j].vy + bodies[j].w * rbx;
@@ -452,15 +479,59 @@ fn resolve_pair(bodies: &mut [Body], i: usize, j: usize, orb_hit: &mut [f64; MAX
     let vn = rvx * nx + rvy * ny;
     if vn >= 0.0 { return; }
 
-    let e = if a_orb || b_orb { 0.92 } else { 0.34 };
+    // Per-part bounce & grip! (Grippy low-bounce pincers cradle; bouncy dense whip-tails launch rockets!)
+    let e = if a_orb {
+        bodies[j].bounce
+    } else if b_orb {
+        bodies[i].bounce
+    } else {
+        0.5 * (bodies[i].bounce + bodies[j].bounce)
+    };
     let rn_a = rax * ny - ray * nx; let rn_b = rbx * ny - rby * nx;
     let kn = msum + rn_a * rn_a * inv_ia + rn_b * rn_b * inv_ib;
     let jn = -(1.0 + e) * vn / kn;
-    bodies[i].apply_impulse(-jn * nx, -jn * ny, rax, ray);
-    bodies[j].apply_impulse(jn * nx, jn * ny, rbx, rby);
 
-    if a_orb && b_ag >= 0 && (b_ag as usize) < MAX_AGENTS { orb_hit[b_ag as usize] += jn.abs(); }
-    else if b_orb && a_ag >= 0 && (a_ag as usize) < MAX_AGENTS { orb_hit[a_ag as usize] += jn.abs(); }
+    // Tangential contact friction (grip!) so pincers/cradles can physically carry & steer the orb or shove rivals!
+    let (tx, ty) = (-ny, nx);
+    let vt = rvx * tx + rvy * ty;
+    let rt_a = rax * ty - ray * tx; let rt_b = rbx * ty - rby * tx;
+    let kt = msum + rt_a * rt_a * inv_ia + rt_b * rt_b * inv_ib;
+    let mu = bodies[i].grip.max(bodies[j].grip);
+    let jt = clamp(-vt / kt, -jn * mu, jn * mu);
+
+    let jx = jn * nx + jt * tx;
+    let jy = jn * ny + jt * ty;
+    bodies[i].apply_impulse(-jx, -jy, rax, ray);
+    bodies[j].apply_impulse(jx, jy, rbx, rby);
+
+    // Record live tactile touch sensors on the agents!
+    let imp = jn.abs();
+    if a_orb && b_ag >= 0 {
+        let ag = &mut agents[b_ag as usize];
+        ag.touch_orb_imp += imp;
+        ag.touch_orb_fx += cx - bodies[ag.core_idx].x;
+        ag.touch_orb_fy += cy - bodies[ag.core_idx].y;
+    } else if b_orb && a_ag >= 0 {
+        let ag = &mut agents[a_ag as usize];
+        ag.touch_orb_imp += imp;
+        ag.touch_orb_fx += cx - bodies[ag.core_idx].x;
+        ag.touch_orb_fy += cy - bodies[ag.core_idx].y;
+    } else if a_ag >= 0 && b_ag >= 0 && a_ag != b_ag {
+        let ta = agents[a_ag as usize].team;
+        let tb = agents[b_ag as usize].team;
+        if ta != tb {
+            let ca_x = bodies[agents[a_ag as usize].core_idx].x;
+            let ca_y = bodies[agents[a_ag as usize].core_idx].y;
+            let cb_x = bodies[agents[b_ag as usize].core_idx].x;
+            let cb_y = bodies[agents[b_ag as usize].core_idx].y;
+            agents[a_ag as usize].touch_opp_imp += imp;
+            agents[a_ag as usize].touch_opp_fx += cx - ca_x;
+            agents[a_ag as usize].touch_opp_fy += cy - ca_y;
+            agents[b_ag as usize].touch_opp_imp += imp;
+            agents[b_ag as usize].touch_opp_fx += cx - cb_x;
+            agents[b_ag as usize].touch_opp_fy += cy - cb_y;
+        }
+    }
 }
 
 pub struct TeamFluidEnv {
@@ -477,7 +548,6 @@ pub struct TeamFluidEnv {
     orb_idx: usize,
     last_orb_x: f64,
     pads: [NutrientPad; NUM_PADS],
-    orb_hit: [f64; MAX_AGENTS],
     step_cnt: i32,
 }
 
@@ -493,35 +563,41 @@ impl TeamFluidEnv {
             agents: Vec::with_capacity(MAX_AGENTS),
             orb_idx: 0, last_orb_x: W * 0.5,
             pads: make_pads(),
-            orb_hit: [0.0; MAX_AGENTS],
             step_cnt: 0,
         }
     }
 
-    fn spawn_agent(&mut self, def: &[CSegDef], bot_id: usize, team: usize, ag_idx: usize, sx: f64, sy: f64, heading: f64, seg_h: usize) {
+    fn spawn_agent(&mut self, def: &[CSegDef], bot_id: usize, team: usize, slot: usize, ag_idx: usize, sx: f64, sy: f64, heading: f64, seg_h: usize) {
         let base_idx = self.bodies.len();
-        let tree_id = (ag_idx + 1) as i32;
-        let mut motor_joints = Vec::with_capacity(MAX_MOTORS);
+        let mut prop_joints = Vec::with_capacity(MAX_MOTORS);
+        let mut manip_joints = Vec::with_capacity(12);
         let mut up_idx = [-1i32; MAX_MOTORS];
         let mut dn_idx = [-1i32; MAX_MOTORS];
+        let mut dens_sum = 0.0;
 
         for d in def {
             let is_circle = d.shape == 0;
+            let dens = (d.density as f64).max(0.5);
+            dens_sum += dens;
             let (m, hw, hh, r, inertia) = if is_circle {
                 let r = (d.r as f64).max(6.0);
-                let m = (PI * r * r * 0.0055).max(1.2);
+                let m = (PI * r * r * 0.0055 * dens).max(1.2);
                 (m, r, r, r, (0.5 * m * r * r).max(35.0))
             } else {
                 let w = (d.w as f64).max(6.0);
                 let h = (d.h as f64).max(2.0);
-                let m = (w * h * 0.0075).max(0.32);
+                let m = (w * h * 0.0075 * dens).max(0.32);
                 (m, w * 0.5, h * 0.5, 0.0, (m * (w * w + h * h) / 12.0).max(12.0))
             };
             let mut b = Body {
-                is_circle, is_orb: false,
+                is_circle, is_orb: false, role: d.role,
                 x: sx, y: sy, vx: 0.0, vy: 0.0, a: wrap(heading), w: 0.0,
                 inv_m: 1.0 / m, inv_i: 1.0 / inertia,
-                hw, hh, r, agent_id: ag_idx as i32, tree_id,
+                hw, hh, r,
+                density: dens,
+                bounce: clamp(d.bounce as f64, 0.05, 1.25),
+                grip: clamp(d.grip as f64, 0.05, 0.95),
+                agent_id: ag_idx as i32,
                 v_par: 0.0, v_perp: 0.0,
                 flank: d.flank as f64, chain_pos: d.chain_pos as f64, row_pos: d.row_pos as f64, depth: d.depth as f64,
             };
@@ -536,7 +612,7 @@ impl TeamFluidEnv {
                 b.y = way - ((d.bx as f64) * sb + (d.by as f64) * cb);
                 let j_idx = self.joints.len();
                 self.joints.push(Joint {
-                    jtype: d.jtype, a_idx: p_idx, b_idx: my_idx,
+                    jtype: d.jtype, role: d.role, a_idx: p_idx, b_idx: my_idx,
                     ax: d.ax as f64, ay: d.ay as f64, bx: d.bx as f64, by: d.by as f64,
                     ref_angle: rel_a,
                     min_a: (d.min_deg as f64) * PI / 180.0,
@@ -545,25 +621,36 @@ impl TeamFluidEnv {
                     max_speed: (d.speed as f64) * 9.5,
                     input: 0.0, power_scale: 1.0, j_mot: 0.0, j_lim: 0.0,
                 });
-                if d.jtype == 2 && motor_joints.len() < MAX_MOTORS {
-                    let mi = motor_joints.len();
-                    up_idx[mi] = d.up_mi;
-                    dn_idx[mi] = d.dn_mi;
-                    motor_joints.push(j_idx);
+                if d.jtype == 2 {
+                    if d.role == 1 && manip_joints.len() < 12 {
+                        manip_joints.push(j_idx);
+                    } else if d.role == 0 && prop_joints.len() < MAX_MOTORS {
+                        let mi = prop_joints.len();
+                        up_idx[mi] = d.up_mi;
+                        dn_idx[mi] = d.dn_mi;
+                        prop_joints.push(j_idx);
+                    }
                 }
             }
             self.bodies.push(b);
         }
         let body_end = self.bodies.len();
+        let mean_density = dens_sum / (def.len().max(1) as f64);
+        let has_manip = if manip_joints.is_empty() { 0.0 } else { 1.0 };
         self.agents.push(AgentState {
-            bot_id, team, core_idx: base_idx, body_start: base_idx, body_end,
-            motor_joints, up_idx, dn_idx,
-            prev_act: [0.0; MAX_MOTORS],
+            bot_id, team, slot, core_idx: base_idx, body_start: base_idx, body_end,
+            prop_joints, manip_joints, up_idx, dn_idx,
+            prev_prop: [0.0; MAX_MOTORS],
+            prev_manip: [0.0; 12],
             h_seg: vec![0.0f32; MAX_MOTORS * seg_h],
             msg: [0.0f32; MAX_MOTORS * MSG_DIM],
             fuel: 0.85, throttle: 1.0, light: [0.0, 0.0],
+            mean_density, has_manip,
+            touch_orb_imp: 0.0, touch_orb_fx: 0.0, touch_orb_fy: 0.0,
+            touch_opp_imp: 0.0, touch_opp_fx: 0.0, touch_opp_fy: 0.0,
+            touch_wall: 0.0,
             prev_atk_dist: 300.0,
-            fuel_pickups: 0, limp_ticks: 0, light_sum: 0.0,
+            fuel_pickups: 0, limp_ticks: 0, orb_hits_cnt: 0, opp_hits_cnt: 0, light_sum: 0.0,
         });
     }
 
@@ -578,19 +665,23 @@ impl TeamFluidEnv {
             for slot in 0..npt {
                 let ag_idx = team * npt + slot;
                 let frac = if npt == 1 { 0.0 } else { (slot as f64) / ((npt - 1) as f64) - 0.5 };
-                // Clean formation: striker slightly forward, two wings / defenders spaced vertically
-                let x_off = if slot == npt / 2 { 390.0 } else { 245.0 };
+                // Role formation: slot 0 = forward striker, slot 1 = wing/dribbler, slot 2 = sweeper on edge of vision!
+                let x_off = if npt == 3 {
+                    match slot { 0 => 475.0, 1 => 365.0, _ => 255.0 }
+                } else {
+                    if slot == npt / 2 { 450.0 } else { 300.0 }
+                };
                 let sx = if team == 0 { x_off } else { W - x_off } + self.rng.range(-18.0, 18.0);
-                let sy = H * 0.5 + frac * (H * 0.56) + self.rng.range(-22.0, 22.0);
+                let sy = H * 0.5 + frac * (H * 0.44) + self.rng.range(-22.0, 22.0);
                 let hd = if team == 0 { self.rng.range(-0.30, 0.30) } else { wrap(PI + self.rng.range(-0.30, 0.30)) };
                 let bid = bot_ids[ag_idx];
-                self.spawn_agent(&builds[bid], bid, team, ag_idx, sx, sy, hd, seg_h);
+                self.spawn_agent(&builds[bid], bid, team, slot, ag_idx, sx, sy, hd, seg_h);
             }
         }
         self.orb_idx = self.bodies.len();
         self.bodies.push(make_orb(
-            W * 0.5 + self.rng.range(-20.0, 20.0),
-            H * 0.5 + self.rng.range(-65.0, 65.0),
+            W * 0.5 + self.rng.range(-25.0, 25.0),
+            H * 0.5 + self.rng.range(-70.0, 70.0),
             self.rng.range(-18.0, 18.0),
             self.rng.range(-18.0, 18.0),
         ));
@@ -627,19 +718,20 @@ impl TeamFluidEnv {
         const INV_SQ2: f64 = 0.7071067811865476;
         for b in &mut self.bodies {
             let sp = b.vx.hypot(b.vy);
-            let cap = if b.is_orb { 680.0 } else { 420.0 };
+            let cap = if b.is_orb { 740.0 } else { 420.0 };
             if sp > cap { let sc = cap / sp; b.vx *= sc; b.vy *= sc; }
-            b.w = clamp(b.w, -20.0, 20.0);
+            b.w = clamp(b.w, -22.0, 22.0);
             b.x += b.vx * DT; b.y += b.vy * DT; b.a = wrap(b.a + b.w * DT);
 
             let rad = if b.is_circle { b.r } else { b.hh + 2.0 };
             let in_goal_y = b.is_orb && b.y > g_top + rad * 0.5 && b.y < g_bot - rad * 0.5;
+            let mut hit_w = false;
             if !in_goal_y {
-                if b.x < MARGIN + rad { b.x = MARGIN + rad; if b.vx < 0.0 { b.vx *= -0.78; } }
-                if b.x > W - MARGIN - rad { b.x = W - MARGIN - rad; if b.vx > 0.0 { b.vx *= -0.78; } }
+                if b.x < MARGIN + rad { b.x = MARGIN + rad; if b.vx < 0.0 { b.vx *= -0.78; } hit_w = true; }
+                if b.x > W - MARGIN - rad { b.x = W - MARGIN - rad; if b.vx > 0.0 { b.vx *= -0.78; } hit_w = true; }
             }
-            if b.y < MARGIN + rad { b.y = MARGIN + rad; if b.vy < 0.0 { b.vy *= -0.78; } }
-            if b.y > H - MARGIN - rad { b.y = H - MARGIN - rad; if b.vy > 0.0 { b.vy *= -0.78; } }
+            if b.y < MARGIN + rad { b.y = MARGIN + rad; if b.vy < 0.0 { b.vy *= -0.78; } hit_w = true; }
+            if b.y > H - MARGIN - rad { b.y = H - MARGIN - rad; if b.vy > 0.0 { b.vy *= -0.78; } hit_w = true; }
 
             let th = BEVEL + rad * 1.41421356;
             let corners = [
@@ -657,12 +749,15 @@ impl TeamFluidEnv {
                         b.vx -= 1.78 * vn * nx;
                         b.vy -= 1.78 * vn * ny;
                     }
+                    hit_w = true;
                 }
+            }
+            if hit_w && b.agent_id >= 0 {
+                self.agents[b.agent_id as usize].touch_wall = 1.0;
             }
         }
 
-        // Fast bounding-circle broad-phase collisions:
-        // 1) Organism vs Orb
+        // Broad-phase collisions with tactile touch recording!
         let ox = self.bodies[self.orb_idx].x;
         let oy = self.bodies[self.orb_idx].y;
         let n_ag = self.agents.len();
@@ -670,24 +765,23 @@ impl TeamFluidEnv {
         for ai in 0..n_ag {
             let c = &self.bodies[self.agents[ai].core_idx];
             ag_pos[ai] = (c.x, c.y);
-            if (c.x - ox).hypot(c.y - oy) < 135.0 {
+            if (c.x - ox).hypot(c.y - oy) < 150.0 {
                 let s = self.agents[ai].body_start;
                 let e = self.agents[ai].body_end;
                 for bi in s..e {
-                    resolve_pair(&mut self.bodies, bi, self.orb_idx, &mut self.orb_hit);
+                    resolve_pair(&mut self.bodies, &mut self.agents, bi, self.orb_idx);
                 }
             }
         }
-        // 2) Organism vs Organism (only when within 170 px bounding sphere!)
         for a in 0..n_ag {
             for b in (a + 1)..n_ag {
                 let d2 = (ag_pos[a].0 - ag_pos[b].0).powi(2) + (ag_pos[a].1 - ag_pos[b].1).powi(2);
-                if d2 < 170.0 * 170.0 {
+                if d2 < 185.0 * 185.0 {
                     let sa = self.agents[a].body_start; let ea = self.agents[a].body_end;
                     let sb = self.agents[b].body_start; let eb = self.agents[b].body_end;
                     for i in sa..ea {
                         for j in sb..eb {
-                            resolve_pair(&mut self.bodies, i, j, &mut self.orb_hit);
+                            resolve_pair(&mut self.bodies, &mut self.agents, i, j);
                         }
                     }
                 }
@@ -706,55 +800,69 @@ impl TeamFluidEnv {
             let mc = &self.bodies[me.core_idx];
             let (sa, ca) = mc.a.sin_cos();
             let base = ai * CORTEX_OBS_DIM;
-            let sg = if me.team == 0 { 1.0 } else { -1.0 };
 
             let to_ego = |wx: f64, wy: f64| -> (f64, f64) {
                 let dx = wx - mc.x; let dy = wy - mc.y;
                 (dx * ca + dy * sa, -dx * sa + dy * ca)
             };
 
-            // 0..5: Self kinematics + fuel + limp-home indicator
-            let vf = mc.vx * ca + mc.vy * sa;
-            let vl = -mc.vx * sa + mc.vy * ca;
-            out[base]     = clamp(vf / 180.0, -2.0, 2.0) as f32;
-            out[base + 1] = clamp(vl / 180.0, -2.0, 2.0) as f32;
+            // 0..9: Self kinematics + fuel + limp-home + role slot one-hot (0,1,2) + has_manip
+            out[base]     = clamp((mc.vx * ca + mc.vy * sa) / 180.0, -2.0, 2.0) as f32;
+            out[base + 1] = clamp((-mc.vx * sa + mc.vy * ca) / 180.0, -2.0, 2.0) as f32;
             out[base + 2] = clamp(mc.w / 6.0, -2.0, 2.0) as f32;
             out[base + 3] = me.fuel as f32;
             out[base + 4] = if me.fuel < 0.15 { 1.0 } else { 0.0 };
+            out[base + 5] = if me.slot == 0 { 1.0 } else { 0.0 };
+            out[base + 6] = if me.slot == 1 { 1.0 } else { 0.0 };
+            out[base + 7] = if me.slot >= 2 { 1.0 } else { 0.0 };
+            out[base + 8] = me.has_manip;
 
-            // 5..9: Orb position & velocity (head-egocentric)
-            let (of, ol) = to_ego(ob.x, ob.y);
-            let ovf = ob.vx * ca + ob.vy * sa;
-            let ovl = -ob.vx * sa + ob.vy * ca;
-            out[base + 5] = clamp(of / 400.0, -2.5, 2.5) as f32;
-            out[base + 6] = clamp(ol / 400.0, -2.5, 2.5) as f32;
-            out[base + 7] = clamp(ovf / 250.0, -2.0, 2.0) as f32;
-            out[base + 8] = clamp(ovl / 250.0, -2.0, 2.0) as f32;
+            // 9..15: LIVE TACTILE TOUCH SENSORS (orb contact pos, opponent body-check, wall)
+            let orb_t = clamp(me.touch_orb_imp / 120.0, 0.0, 1.5);
+            let ot_fwd = (me.touch_orb_fx * ca + me.touch_orb_fy * sa) / 45.0;
+            let ot_lat = (-me.touch_orb_fx * sa + me.touch_orb_fy * ca) / 45.0;
+            let opp_t = clamp(me.touch_opp_imp / 140.0, 0.0, 1.5);
+            let op_lat = (-me.touch_opp_fx * sa + me.touch_opp_fy * ca) / 45.0;
+            out[base + 9]  = orb_t as f32;
+            out[base + 10] = clamp(ot_fwd, -1.5, 1.5) as f32;
+            out[base + 11] = clamp(ot_lat, -1.5, 1.5) as f32;
+            out[base + 12] = opp_t as f32;
+            out[base + 13] = clamp(op_lat, -1.5, 1.5) as f32;
+            out[base + 14] = me.touch_wall as f32;
 
-            // 9..13: Opponent goal & own goal
+            // 15..22: LIMITED-VISION ORB + ATTACKING POCKET (only visible within VISION_R = 420px!)
+            let orb_d = (ob.x - mc.x).hypot(ob.y - mc.y);
             let opp_gx = if me.team == 0 { W - MARGIN } else { MARGIN };
             let own_gx = if me.team == 0 { MARGIN } else { W - MARGIN };
+            if orb_d <= VISION_R {
+                let (of, ol) = to_ego(ob.x, ob.y);
+                let ovf = ob.vx * ca + ob.vy * sa;
+                let ovl = -ob.vx * sa + ob.vy * ca;
+                let tgx = opp_gx - ob.x; let tgy = H * 0.5 - ob.y;
+                let tgl = tgx.hypot(tgy).max(1.0);
+                let atk_x = clamp(ob.x - (tgx / tgl) * 38.0, MARGIN + 30.0, W - MARGIN - 30.0);
+                let atk_y = clamp(ob.y - (tgy / tgl) * 38.0, MARGIN + 30.0, H - MARGIN - 30.0);
+                let (af, al) = to_ego(atk_x, atk_y);
+                out[base + 15] = 1.0; // can_see_orb!
+                out[base + 16] = clamp(of / 360.0, -2.0, 2.0) as f32;
+                out[base + 17] = clamp(ol / 360.0, -2.0, 2.0) as f32;
+                out[base + 18] = clamp(ovf / 260.0, -2.0, 2.0) as f32;
+                out[base + 19] = clamp(ovl / 260.0, -2.0, 2.0) as f32;
+                out[base + 20] = clamp(af / 360.0, -2.0, 2.0) as f32;
+                out[base + 21] = clamp(al / 360.0, -2.0, 2.0) as f32;
+            }
+
+            // 22..26: Goals (spatial orientation / current gradient — always known!)
             let (gf, gl) = to_ego(opp_gx, H * 0.5);
             let (df, dl) = to_ego(own_gx, H * 0.5);
-            out[base + 9]  = clamp(gf / 600.0, -2.0, 2.0) as f32;
-            out[base + 10] = clamp(gl / 600.0, -2.0, 2.0) as f32;
-            out[base + 11] = clamp(df / 600.0, -2.0, 2.0) as f32;
-            out[base + 12] = clamp(dl / 600.0, -2.0, 2.0) as f32;
+            out[base + 22] = clamp(gf / 600.0, -2.0, 2.0) as f32;
+            out[base + 23] = clamp(gl / 600.0, -2.0, 2.0) as f32;
+            out[base + 24] = clamp(df / 600.0, -2.0, 2.0) as f32;
+            out[base + 25] = clamp(dl / 600.0, -2.0, 2.0) as f32;
 
-            // 13..17: Tactical attacking point behind orb + normalized field coords
-            let tgx = opp_gx - ob.x; let tgy = H * 0.5 - ob.y;
-            let tgl = tgx.hypot(tgy).max(1.0);
-            let atk_x = clamp(ob.x - (tgx / tgl) * 38.0, MARGIN + 30.0, W - MARGIN - 30.0);
-            let atk_y = clamp(ob.y - (tgy / tgl) * 38.0, MARGIN + 30.0, H - MARGIN - 30.0);
-            let (af, al) = to_ego(atk_x, atk_y);
-            out[base + 13] = clamp(af / 400.0, -2.5, 2.5) as f32;
-            out[base + 14] = clamp(al / 400.0, -2.5, 2.5) as f32;
-            out[base + 15] = clamp(((ob.x - W * 0.5) / (W * 0.5)) * sg, -1.0, 1.0) as f32;
-            out[base + 16] = clamp((ob.y - H * 0.5) / (H * 0.5), -1.0, 1.0) as f32;
-
-            // 17..21: Nearest ACTIVE nutrient fuel pad!
+            // 26..30: Nearest ACTIVE nutrient fuel pad within local scent range (540px)
             let mut best_pi: Option<usize> = None;
-            let mut best_pd = 1e9;
+            let mut best_pd = PAD_SCENT_R;
             for (pi, pad) in self.pads.iter().enumerate() {
                 if pad.cooldown > 0.0 { continue; }
                 let d = (pad.x - mc.x).hypot(pad.y - mc.y);
@@ -763,13 +871,13 @@ impl TeamFluidEnv {
             if let Some(pi) = best_pi {
                 let pad = &self.pads[pi];
                 let (pf, pl) = to_ego(pad.x, pad.y);
-                out[base + 17] = clamp(pf / 400.0, -2.5, 2.5) as f32;
-                out[base + 18] = clamp(pl / 400.0, -2.5, 2.5) as f32;
-                out[base + 19] = clamp(best_pd / 500.0, 0.0, 2.5) as f32;
-                out[base + 20] = pad.value as f32;
+                out[base + 26] = clamp(pf / 400.0, -2.0, 2.0) as f32;
+                out[base + 27] = clamp(pl / 400.0, -2.0, 2.0) as f32;
+                out[base + 28] = clamp(best_pd / 540.0, 0.0, 1.5) as f32;
+                out[base + 29] = pad.value as f32;
             }
 
-            // 21..31: Nearest 2 teammates (relative pos, fuel, AND their 2-float bioluminescent light!)
+            // 30..42: 2 Teammates — visible within VISION_R OR AT ANY DISTANCE across the dark dish if flashing light!
             let mut mates: [(f64, usize); MAX_AGENTS] = [(1e9, 0); MAX_AGENTS];
             let mut nm = 0;
             let mut best_opp_d = 1e9;
@@ -778,50 +886,96 @@ impl TeamFluidEnv {
                 if oi == ai { continue; }
                 let oc = &self.bodies[self.agents[oi].core_idx];
                 let d = (oc.x - mc.x).hypot(oc.y - mc.y);
+                let lmag = self.agents[oi].light[0].hypot(self.agents[oi].light[1]);
+                let visible = d <= VISION_R || lmag >= LIGHT_THRESH;
                 if self.agents[oi].team == me.team {
-                    mates[nm] = (d, oi);
-                    nm += 1;
-                } else if d < best_opp_d {
-                    best_opp_d = d;
-                    best_opp = Some(oi);
+                    if visible { mates[nm] = (d, oi); nm += 1; }
+                } else if visible && d < best_opp_d {
+                    best_opp_d = d; best_opp = Some(oi);
                 }
             }
             mates[..nm].sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal));
             for slot in 0..2 {
                 if slot < nm {
                     let oi = mates[slot].1;
+                    let d = mates[slot].0;
                     let oc = &self.bodies[self.agents[oi].core_idx];
                     let (mf, ml) = to_ego(oc.x, oc.y);
-                    let off = base + 21 + slot * 5;
-                    out[off]     = clamp(mf / 450.0, -2.5, 2.5) as f32;
-                    out[off + 1] = clamp(ml / 450.0, -2.5, 2.5) as f32;
-                    out[off + 2] = self.agents[oi].fuel as f32;
-                    out[off + 3] = self.agents[oi].light[0];
-                    out[off + 4] = self.agents[oi].light[1];
+                    let dl = mf.hypot(ml).max(1.0);
+                    let off = base + 30 + slot * 6;
+                    out[off]     = 1.0; // teammate detected (either close OR long-range light!)
+                    out[off + 1] = (mf / dl) as f32; // unit beacon direction fwd
+                    out[off + 2] = (ml / dl) as f32; // unit beacon direction lat
+                    out[off + 3] = clamp(d / 600.0, 0.0, 2.2) as f32;
+                    out[off + 4] = self.agents[oi].light[0]; // LONG-RANGE BIOLUMINESCENT SIGNAL A!
+                    out[off + 5] = self.agents[oi].light[1]; // LONG-RANGE BIOLUMINESCENT SIGNAL B!
                 }
             }
 
-            // 31..35: Nearest opponent (relative pos, fuel, primary light channel)
+            // 42..47: Nearest visible opponent (close OR flashing light!)
             if let Some(oi) = best_opp {
                 let oc = &self.bodies[self.agents[oi].core_idx];
                 let (ef, el) = to_ego(oc.x, oc.y);
-                out[base + 31] = clamp(ef / 450.0, -2.5, 2.5) as f32;
-                out[base + 32] = clamp(el / 450.0, -2.5, 2.5) as f32;
-                out[base + 33] = self.agents[oi].fuel as f32;
-                out[base + 34] = self.agents[oi].light[0];
+                let dl = ef.hypot(el).max(1.0);
+                out[base + 42] = 1.0;
+                out[base + 43] = (ef / dl) as f32;
+                out[base + 44] = (el / dl) as f32;
+                out[base + 45] = clamp(best_opp_d / 600.0, 0.0, 2.2) as f32;
+                out[base + 46] = self.agents[oi].light[0];
             }
 
-            // 35: Wall proximity
+            // 47: Wall proximity
             let wd = (mc.x - MARGIN).min(W - MARGIN - mc.x).min(mc.y - MARGIN).min(H - MARGIN - mc.y);
-            out[base + 35] = clamp(1.0 - wd / 95.0, 0.0, 1.0) as f32;
+            out[base + 47] = clamp(1.0 - wd / 95.0, 0.0, 1.0) as f32;
         }
     }
 
-    pub fn step_decision(
+    /// Omniscient Bird's-Eye Team Coach State (68 floats) — used ONLY by the centralized critic during training!
+    pub fn fill_global_state(&self, team_perspective: usize, out: &mut [f32]) {
+        for x in out.iter_mut() { *x = 0.0; }
+        let sg = if team_perspective == 0 { 1.0 } else { -1.0 };
+        let ob = &self.bodies[self.orb_idx];
+        out[0] = (((ob.x - W * 0.5) / (W * 0.5)) * sg) as f32;
+        out[1] = ((ob.y - H * 0.5) / (H * 0.5)) as f32;
+        out[2] = clamp((ob.vx * sg) / 350.0, -2.0, 2.0) as f32;
+        out[3] = clamp(ob.vy / 350.0, -2.0, 2.0) as f32;
+
+        // First 3 slots = allies, next 3 slots = opponents (up to 6 agents in global state!)
+        let mut idx = 4;
+        for pass in 0..2 {
+            let want_team = if pass == 0 { team_perspective } else { 1 - team_perspective };
+            let mut cnt = 0;
+            for ag in &self.agents {
+                if ag.team != want_team || cnt >= 3 { continue; }
+                let c = &self.bodies[ag.core_idx];
+                out[idx]     = (((c.x - W * 0.5) / (W * 0.5)) * sg) as f32;
+                out[idx + 1] = ((c.y - H * 0.5) / (H * 0.5)) as f32;
+                out[idx + 2] = clamp((c.vx * sg) / 220.0, -2.0, 2.0) as f32;
+                out[idx + 3] = clamp(c.vy / 220.0, -2.0, 2.0) as f32;
+                out[idx + 4] = ag.fuel as f32;
+                out[idx + 5] = ag.light[0];
+                out[idx + 6] = ag.light[1];
+                out[idx + 7] = clamp(ag.touch_orb_imp / 100.0, 0.0, 1.5) as f32;
+                out[idx + 8] = clamp(ag.touch_opp_imp / 120.0, 0.0, 1.5) as f32;
+                idx += 9;
+                cnt += 1;
+            }
+            idx = 4 + (pass + 1) * 27;
+        }
+        // 58..64: 6 nutrient pad availability flags
+        for (pi, pad) in self.pads.iter().enumerate() {
+            out[58 + pi] = if pad.cooldown <= 0.0 { 1.0 } else { 0.0 };
+        }
+        // 64..68: Score diff & match time
+        out[64] = clamp(((self.score[team_perspective] - self.score[1 - team_perspective]) as f64) / 3.0, -2.0, 2.0) as f32;
+        out[65] = (self.t / self.max_t) as f32;
+    }
+
+    pub(crate) fn step_decision(
         &mut self,
         builds: &[Vec<CSegDef>],
         brains: &[LocalBrainWeights],
-        cortex_act: &[f32], // (n_agents * 5)
+        cortex_act: &[f32],
         shaping_w: f64,
         out_rew: &mut [f32],
     ) -> (bool, i32) {
@@ -831,11 +985,11 @@ impl TeamFluidEnv {
         let mut bot_ids = [0usize; MAX_AGENTS];
         for ai in 0..n_ag { bot_ids[ai] = self.agents[ai].bot_id; }
 
-        let decision_dt = (DECIDE_EVERY as f64) / HZ; // 0.05s
-
-        // 1) Translate each agent's HeadCortex command -> frozen Stage 1 local swimming brain -> muscles!
+        let decision_dt = (DECIDE_EVERY as f64) / HZ;
         let mut seg_obs = [0.0f32; MAX_MOTORS * SEG_OBS_DIM];
         let mut motor_act = [0.0f32; MAX_MOTORS];
+
+        // 1) Translate HeadCortex 8-float output -> propulsor segments (role 0) + direct manipulators (role 1)!
         for ai in 0..n_ag {
             let ab = ai * CORTEX_ACT_DIM;
             let raw_fwd = clamp(cortex_act[ab] as f64, -1.0, 1.0);
@@ -845,26 +999,29 @@ impl TeamFluidEnv {
             let cmd_lat = (raw_lat / norm) * 280.0;
             let cmd_dist = 280.0;
             let throttle = 0.22 + 0.78 * (0.5 * (clamp(cortex_act[ab + 2] as f64, -1.0, 1.0) + 1.0));
-            let la = clamp(cortex_act[ab + 3] as f64, -1.0, 1.0) as f32;
-            let lb = clamp(cortex_act[ab + 4] as f64, -1.0, 1.0) as f32;
+            let limb_a = clamp(cortex_act[ab + 3] as f64, -1.0, 1.0);
+            let limb_b = clamp(cortex_act[ab + 4] as f64, -1.0, 1.0);
+            let limb_c = clamp(cortex_act[ab + 5] as f64, -1.0, 1.0);
+            let la = clamp(cortex_act[ab + 6] as f64, -1.0, 1.0) as f32;
+            let lb = clamp(cortex_act[ab + 7] as f64, -1.0, 1.0) as f32;
 
             self.agents[ai].throttle = throttle;
             self.agents[ai].light = [la, lb];
-            self.agents[ai].light_sum += ((la * la + lb * lb).sqrt()) as f64;
+            self.agents[ai].light_sum += la.hypot(lb) as f64;
 
-            // Limp-home mode: full power above 15% fuel, smooth ramp to 30% limp floor at 0% fuel!
+            // Limp-home mode: full power above 15% fuel, smooth ramp to 30% floor at 0%!
             let fuel = self.agents[ai].fuel;
             let fuel_power = if fuel >= 0.15 { 1.0 } else { 0.30 + 0.70 * (fuel / 0.15) };
-            let eff_power = fuel_power * (0.35 + 0.65 * throttle);
+            let eff_power = fuel_power * (0.55 + 0.45 * throttle);
             if fuel < 0.15 { self.agents[ai].limp_ticks += 1; }
 
             let mc = &self.bodies[self.agents[ai].core_idx];
             let (sa, ca) = mc.a.sin_cos();
             let v_fwd = mc.vx * ca + mc.vy * sa;
-            let nm = self.agents[ai].motor_joints.len().min(MAX_MOTORS);
+            let nm = self.agents[ai].prop_joints.len().min(MAX_MOTORS);
             for x in seg_obs.iter_mut() { *x = 0.0; }
             for mi in 0..nm {
-                let jidx = self.agents[ai].motor_joints[mi];
+                let jidx = self.agents[ai].prop_joints[mi];
                 let j = &self.joints[jidx];
                 let a = &self.bodies[j.a_idx];
                 let b = &self.bodies[j.b_idx];
@@ -874,7 +1031,7 @@ impl TeamFluidEnv {
                 let base = mi * SEG_OBS_DIM;
                 seg_obs[base]     = clamp((sym * rel_a) / PI, -1.0, 1.0) as f32;
                 seg_obs[base + 1] = clamp((sym * rel_w) / 10.0, -1.5, 1.5) as f32;
-                seg_obs[base + 2] = self.agents[ai].prev_act[mi] as f32;
+                seg_obs[base + 2] = self.agents[ai].prev_prop[mi] as f32;
                 seg_obs[base + 3] = clamp(b.v_par / 220.0, -2.0, 2.0) as f32;
                 seg_obs[base + 4] = clamp((sym * b.v_perp) / 220.0, -2.0, 2.0) as f32;
                 seg_obs[base + 5] = ((b.hw * 2.0) / 22.0) as f32;
@@ -886,7 +1043,6 @@ impl TeamFluidEnv {
                 seg_obs[base + 11] = clamp((sym * cmd_lat) / 320.0, -2.0, 2.0) as f32;
                 seg_obs[base + 12] = clamp(cmd_dist / 450.0, 0.0, 2.5) as f32;
                 seg_obs[base + 13] = clamp(v_fwd / 220.0, -2.0, 2.0) as f32;
-                // 14..18 = 0 (Stage 1 swimming mode!)
                 seg_obs[base + 18] = (2.0 * PI * 2.2 * self.t).sin() as f32;
                 seg_obs[base + 19] = (2.0 * PI * 2.2 * self.t).cos() as f32;
             }
@@ -900,34 +1056,79 @@ impl TeamFluidEnv {
                 &mut ag.h_seg, &mut ag.msg, &mut motor_act,
             );
 
+            // Apply propulsor outputs + subtle unfrozen Head->Limb body-whip/flare override!
             let mut act_mag = 0.0;
+            let has_m = self.agents[ai].has_manip > 0.5;
             for mi in 0..nm {
-                let raw = clamp(motor_act[mi] as f64, -1.0, 1.0) * (0.28 + 0.72 * throttle);
-                let prev = self.agents[ai].prev_act[mi];
+                let jidx = self.agents[ai].prop_joints[mi];
+                let b_flank = self.bodies[self.joints[jidx].b_idx].flank;
+                let sym = if b_flank < 0.0 { -1.0 } else { 1.0 };
+                let override_u = if !has_m {
+                    // For pure swimmers (Serpent/Paramecium/Flatworm/Jellyfish), allow HeadCortex to whip/flare body!
+                    if b_flank == 0.0 { 0.42 * limb_a } else if b_flank < 0.0 { 0.35 * limb_a } else { 0.35 * limb_b }
+                } else { 0.0 };
+                let raw = clamp(motor_act[mi] as f64 + override_u, -1.0, 1.0);
+                let prev = self.agents[ai].prev_prop[mi];
                 let tgt = prev + 0.62 * (raw - prev);
-                self.agents[ai].prev_act[mi] = tgt;
+                self.agents[ai].prev_prop[mi] = tgt;
                 act_mag += tgt.abs();
-                let jidx = self.agents[ai].motor_joints[mi];
-                let sym = if self.bodies[self.joints[jidx].b_idx].flank < 0.0 { -1.0 } else { 1.0 };
                 self.joints[jidx].input = sym * tgt;
                 self.joints[jidx].power_scale = eff_power;
             }
-            let mean_effort = if nm > 0 { act_mag / (nm as f64) } else { 0.0 };
-            // Real metabolic burn proportional to effort & throttle + tiny passive trickle!
-            let burn = (0.012 + 0.088 * mean_effort * throttle) * decision_dt;
-            let trickle = 0.015 * decision_dt;
+
+            // Apply DIRECT HeadCortex control to Manipulator Appendages (Mantis pincers, Thresher whip-tail, Bulwark shields!)
+            let n_man = self.agents[ai].manip_joints.len();
+            let mut manip_effort = 0.0;
+            for ki in 0..n_man {
+                let jidx = self.agents[ai].manip_joints[ki];
+                let b = &self.bodies[self.joints[jidx].b_idx];
+                let cmd = if b.flank < 0.0 {
+                    // Left pincer / left bumper-shield: base = limb_a, tip = limb_c
+                    if b.depth < 0.5 { -limb_a } else { -limb_c }
+                } else if b.flank > 0.0 {
+                    // Right pincer / right bumper-shield: base = limb_b, tip = limb_c
+                    if b.depth < 0.5 { limb_b } else { limb_c }
+                } else {
+                    // Central whip-tail (Thresher!): base half = limb_a, tip half = limb_b + whip snap limb_c
+                    if b.chain_pos <= 0.55 { limb_a } else { clamp(limb_b + 0.45 * limb_c, -1.0, 1.0) }
+                };
+                let prev = self.agents[ai].prev_manip[ki];
+                let tgt = prev + 0.75 * (cmd - prev);
+                self.agents[ai].prev_manip[ki] = tgt;
+                manip_effort += (tgt - prev).abs() * b.density;
+                self.joints[jidx].input = tgt;
+                self.joints[jidx].power_scale = fuel_power; // Full crisp strike power unless fuel-starved!
+            }
+
+            let mean_prop = if nm > 0 { act_mag / (nm as f64) } else { 0.0 };
+            let dens_factor = 0.85 + 0.15 * self.agents[ai].mean_density;
+            let burn = (0.008 + 0.048 * mean_prop * throttle * dens_factor + 0.012 * manip_effort) * decision_dt;
+            let trickle = 0.014 * decision_dt;
             self.agents[ai].fuel = clamp(self.agents[ai].fuel - burn + trickle, 0.0, 1.0);
+
+            // Reset tactile contact accumulators before stepping physics
+            self.agents[ai].touch_orb_imp = 0.0;
+            self.agents[ai].touch_orb_fx = 0.0;
+            self.agents[ai].touch_orb_fy = 0.0;
+            self.agents[ai].touch_opp_imp = 0.0;
+            self.agents[ai].touch_opp_fx = 0.0;
+            self.agents[ai].touch_opp_fy = 0.0;
+            self.agents[ai].touch_wall = 0.0;
         }
 
         // 2) Step fluid physics
-        self.orb_hit = [0.0; MAX_AGENTS];
         for _ in 0..DECIDE_EVERY {
             for _ in 0..SUB { self.step_sub(); }
             self.t += 1.0 / HZ;
         }
         self.step_cnt += 1;
 
-        // 3) Nutrient fuel pad respawns & pickups!
+        for ag in &mut self.agents {
+            if ag.touch_orb_imp > 15.0 { ag.orb_hits_cnt += 1; }
+            if ag.touch_opp_imp > 20.0 { ag.opp_hits_cnt += 1; }
+        }
+
+        // 3) Nutrient fuel pad respawns & pickups
         let mut fuel_bonus = [0.0f64; MAX_AGENTS];
         for pad in &mut self.pads {
             if pad.cooldown > 0.0 {
@@ -941,18 +1142,17 @@ impl TeamFluidEnv {
                     self.agents[ai].fuel = (prev_f + pad.value).min(1.0);
                     self.agents[ai].fuel_pickups += 1;
                     pad.cooldown = pad.respawn_dur;
-                    // Reward smart refueling (especially when actually low on fuel!)
                     let need = (1.0 - prev_f).max(0.15);
-                    fuel_bonus[ai] += 2.4 * need * (pad.value / 0.5);
+                    fuel_bonus[ai] += 2.2 * need * (pad.value / 0.5);
                     break;
                 }
             }
         }
 
-        // 4) Team & individual 3v3 rewards (zero hand-coded light reward -> pure emergent signaling!)
+        // 4) Team & tactical rewards (ZERO reward on lights -> 100% unforced emergent signaling!)
         let orb_x = self.bodies[self.orb_idx].x;
         let orb_y = self.bodies[self.orb_idx].y;
-        let d_orb_x = clamp(orb_x - self.last_orb_x, -65.0, 65.0);
+        let d_orb_x = clamp(orb_x - self.last_orb_x, -70.0, 70.0);
         self.last_orb_x = orb_x;
 
         for ai in 0..n_ag {
@@ -962,28 +1162,29 @@ impl TeamFluidEnv {
             let gx = if team == 0 { W - MARGIN } else { MARGIN };
             let to_gx = gx - orb_x; let to_gy = H * 0.5 - orb_y;
             let glen = to_gx.hypot(to_gy).max(1.0);
-            let atk_x = clamp(orb_x - (to_gx / glen) * 36.0, MARGIN + 30.0, W - MARGIN - 30.0);
-            let atk_y = clamp(orb_y - (to_gy / glen) * 36.0, MARGIN + 30.0, H - MARGIN - 30.0);
+            let atk_x = clamp(orb_x - (to_gx / glen) * 38.0, MARGIN + 30.0, W - MARGIN - 30.0);
+            let atk_y = clamp(orb_y - (to_gy / glen) * 38.0, MARGIN + 30.0, H - MARGIN - 30.0);
             let d_atk = (atk_x - c.x).hypot(atk_y - c.y);
+            let d_orb = (orb_x - c.x).hypot(orb_y - c.y);
             let d_app = clamp(self.agents[ai].prev_atk_dist - d_atk, -25.0, 25.0);
             self.agents[ai].prev_atk_dist = d_atk;
 
-            // Gentle anti-clumping spacing nudge between teammates (encourages passing triangles!)
             let mut clump_pen = 0.0;
             for oi in 0..n_ag {
                 if oi != ai && self.agents[oi].team == team {
                     let oc = &self.bodies[self.agents[oi].core_idx];
                     let dm = (oc.x - c.x).hypot(oc.y - c.y);
-                    if dm < 125.0 { clump_pen += (125.0 - dm) / 125.0 * 0.024; }
+                    if dm < 130.0 { clump_pen += (130.0 - dm) / 130.0 * 0.024; }
                 }
             }
 
             let mut r = 0.0;
-            r += shaping_w * 0.085 * (d_orb_x * sg);           // Team orb advance toward opponent goal!
-            r += shaping_w * 0.045 * d_app;                    // Attacking positioning behind orb
-            r += shaping_w * 0.012 * self.orb_hit[ai].min(320.0);
-            r += shaping_w * fuel_bonus[ai];                   // Refueling when low
-            if self.agents[ai].fuel < 0.15 { r -= 0.020; }     // Limp-home starvation drag
+            r += shaping_w * 0.22 * (d_orb_x * sg);                                   // Strong team orb advance toward goal!
+            r += shaping_w * 0.065 * d_app;                                           // Hunt the attacking pocket behind orb!
+            r += shaping_w * 0.032 * self.agents[ai].touch_orb_imp.min(350.0);        // Crisp physical strikes & pincer dribbles!
+            // Zero direct reward for rubbing against opponents — body-checking emerges purely to win the orb!
+            r += shaping_w * fuel_bonus[ai];                                          // Smart refueling
+            if self.agents[ai].fuel < 0.15 { r -= 0.022; }                            // Limp-home drag
             r -= shaping_w * clump_pen;
             out_rew[ai] = r as f32;
         }
@@ -996,8 +1197,8 @@ impl TeamFluidEnv {
             let sc = scored as usize;
             self.score[sc] += 1;
             for ai in 0..n_ag {
-                if self.agents[ai].team == sc { out_rew[ai] += 35.0; }
-                else { out_rew[ai] -= 35.0; }
+                if self.agents[ai].team == sc { out_rew[ai] += 55.0; }
+                else { out_rew[ai] -= 55.0; }
             }
             self.reset_kickoff(builds, &bot_ids[..n_ag], seg_h);
         }
@@ -1076,6 +1277,7 @@ pub extern "C" fn tvec_reset_one(
     bot_ids_ptr: *const i32,
     seed: u64,
     out_obs: *mut f32,
+    out_global: *mut f32,
 ) {
     let v = unsafe { &mut *ptr };
     let n_ag = v.n_per_team * 2;
@@ -1085,7 +1287,9 @@ pub extern "C" fn tvec_reset_one(
     let env = &mut v.envs[env_i as usize];
     env.reset(&v.builds, &bot_ids, v.n_per_team, seed, seg_h);
     let obs = unsafe { std::slice::from_raw_parts_mut(out_obs, n_ag * CORTEX_OBS_DIM) };
+    let g_st = unsafe { std::slice::from_raw_parts_mut(out_global, GLOBAL_STATE_DIM) };
     env.fill_cortex_obs(obs);
+    env.fill_global_state(0, g_st);
 }
 
 #[no_mangle]
@@ -1094,6 +1298,7 @@ pub extern "C" fn tvec_step(
     acts_ptr: *const f32,
     shaping_w: f32,
     out_obs: *mut f32,
+    out_global: *mut f32,
     out_rew: *mut f32,
     out_done: *mut i32,
     out_win: *mut i32,
@@ -1103,6 +1308,7 @@ pub extern "C" fn tvec_step(
     let n_ag = v.n_per_team * 2;
     let acts = unsafe { std::slice::from_raw_parts(acts_ptr, n * n_ag * CORTEX_ACT_DIM) };
     let obs = unsafe { std::slice::from_raw_parts_mut(out_obs, n * n_ag * CORTEX_OBS_DIM) };
+    let g_st = unsafe { std::slice::from_raw_parts_mut(out_global, n * GLOBAL_STATE_DIM) };
     let rews = unsafe { std::slice::from_raw_parts_mut(out_rew, n * n_ag) };
     let dones = unsafe { std::slice::from_raw_parts_mut(out_done, n) };
     let wins = unsafe { std::slice::from_raw_parts_mut(out_win, n) };
@@ -1112,6 +1318,7 @@ pub extern "C" fn tvec_step(
         let r_slice = &mut rews[i * n_ag..(i + 1) * n_ag];
         let (done, win) = v.envs[i].step_decision(&v.builds, &v.brains, a_slice, shaping_w as f64, r_slice);
         v.envs[i].fill_cortex_obs(&mut obs[i * n_ag * CORTEX_OBS_DIM..(i + 1) * n_ag * CORTEX_OBS_DIM]);
+        v.envs[i].fill_global_state(0, &mut g_st[i * GLOBAL_STATE_DIM..(i + 1) * GLOBAL_STATE_DIM]);
         dones[i] = if done { 1 } else { 0 };
         wins[i] = win;
     }
@@ -1119,24 +1326,28 @@ pub extern "C" fn tvec_step(
 
 #[no_mangle]
 pub extern "C" fn tvec_stats(ptr: *mut VecTeamEnv, out_stats: *mut f32) {
-    // Per env: [score_blue, score_red, fuel_pickups_total, limp_frac, mean_light_mag, mean_fuel]
+    // Per env (8 floats): [score_blue, score_red, fuel_pickups, limp_frac, mean_light, orb_hits, opp_hits, mean_fuel]
     let v = unsafe { &*ptr };
     let n = v.envs.len();
-    let out = unsafe { std::slice::from_raw_parts_mut(out_stats, n * 6) };
+    let out = unsafe { std::slice::from_raw_parts_mut(out_stats, n * 8) };
     for i in 0..n {
         let e = &v.envs[i];
         let nag = e.agents.len().max(1) as f32;
         let sc = e.step_cnt.max(1) as f32;
         let fp: i32 = e.agents.iter().map(|a| a.fuel_pickups).sum();
         let limp: i32 = e.agents.iter().map(|a| a.limp_ticks).sum();
+        let oh: i32 = e.agents.iter().map(|a| a.orb_hits_cnt).sum();
+        let ph: i32 = e.agents.iter().map(|a| a.opp_hits_cnt).sum();
         let lsum: f64 = e.agents.iter().map(|a| a.light_sum).sum();
         let fmean: f64 = e.agents.iter().map(|a| a.fuel).sum();
-        let b = i * 6;
+        let b = i * 8;
         out[b]     = e.score[0] as f32;
         out[b + 1] = e.score[1] as f32;
         out[b + 2] = fp as f32;
         out[b + 3] = (limp as f32) / (nag * sc);
         out[b + 4] = (lsum as f32) / (nag * sc);
-        out[b + 5] = (fmean as f32) / nag;
+        out[b + 5] = oh as f32;
+        out[b + 6] = ph as f32;
+        out[b + 7] = (fmean as f32) / nag;
     }
 }
