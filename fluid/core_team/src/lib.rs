@@ -547,6 +547,7 @@ pub struct TeamFluidEnv {
     agents: Vec<AgentState>,
     orb_idx: usize,
     last_orb_x: f64,
+    last_orb_y: f64,
     pads: [NutrientPad; NUM_PADS],
     step_cnt: i32,
 }
@@ -561,7 +562,7 @@ impl TeamFluidEnv {
             bodies: Vec::with_capacity(280),
             joints: Vec::with_capacity(280),
             agents: Vec::with_capacity(MAX_AGENTS),
-            orb_idx: 0, last_orb_x: W * 0.5,
+            orb_idx: 0, last_orb_x: W * 0.5, last_orb_y: H * 0.5,
             pads: make_pads(),
             step_cnt: 0,
         }
@@ -686,6 +687,7 @@ impl TeamFluidEnv {
             self.rng.range(-18.0, 18.0),
         ));
         self.last_orb_x = self.bodies[self.orb_idx].x;
+        self.last_orb_y = self.bodies[self.orb_idx].y;
         let ox = self.bodies[self.orb_idx].x;
         let oy = self.bodies[self.orb_idx].y;
         for ag in &mut self.agents {
@@ -1142,8 +1144,10 @@ impl TeamFluidEnv {
                     self.agents[ai].fuel = (prev_f + pad.value).min(1.0);
                     self.agents[ai].fuel_pickups += 1;
                     pad.cooldown = pad.respawn_dur;
-                    let need = (1.0 - prev_f).max(0.15);
-                    fuel_bonus[ai] += 2.2 * need * (pad.value / 0.5);
+                    let need = (0.60 - prev_f).max(0.0);
+                    if prev_f < 0.55 {
+                        fuel_bonus[ai] += 0.55 * need * (pad.value / 0.5);
+                    }
                     break;
                 }
             }
@@ -1152,8 +1156,13 @@ impl TeamFluidEnv {
         // 4) Team & tactical rewards (ZERO reward on lights -> 100% unforced emergent signaling!)
         let orb_x = self.bodies[self.orb_idx].x;
         let orb_y = self.bodies[self.orb_idx].y;
-        let d_orb_x = clamp(orb_x - self.last_orb_x, -70.0, 70.0);
+        let prev_phi = (self.last_orb_x - MARGIN).hypot(self.last_orb_y - H * 0.5)
+            - (self.last_orb_x - (W - MARGIN)).hypot(self.last_orb_y - H * 0.5);
+        let cur_phi = (orb_x - MARGIN).hypot(orb_y - H * 0.5)
+            - (orb_x - (W - MARGIN)).hypot(orb_y - H * 0.5);
+        let d_phi = clamp(cur_phi - prev_phi, -110.0, 110.0);
         self.last_orb_x = orb_x;
+        self.last_orb_y = orb_y;
 
         for ai in 0..n_ag {
             let team = self.agents[ai].team;
@@ -1165,7 +1174,6 @@ impl TeamFluidEnv {
             let atk_x = clamp(orb_x - (to_gx / glen) * 38.0, MARGIN + 30.0, W - MARGIN - 30.0);
             let atk_y = clamp(orb_y - (to_gy / glen) * 38.0, MARGIN + 30.0, H - MARGIN - 30.0);
             let d_atk = (atk_x - c.x).hypot(atk_y - c.y);
-            let d_orb = (orb_x - c.x).hypot(orb_y - c.y);
             let d_app = clamp(self.agents[ai].prev_atk_dist - d_atk, -25.0, 25.0);
             self.agents[ai].prev_atk_dist = d_atk;
 
@@ -1178,11 +1186,12 @@ impl TeamFluidEnv {
                 }
             }
 
+            let goal_prog = d_phi * sg;
+            let imp = self.agents[ai].touch_orb_imp.min(350.0);
             let mut r = 0.0;
-            r += shaping_w * 0.22 * (d_orb_x * sg);                                   // Strong team orb advance toward goal!
-            r += shaping_w * 0.065 * d_app;                                           // Hunt the attacking pocket behind orb!
-            r += shaping_w * 0.032 * self.agents[ai].touch_orb_imp.min(350.0);        // Crisp physical strikes & pincer dribbles!
-            // Zero direct reward for rubbing against opponents — body-checking emerges purely to win the orb!
+            r += shaping_w * 0.16 * goal_prog;                                        // True goal-mouth progress (rewards centering from corners too!)
+            r += shaping_w * 0.055 * d_app;                                           // Hunt the attacking pocket behind orb!
+            r += shaping_w * (if goal_prog > 0.0 { 0.045 } else { -0.012 }) * imp;    // Reward forward strikes only; penalize backward/own-goal hits!
             r += shaping_w * fuel_bonus[ai];                                          // Smart refueling
             if self.agents[ai].fuel < 0.15 { r -= 0.022; }                            // Limp-home drag
             r -= shaping_w * clump_pen;
@@ -1197,8 +1206,8 @@ impl TeamFluidEnv {
             let sc = scored as usize;
             self.score[sc] += 1;
             for ai in 0..n_ag {
-                if self.agents[ai].team == sc { out_rew[ai] += 55.0; }
-                else { out_rew[ai] -= 55.0; }
+                if self.agents[ai].team == sc { out_rew[ai] += 90.0; }
+                else { out_rew[ai] -= 90.0; }
             }
             self.reset_kickoff(builds, &bot_ids[..n_ag], seg_h);
         }
@@ -1287,9 +1296,10 @@ pub extern "C" fn tvec_reset_one(
     let env = &mut v.envs[env_i as usize];
     env.reset(&v.builds, &bot_ids, v.n_per_team, seed, seg_h);
     let obs = unsafe { std::slice::from_raw_parts_mut(out_obs, n_ag * CORTEX_OBS_DIM) };
-    let g_st = unsafe { std::slice::from_raw_parts_mut(out_global, GLOBAL_STATE_DIM) };
+    let g_st = unsafe { std::slice::from_raw_parts_mut(out_global, 2 * GLOBAL_STATE_DIM) };
     env.fill_cortex_obs(obs);
-    env.fill_global_state(0, g_st);
+    env.fill_global_state(0, &mut g_st[..GLOBAL_STATE_DIM]);
+    env.fill_global_state(1, &mut g_st[GLOBAL_STATE_DIM..2 * GLOBAL_STATE_DIM]);
 }
 
 #[no_mangle]
@@ -1306,21 +1316,68 @@ pub extern "C" fn tvec_step(
     let v = unsafe { &mut *ptr };
     let n = v.envs.len();
     let n_ag = v.n_per_team * 2;
-    let acts = unsafe { std::slice::from_raw_parts(acts_ptr, n * n_ag * CORTEX_ACT_DIM) };
-    let obs = unsafe { std::slice::from_raw_parts_mut(out_obs, n * n_ag * CORTEX_OBS_DIM) };
-    let g_st = unsafe { std::slice::from_raw_parts_mut(out_global, n * GLOBAL_STATE_DIM) };
+    let act_stride = n_ag * CORTEX_ACT_DIM;
+    let obs_stride = n_ag * CORTEX_OBS_DIM;
+    let g_stride = 2 * GLOBAL_STATE_DIM;
+
+    let acts = unsafe { std::slice::from_raw_parts(acts_ptr, n * act_stride) };
+    let obs = unsafe { std::slice::from_raw_parts_mut(out_obs, n * obs_stride) };
+    let g_st = unsafe { std::slice::from_raw_parts_mut(out_global, n * g_stride) };
     let rews = unsafe { std::slice::from_raw_parts_mut(out_rew, n * n_ag) };
     let dones = unsafe { std::slice::from_raw_parts_mut(out_done, n) };
     let wins = unsafe { std::slice::from_raw_parts_mut(out_win, n) };
 
-    for i in 0..n {
-        let a_slice = &acts[i * n_ag * CORTEX_ACT_DIM..(i + 1) * n_ag * CORTEX_ACT_DIM];
-        let r_slice = &mut rews[i * n_ag..(i + 1) * n_ag];
-        let (done, win) = v.envs[i].step_decision(&v.builds, &v.brains, a_slice, shaping_w as f64, r_slice);
-        v.envs[i].fill_cortex_obs(&mut obs[i * n_ag * CORTEX_OBS_DIM..(i + 1) * n_ag * CORTEX_OBS_DIM]);
-        v.envs[i].fill_global_state(0, &mut g_st[i * GLOBAL_STATE_DIM..(i + 1) * GLOBAL_STATE_DIM]);
-        dones[i] = if done { 1 } else { 0 };
-        wins[i] = win;
+    let builds = &v.builds;
+    let brains = &v.brains;
+    let n_threads = std::thread::available_parallelism().map(|p| p.get()).unwrap_or(2).min(n).max(1);
+    let chunk = (n + n_threads - 1) / n_threads;
+
+    if n_threads <= 1 || n < 4 {
+        for i in 0..n {
+            let a_slice = &acts[i * act_stride..(i + 1) * act_stride];
+            let r_slice = &mut rews[i * n_ag..(i + 1) * n_ag];
+            let (done, win) = v.envs[i].step_decision(builds, brains, a_slice, shaping_w as f64, r_slice);
+            v.envs[i].fill_cortex_obs(&mut obs[i * obs_stride..(i + 1) * obs_stride]);
+            v.envs[i].fill_global_state(0, &mut g_st[i * g_stride..i * g_stride + GLOBAL_STATE_DIM]);
+            v.envs[i].fill_global_state(1, &mut g_st[i * g_stride + GLOBAL_STATE_DIM..(i + 1) * g_stride]);
+            dones[i] = if done { 1 } else { 0 };
+            wins[i] = win;
+        }
+    } else {
+        std::thread::scope(|s| {
+            let mut env_rem = v.envs.as_mut_slice();
+            let mut obs_rem = obs;
+            let mut g_rem = g_st;
+            let mut rew_rem = rews;
+            let mut done_rem = dones;
+            let mut win_rem = wins;
+            let mut offset = 0usize;
+            while !env_rem.is_empty() {
+                let take = chunk.min(env_rem.len());
+                let (e_ch, e_rest) = env_rem.split_at_mut(take);
+                let (o_ch, o_rest) = obs_rem.split_at_mut(take * obs_stride);
+                let (g_ch, g_rest) = g_rem.split_at_mut(take * g_stride);
+                let (r_ch, r_rest) = rew_rem.split_at_mut(take * n_ag);
+                let (d_ch, d_rest) = done_rem.split_at_mut(take);
+                let (w_ch, w_rest) = win_rem.split_at_mut(take);
+                let a_ch = &acts[offset * act_stride..(offset + take) * act_stride];
+                s.spawn(move || {
+                    for j in 0..take {
+                        let a_sl = &a_ch[j * act_stride..(j + 1) * act_stride];
+                        let r_sl = &mut r_ch[j * n_ag..(j + 1) * n_ag];
+                        let (done, win) = e_ch[j].step_decision(builds, brains, a_sl, shaping_w as f64, r_sl);
+                        e_ch[j].fill_cortex_obs(&mut o_ch[j * obs_stride..(j + 1) * obs_stride]);
+                        e_ch[j].fill_global_state(0, &mut g_ch[j * g_stride..j * g_stride + GLOBAL_STATE_DIM]);
+                        e_ch[j].fill_global_state(1, &mut g_ch[j * g_stride + GLOBAL_STATE_DIM..(j + 1) * g_stride]);
+                        d_ch[j] = if done { 1 } else { 0 };
+                        w_ch[j] = win;
+                    }
+                });
+                env_rem = e_rest; obs_rem = o_rest; g_rem = g_rest;
+                rew_rem = r_rest; done_rem = d_rest; win_rem = w_rest;
+                offset += take;
+            }
+        });
     }
 }
 

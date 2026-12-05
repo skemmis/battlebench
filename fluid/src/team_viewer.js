@@ -16,7 +16,11 @@ const $ = id => document.getElementById(id);
 
 const TEAM_COL = ['#38bdf8', '#fb7185'];
 const ARMOR_COL = ['#bae6fd', '#fecdd3'];
-const FALLBACK_PROP = { Mantis: 'Flatworm', Thresher: 'Flatworm', Bulwark: 'Flatworm' };
+const FALLBACK_PROP = {
+  Mantis: 'Flatworm', Thresher: 'Flatworm', Bulwark: 'Flatworm',
+  Barracuda: 'Jellyfish', Kraken: 'Jellyfish', Aegis: 'Jellyfish',
+  Moray: 'Serpent', Mako: 'Serpent', Corsair: 'Trident',
+};
 
 const LOCAL_POLICIES = {};
 {
@@ -24,6 +28,7 @@ const LOCAL_POLICIES = {};
   for (const [k, w] of Object.entries(raw)) LOCAL_POLICIES[k] = loadLocalPolicy(w);
 }
 const CORTEX_FACTORY = globalThis.__TEAM_CORTEX ? loadHeadCortex(globalThis.__TEAM_CORTEX) : null;
+const BASELINE_FACTORY = globalThis.__BASELINE_CORTEX ? loadHeadCortex(globalThis.__BASELINE_CORTEX) : CORTEX_FACTORY;
 
 const MOTES = Array.from({ length: 85 }, (_, i) => ({
   x: (i * 151.7) % TW, y: (i * 97.3) % TH,
@@ -37,30 +42,32 @@ let showWaves = true, showLights = true, showFuel = true, showVision = false;
 
 function buildSquadIds(nPerTeam, preset) {
   // 0=Paramecium, 1=Serpent, 2=Flatworm, 3=Jellyfish, 4=Mantis, 5=Thresher, 6=Bulwark
-  if (preset === 'specialists') {
-    const base = [5, 4, 6, 1, 0]; // Thresher striker, Mantis pincer dribbler, Bulwark blocker!
-    const b = Array.from({ length: nPerTeam }, (_, i) => base[i % base.length]);
-    const r = Array.from({ length: nPerTeam }, (_, i) => base[i % base.length]);
-    return [...b, ...r];
-  }
-  if (preset === 'clash') {
-    // Interactive Specialists vs Pure Swimmers!
-    const b = Array.from({ length: nPerTeam }, (_, i) => [5, 4, 6, 5, 4][i % 5]);
-    const r = Array.from({ length: nPerTeam }, (_, i) => [1, 0, 3, 2, 1][i % 5]);
-    return [...b, ...r];
-  }
-  if (preset === 'mantis') return Array(nPerTeam * 2).fill(4);
-  if (preset === 'thresher') return Array(nPerTeam * 2).fill(5);
-  if (preset === 'bulwark') return Array(nPerTeam * 2).fill(6);
-  if (preset === 'serpent') return Array(nPerTeam * 2).fill(1);
-  // 'mixed': diverse blend of all 7 species!
-  const b = Array.from({ length: nPerTeam }, (_, i) => [5, 4, 6, 1, 3][i % 5]);
-  const r = Array.from({ length: nPerTeam }, (_, i) => [1, 4, 6, 2, 0][i % 5]);
-  return [...b, ...r];
+  // 7=Viper, 8=Hammerhead, 9=Scorpion, 10=Squid, 11=Manta, 12=Trident, 13=Barracuda, 14=Kraken, 15=Aegis
+  // 16=Moray, 17=Mako, 18=Corsair
+  const pick = (arr) => Array.from({ length: nPerTeam }, (_, i) => arr[i % arr.length]);
+  if (preset === 'champ_vs_spec') return [...pick([16, 18, 12, 16, 18]), ...pick([5, 4, 6, 5, 4])];
+  if (preset === 'champ_vs_swim') return [...pick([16, 18, 12, 16, 18]), ...pick([1, 0, 3, 2, 1])];
+  if (preset === 'champ_mirror')  return [...pick([16, 18, 12, 16, 18]), ...pick([16, 18, 12, 16, 18])];
+  if (preset === 'apex_heavy')    return [...pick([16, 16, 18, 12, 14]), ...pick([5, 4, 6, 1, 3])];
+  if (preset === 'specialists')   return [...pick([5, 4, 6, 1, 0]), ...pick([5, 4, 6, 1, 0])];
+  if (preset === 'clash')         return [...pick([5, 4, 6, 5, 4]), ...pick([1, 0, 3, 2, 1])];
+  if (preset === 'moray')         return Array(nPerTeam * 2).fill(16);
+  if (preset === 'corsair')       return Array(nPerTeam * 2).fill(18);
+  if (preset === 'trident')       return Array(nPerTeam * 2).fill(12);
+  if (preset === 'kraken')        return Array(nPerTeam * 2).fill(14);
+  if (preset === 'barracuda')     return Array(nPerTeam * 2).fill(13);
+  if (preset === 'manta')         return Array(nPerTeam * 2).fill(11);
+  return [...pick([16, 18, 12, 16, 18]), ...pick([5, 4, 6, 1, 3])];
 }
 
-function initNets() {
-  cortexNets = m.agents.map(() => (CORTEX_FACTORY ? CORTEX_FACTORY() : { reset() {}, step() { return new Float32Array(8); } }));
+function initNets(preset) {
+  const redIsBaseline = (preset === 'champ_vs_spec' || preset === 'champ_vs_swim' || preset === 'apex_heavy' || preset === 'specialists' || preset === 'clash');
+  const blueIsBaseline = (preset === 'specialists' || preset === 'clash');
+  cortexNets = m.agents.map(ag => {
+    const useBase = ag.team === 0 ? blueIsBaseline : redIsBaseline;
+    const fac = useBase ? BASELINE_FACTORY : CORTEX_FACTORY;
+    return fac ? fac() : { reset() {}, step() { return new Float32Array(8); } };
+  });
   localNets = m.agents.map(ag => {
     const fb = FALLBACK_PROP[ag.name] || 'Paramecium';
     const fac = LOCAL_POLICIES[ag.name + '_s1'] || LOCAL_POLICIES[fb + '_s1'];
@@ -70,15 +77,17 @@ function initNets() {
 
 function start() {
   const nPerTeam = +$('modeSize').value || 3;
-  const preset = $('preset').value || 'specialists';
+  const preset = $('preset').value || 'champ_vs_spec';
   const seed = +$('seed').value || 7;
   wakes = []; fx = []; lightRings = []; acc = 0;
   const squadIds = buildSquadIds(nPerTeam, preset);
   m = createTeamMatch(ORGANISMS, squadIds, nPerTeam, seed);
-  initNets();
+  initNets(preset);
   const bNames = m.agents.slice(0, nPerTeam).map(a => a.name).join(' · ');
   const rNames = m.agents.slice(nPerTeam).map(a => a.name).join(' · ');
-  $('squadInfo').innerHTML = `<span style="color:#38bdf8"><b>Blue (${nPerTeam}):</b> ${bNames}</span> &nbsp;|&nbsp; <span style="color:#fb7185"><b>Red (${nPerTeam}):</b> ${rNames}</span>`;
+  const bTag = (preset === 'specialists' || preset === 'clash') ? 'Baseline v2' : 'Apex Evolved';
+  const rTag = (preset === 'champ_mirror' || preset === 'moray' || preset === 'corsair' || preset === 'kraken' || preset === 'barracuda' || preset === 'manta' || preset === 'trident') ? 'Apex Evolved' : 'Baseline v2';
+  $('squadInfo').innerHTML = `<span style="color:#38bdf8"><b>Blue (${bTag}):</b> ${bNames}</span> &nbsp;|&nbsp; <span style="color:#fb7185"><b>Red (${rTag}):</b> ${rNames}</span>`;
 }
 
 $('go').onclick = start;

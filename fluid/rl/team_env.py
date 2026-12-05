@@ -62,6 +62,12 @@ def load_organisms_and_brains():
         "Mantis": "Flatworm",
         "Thresher": "Flatworm",
         "Bulwark": "Flatworm",
+        "Barracuda": "Jellyfish",
+        "Kraken": "Jellyfish",
+        "Aegis": "Jellyfish",
+        "Moray": "Serpent",
+        "Mako": "Serpent",
+        "Corsair": "Trident",
     }
     for org in orgs:
         p = os.path.join(here, "..", "trained", f"{org['name']}_s1.json")
@@ -143,7 +149,7 @@ class VecTeamFluidEnv:
             w_arr.shape[1],
         )
         self.obs = np.zeros((n_envs, self.n_agents, CORTEX_OBS_DIM), dtype=np.float32)
-        self.g_state = np.zeros((n_envs, GLOBAL_STATE_DIM), dtype=np.float32)
+        self.g_state = np.zeros((n_envs, 2, GLOBAL_STATE_DIM), dtype=np.float32)
         self.rew = np.zeros((n_envs, self.n_agents), dtype=np.float32)
         self.done = np.zeros((n_envs,), dtype=np.int32)
         self.win = np.zeros((n_envs,), dtype=np.int32)

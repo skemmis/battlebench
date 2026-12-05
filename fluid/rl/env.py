@@ -17,6 +17,7 @@ class CSegDef(ctypes.Structure):
         ("parent_idx", ctypes.c_int32),
         ("shape", ctypes.c_int32),
         ("joint", ctypes.c_int32),
+        ("role", ctypes.c_int32),
         ("r", ctypes.c_double),
         ("w", ctypes.c_double),
         ("h", ctypes.c_double),
@@ -29,6 +30,7 @@ class CSegDef(ctypes.Structure):
         ("max_a_deg", ctypes.c_double),
         ("torque", ctypes.c_double),
         ("speed", ctypes.c_double),
+        ("density", ctypes.c_double),
         ("flank", ctypes.c_double),
         ("chain_pos", ctypes.c_double),
         ("row_pos", ctypes.c_double),
@@ -78,8 +80,8 @@ def load_organisms(json_path=None):
 
 
 def build_topology(org):
-    """Extract motor count M, active mask, and upstream/downstream neighbor motor index tables."""
-    servos = [pt for pt in org["parts"] if pt.get("joint") == "servo"]
+    """Extract propulsor motor count M, active mask, and upstream/downstream neighbor motor index tables."""
+    servos = [pt for pt in org["parts"] if pt.get("joint") == "servo" and int(pt.get("role", 0)) == 0]
     id_to_mi = {pt["id"]: i for i, pt in enumerate(servos)}
     M = len(servos)
     up_idx = np.full(MAX_MOTORS, -1, dtype=np.int64)
@@ -108,6 +110,7 @@ def encode_organisms(orgs):
                 parent_idx=par_i,
                 shape=SHAPE_MAP[pt.get("shape", "rod")],
                 joint=JOINT_MAP[pt.get("joint", "none")],
+                role=int(pt.get("role", 0)),
                 r=float(pt.get("r", 12.0)),
                 w=float(pt.get("w", 16.0)),
                 h=float(pt.get("h", 4.0)),
@@ -120,6 +123,7 @@ def encode_organisms(orgs):
                 max_a_deg=float(pt.get("maxA", 65.0)),
                 torque=float(pt.get("torque", 1.0)),
                 speed=float(pt.get("speed", 2.0)),
+                density=float(pt.get("density", 1.0)),
                 flank=float(pt.get("flank", 0.0)),
                 chain_pos=float(pt.get("chainPos", 0.0)),
                 row_pos=float(pt.get("rowPos", 0.0)),

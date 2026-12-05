@@ -36,6 +36,7 @@ pub struct CSegDef {
     pub parent_idx: i32,
     pub shape: i32, // 0=cell (circle), 1=rod (capsule/box)
     pub joint: i32, // 0=none, 1=fixed, 2=servo
+    pub role: i32,  // 0=propulsor (Stage 1 trained), 1=manipulator (passive dead-weight in Stage 1!)
     pub r: f64,
     pub w: f64,
     pub h: f64,
@@ -48,6 +49,7 @@ pub struct CSegDef {
     pub max_a_deg: f64,
     pub torque: f64,
     pub speed: f64,
+    pub density: f64,
     pub flank: f64,
     pub chain_pos: f64,
     pub row_pos: f64,
@@ -421,13 +423,14 @@ impl FluidEnv {
 
         for (pi, def) in parts.iter().enumerate() {
             let is_circle = def.shape == 0;
+            let dens = if def.density > 0.05 { def.density } else { 1.0 };
             let (m, hw, hh, r, inertia) = if is_circle {
                 let rad = def.r.max(6.0);
-                let mass = (PI * rad * rad * 0.0055).max(1.2);
+                let mass = (PI * rad * rad * 0.0055 * dens).max(1.2);
                 (mass, rad, rad, rad, (0.5 * mass * rad * rad).max(35.0))
             } else {
                 let w = def.w.max(6.0); let h = def.h.max(2.0);
-                let mass = (w * h * 0.0075).max(0.32);
+                let mass = (w * h * 0.0075 * dens).max(0.32);
                 let inrt = (mass * (w * w + h * h) / 12.0).max(12.0);
                 (mass, w * 0.5, h * 0.5, 0.0, inrt)
             };
@@ -461,7 +464,7 @@ impl FluidEnv {
                     max_speed: (if def.speed > 0.0 { def.speed } else { 2.0 }) * 9.5,
                     input: 0.0, j_mot: 0.0, j_lim: 0.0,
                 });
-                if def.joint == 2 { motor_joints.push(jidx); }
+                if def.joint == 2 && def.role == 0 { motor_joints.push(jidx); }
             }
             self.bodies.push(body);
             body_indices.push(bidx);
