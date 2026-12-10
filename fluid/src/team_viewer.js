@@ -99,7 +99,7 @@ $('preset').onchange = start;
 $('chkWaves').onchange = () => { showWaves = $('chkWaves').checked; };
 $('chkLights').onchange = () => { showLights = $('chkLights').checked; };
 $('chkFuel').onchange = () => { showFuel = $('chkFuel').checked; };
-$('chkVision').onchange = () => { showVision = $('chkVision').checked; };
+if ($('chkVision')) $('chkVision').onchange = () => { showVision = $('chkVision').checked; };
 
 cv.addEventListener('click', ev => {
   if (!m || !m.orb || m.goalPause > 0) return;

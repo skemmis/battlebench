@@ -666,9 +666,11 @@ impl TeamFluidEnv {
             for slot in 0..npt {
                 let ag_idx = team * npt + slot;
                 let frac = if npt == 1 { 0.0 } else { (slot as f64) / ((npt - 1) as f64) - 0.5 };
-                // Role formation: slot 0 = forward striker, slot 1 = wing/dribbler, slot 2 = sweeper on edge of vision!
+                // Role formation: slot 0 = forward striker, slot 1 = support/wing, slot 2 = sweeper!
                 let x_off = if npt == 3 {
                     match slot { 0 => 475.0, 1 => 365.0, _ => 255.0 }
+                } else if npt == 2 {
+                    if slot == 0 { 455.0 } else { 290.0 }
                 } else {
                     if slot == npt / 2 { 450.0 } else { 300.0 }
                 };
@@ -832,11 +834,10 @@ impl TeamFluidEnv {
             out[base + 13] = clamp(op_lat, -1.5, 1.5) as f32;
             out[base + 14] = me.touch_wall as f32;
 
-            // 15..22: LIMITED-VISION ORB + ATTACKING POCKET (only visible within VISION_R = 420px!)
-            let orb_d = (ob.x - mc.x).hypot(ob.y - mc.y);
+            // 15..22: FULL-FIELD ORB + ATTACKING POCKET (always visible across entire dish!)
             let opp_gx = if me.team == 0 { W - MARGIN } else { MARGIN };
             let own_gx = if me.team == 0 { MARGIN } else { W - MARGIN };
-            if orb_d <= VISION_R {
+            {
                 let (of, ol) = to_ego(ob.x, ob.y);
                 let ovf = ob.vx * ca + ob.vy * sa;
                 let ovl = -ob.vx * sa + ob.vy * ca;
@@ -845,26 +846,26 @@ impl TeamFluidEnv {
                 let atk_x = clamp(ob.x - (tgx / tgl) * 38.0, MARGIN + 30.0, W - MARGIN - 30.0);
                 let atk_y = clamp(ob.y - (tgy / tgl) * 38.0, MARGIN + 30.0, H - MARGIN - 30.0);
                 let (af, al) = to_ego(atk_x, atk_y);
-                out[base + 15] = 1.0; // can_see_orb!
-                out[base + 16] = clamp(of / 360.0, -2.0, 2.0) as f32;
-                out[base + 17] = clamp(ol / 360.0, -2.0, 2.0) as f32;
-                out[base + 18] = clamp(ovf / 260.0, -2.0, 2.0) as f32;
-                out[base + 19] = clamp(ovl / 260.0, -2.0, 2.0) as f32;
-                out[base + 20] = clamp(af / 360.0, -2.0, 2.0) as f32;
-                out[base + 21] = clamp(al / 360.0, -2.0, 2.0) as f32;
+                out[base + 15] = 1.0; // full-field orb always visible
+                out[base + 16] = clamp(of / 360.0, -3.5, 3.5) as f32;
+                out[base + 17] = clamp(ol / 360.0, -3.5, 3.5) as f32;
+                out[base + 18] = clamp(ovf / 260.0, -2.5, 2.5) as f32;
+                out[base + 19] = clamp(ovl / 260.0, -2.5, 2.5) as f32;
+                out[base + 20] = clamp(af / 360.0, -3.5, 3.5) as f32;
+                out[base + 21] = clamp(al / 360.0, -3.5, 3.5) as f32;
             }
 
-            // 22..26: Goals (spatial orientation / current gradient — always known!)
+            // 22..26: Goals (always known!)
             let (gf, gl) = to_ego(opp_gx, H * 0.5);
             let (df, dl) = to_ego(own_gx, H * 0.5);
-            out[base + 22] = clamp(gf / 600.0, -2.0, 2.0) as f32;
-            out[base + 23] = clamp(gl / 600.0, -2.0, 2.0) as f32;
-            out[base + 24] = clamp(df / 600.0, -2.0, 2.0) as f32;
-            out[base + 25] = clamp(dl / 600.0, -2.0, 2.0) as f32;
+            out[base + 22] = clamp(gf / 600.0, -2.5, 2.5) as f32;
+            out[base + 23] = clamp(gl / 600.0, -2.5, 2.5) as f32;
+            out[base + 24] = clamp(df / 600.0, -2.5, 2.5) as f32;
+            out[base + 25] = clamp(dl / 600.0, -2.5, 2.5) as f32;
 
-            // 26..30: Nearest ACTIVE nutrient fuel pad within local scent range (540px)
+            // 26..30: Nearest ACTIVE nutrient fuel pad anywhere on the dish (full-field!)
             let mut best_pi: Option<usize> = None;
-            let mut best_pd = PAD_SCENT_R;
+            let mut best_pd = 1e9_f64;
             for (pi, pad) in self.pads.iter().enumerate() {
                 if pad.cooldown > 0.0 { continue; }
                 let d = (pad.x - mc.x).hypot(pad.y - mc.y);
@@ -873,56 +874,63 @@ impl TeamFluidEnv {
             if let Some(pi) = best_pi {
                 let pad = &self.pads[pi];
                 let (pf, pl) = to_ego(pad.x, pad.y);
-                out[base + 26] = clamp(pf / 400.0, -2.0, 2.0) as f32;
-                out[base + 27] = clamp(pl / 400.0, -2.0, 2.0) as f32;
-                out[base + 28] = clamp(best_pd / 540.0, 0.0, 1.5) as f32;
+                out[base + 26] = clamp(pf / 400.0, -3.2, 3.2) as f32;
+                out[base + 27] = clamp(pl / 400.0, -3.2, 3.2) as f32;
+                out[base + 28] = clamp(best_pd / 600.0, 0.0, 2.5) as f32;
                 out[base + 29] = pad.value as f32;
             }
 
-            // 30..42: 2 Teammates — visible within VISION_R OR AT ANY DISTANCE across the dark dish if flashing light!
+            // 30..47: Full-field teammates & opponents (always visible across the entire dish!)
+            // In 2v2 (n_per_team == 2): 30..36 = teammate, 36..42 = 2nd opponent, 42..47 = nearest opponent -> 100% of all 4 players!
             let mut mates: [(f64, usize); MAX_AGENTS] = [(1e9, 0); MAX_AGENTS];
+            let mut opps: [(f64, usize); MAX_AGENTS] = [(1e9, 0); MAX_AGENTS];
             let mut nm = 0;
-            let mut best_opp_d = 1e9;
-            let mut best_opp: Option<usize> = None;
+            let mut no = 0;
             for oi in 0..n_ag {
                 if oi == ai { continue; }
                 let oc = &self.bodies[self.agents[oi].core_idx];
                 let d = (oc.x - mc.x).hypot(oc.y - mc.y);
-                let lmag = self.agents[oi].light[0].hypot(self.agents[oi].light[1]);
-                let visible = d <= VISION_R || lmag >= LIGHT_THRESH;
                 if self.agents[oi].team == me.team {
-                    if visible { mates[nm] = (d, oi); nm += 1; }
-                } else if visible && d < best_opp_d {
-                    best_opp_d = d; best_opp = Some(oi);
+                    mates[nm] = (d, oi); nm += 1;
+                } else {
+                    opps[no] = (d, oi); no += 1;
                 }
             }
             mates[..nm].sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal));
+            opps[..no].sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal));
+
             for slot in 0..2 {
-                if slot < nm {
-                    let oi = mates[slot].1;
-                    let d = mates[slot].0;
+                let pick = if slot < nm {
+                    Some(mates[slot])
+                } else if self.n_per_team <= 2 && slot == 1 && no >= 2 {
+                    Some(opps[1]) // In 2v2, expose 2nd opponent so all 4 players are fully sensed!
+                } else {
+                    None
+                };
+                if let Some((d, oi)) = pick {
                     let oc = &self.bodies[self.agents[oi].core_idx];
                     let (mf, ml) = to_ego(oc.x, oc.y);
                     let dl = mf.hypot(ml).max(1.0);
                     let off = base + 30 + slot * 6;
-                    out[off]     = 1.0; // teammate detected (either close OR long-range light!)
-                    out[off + 1] = (mf / dl) as f32; // unit beacon direction fwd
-                    out[off + 2] = (ml / dl) as f32; // unit beacon direction lat
-                    out[off + 3] = clamp(d / 600.0, 0.0, 2.2) as f32;
-                    out[off + 4] = self.agents[oi].light[0]; // LONG-RANGE BIOLUMINESCENT SIGNAL A!
-                    out[off + 5] = self.agents[oi].light[1]; // LONG-RANGE BIOLUMINESCENT SIGNAL B!
+                    out[off]     = 1.0;
+                    out[off + 1] = (mf / dl) as f32;
+                    out[off + 2] = (ml / dl) as f32;
+                    out[off + 3] = clamp(d / 600.0, 0.0, 2.4) as f32;
+                    out[off + 4] = self.agents[oi].light[0];
+                    out[off + 5] = self.agents[oi].light[1];
                 }
             }
 
-            // 42..47: Nearest visible opponent (close OR flashing light!)
-            if let Some(oi) = best_opp {
+            // 42..47: Nearest opponent (always visible!)
+            if no > 0 {
+                let (best_opp_d, oi) = opps[0];
                 let oc = &self.bodies[self.agents[oi].core_idx];
                 let (ef, el) = to_ego(oc.x, oc.y);
                 let dl = ef.hypot(el).max(1.0);
                 out[base + 42] = 1.0;
                 out[base + 43] = (ef / dl) as f32;
                 out[base + 44] = (el / dl) as f32;
-                out[base + 45] = clamp(best_opp_d / 600.0, 0.0, 2.2) as f32;
+                out[base + 45] = clamp(best_opp_d / 600.0, 0.0, 2.4) as f32;
                 out[base + 46] = self.agents[oi].light[0];
             }
 

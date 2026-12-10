@@ -345,7 +345,9 @@ export function resetTeamKickoff(m) {
       const frac = npt === 1 ? 0 : slot / (npt - 1) - 0.5;
       const xOff = npt === 3
         ? (slot === 0 ? 475 : slot === 1 ? 365 : 255)
-        : (slot === Math.floor(npt / 2) ? 450 : 300);
+        : npt === 2
+          ? (slot === 0 ? 455 : 290)
+          : (slot === Math.floor(npt / 2) ? 450 : 300);
       const sx = (team === 0 ? xOff : TW - xOff) + (m.rng() - 0.5) * 36;
       const sy = TH * 0.5 + frac * (TH * 0.44) + (m.rng() - 0.5) * 44;
       const hd = team === 0 ? (m.rng() - 0.5) * 0.6 : wrap(Math.PI + (m.rng() - 0.5) * 0.6);
@@ -405,34 +407,33 @@ export function buildCortexObs(m, ai) {
   out[13] = clamp((-me.touchOppFx * sa + me.touchOppFy * ca) / 45, -1.5, 1.5);
   out[14] = me.touchWall;
 
-  // Limited-vision orb (VISION_R = 420px!)
-  const orbD = Math.hypot(ob.x - mc.x, ob.y - mc.y);
+  // Full-field orb + attacking pocket (always visible across entire dish!)
   const oppGx = me.team === 0 ? TW - TMARGIN : TMARGIN;
   const ownGx = me.team === 0 ? TMARGIN : TW - TMARGIN;
-  if (orbD <= TVISION_R) {
+  {
     const [of, ol] = toEgo(ob.x, ob.y);
     const tgx = oppGx - ob.x, tgy = TH * 0.5 - ob.y, tgl = Math.max(1, Math.hypot(tgx, tgy));
     const atkX = clamp(ob.x - (tgx / tgl) * 38, TMARGIN + 30, TW - TMARGIN - 30);
     const atkY = clamp(ob.y - (tgy / tgl) * 38, TMARGIN + 30, TH - TMARGIN - 30);
     const [af, al] = toEgo(atkX, atkY);
     out[15] = 1;
-    out[16] = clamp(of / 360, -2, 2);
-    out[17] = clamp(ol / 360, -2, 2);
-    out[18] = clamp((ob.vx * ca + ob.vy * sa) / 260, -2, 2);
-    out[19] = clamp((-ob.vx * sa + ob.vy * ca) / 260, -2, 2);
-    out[20] = clamp(af / 360, -2, 2);
-    out[21] = clamp(al / 360, -2, 2);
+    out[16] = clamp(of / 360, -3.5, 3.5);
+    out[17] = clamp(ol / 360, -3.5, 3.5);
+    out[18] = clamp((ob.vx * ca + ob.vy * sa) / 260, -2.5, 2.5);
+    out[19] = clamp((-ob.vx * sa + ob.vy * ca) / 260, -2.5, 2.5);
+    out[20] = clamp(af / 360, -3.5, 3.5);
+    out[21] = clamp(al / 360, -3.5, 3.5);
   }
 
   const [gf, gl] = toEgo(oppGx, TH * 0.5);
   const [df, dl] = toEgo(ownGx, TH * 0.5);
-  out[22] = clamp(gf / 600, -2, 2);
-  out[23] = clamp(gl / 600, -2, 2);
-  out[24] = clamp(df / 600, -2, 2);
-  out[25] = clamp(dl / 600, -2, 2);
+  out[22] = clamp(gf / 600, -2.5, 2.5);
+  out[23] = clamp(gl / 600, -2.5, 2.5);
+  out[24] = clamp(df / 600, -2.5, 2.5);
+  out[25] = clamp(dl / 600, -2.5, 2.5);
 
-  // Scented nutrient pad within 540px
-  let bestPad = null, bestPd = TPAD_SCENT_R;
+  // Nearest active nutrient pad anywhere on the dish (full-field!)
+  let bestPad = null, bestPd = 1e9;
   for (const pad of m.pads) {
     if (pad.cooldown > 0) continue;
     const d = Math.hypot(pad.x - mc.x, pad.y - mc.y);
@@ -440,48 +441,50 @@ export function buildCortexObs(m, ai) {
   }
   if (bestPad) {
     const [pf, pl] = toEgo(bestPad.x, bestPad.y);
-    out[26] = clamp(pf / 400, -2, 2);
-    out[27] = clamp(pl / 400, -2, 2);
-    out[28] = clamp(bestPd / 540, 0, 1.5);
+    out[26] = clamp(pf / 400, -3.2, 3.2);
+    out[27] = clamp(pl / 400, -3.2, 3.2);
+    out[28] = clamp(bestPd / 600, 0, 2.5);
     out[29] = bestPad.value;
   }
 
-  // Teammates (local OR flashing long-range bioluminescent light across the entire dish!)
-  const mates = [];
-  let bestOpp = null, bestOppD = 1e9;
+  // Full-field teammates & opponents (always visible across the entire dish!)
+  // In 2v2: 30..36 = teammate, 36..42 = 2nd opponent, 42..47 = nearest opponent
+  const mates = [], opps = [];
   for (let oi = 0; oi < m.agents.length; oi++) {
     if (oi === ai) continue;
     const o = m.agents[oi], oc = o.core;
     const d = Math.hypot(oc.x - mc.x, oc.y - mc.y);
-    const lmag = Math.hypot(o.light[0], o.light[1]);
-    const vis = d <= TVISION_R || lmag >= TLIGHT_THRESH;
-    if (o.team === me.team) {
-      if (vis) mates.push([d, oi]);
-    } else if (vis && d < bestOppD) {
-      bestOppD = d; bestOpp = oi;
-    }
+    if (o.team === me.team) mates.push([d, oi]);
+    else opps.push([d, oi]);
   }
   mates.sort((a, b) => a[0] - b[0]);
-  for (let s = 0; s < 2 && s < mates.length; s++) {
-    const o = m.agents[mates[s][1]], d = mates[s][0];
+  opps.sort((a, b) => a[0] - b[0]);
+
+  for (let s = 0; s < 2; s++) {
+    const pick = s < mates.length
+      ? mates[s]
+      : (m.nPerTeam <= 2 && s === 1 && opps.length >= 2 ? opps[1] : null);
+    if (!pick) continue;
+    const o = m.agents[pick[1]], d = pick[0];
     const [mf, ml] = toEgo(o.core.x, o.core.y);
     const dl = Math.max(1, Math.hypot(mf, ml));
     const off = 30 + s * 6;
     out[off]     = 1;
     out[off + 1] = mf / dl;
     out[off + 2] = ml / dl;
-    out[off + 3] = clamp(d / 600, 0, 2.2);
+    out[off + 3] = clamp(d / 600, 0, 2.4);
     out[off + 4] = o.light[0];
     out[off + 5] = o.light[1];
   }
-  if (bestOpp !== null) {
+  if (opps.length > 0) {
+    const [bestOppD, bestOpp] = opps[0];
     const o = m.agents[bestOpp];
     const [ef, el] = toEgo(o.core.x, o.core.y);
     const dl = Math.max(1, Math.hypot(ef, el));
     out[42] = 1;
     out[43] = ef / dl;
     out[44] = el / dl;
-    out[45] = clamp(bestOppD / 600, 0, 2.2);
+    out[45] = clamp(bestOppD / 600, 0, 2.4);
     out[46] = o.light[0];
   }
   const wd = Math.min(mc.x - TMARGIN, TW - TMARGIN - mc.x, mc.y - TMARGIN, TH - TMARGIN - mc.y);

@@ -25,7 +25,7 @@ from team_env import (
     CORTEX_OBS_DIM, CORTEX_ACT_DIM,
 )
 from team_brains import make_team_brain, load_team_brain_ckpt
-from train_team_v3 import eval_head_to_head, parse_squad, parse_squad_pool, BASELINE_SQUADS
+from train_team_v3 import eval_head_to_head, parse_squad, parse_squad_pool, BASELINE_SQUADS, baseline_squads_for
 
 warnings.filterwarnings("ignore", message=".*aten::gru_cell.*")
 
@@ -156,9 +156,13 @@ def main():
     ap.add_argument("--resume", action="store_true")
     ap.add_argument("--reset-adam", action="store_true")
     ap.add_argument("--seed", type=int, default=7001)
+    ap.add_argument("--device", type=str, default="auto")
     args = ap.parse_args()
 
-    device = torch.device("cpu")
+    if args.device == "auto":
+        device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    else:
+        device = torch.device(args.device)
     torch.manual_seed(args.seed)
     rng = np.random.default_rng(args.seed)
 
@@ -166,6 +170,8 @@ def main():
     squad_pool = parse_squad_pool(args.squad_pool)
     eval_squad = parse_squad(args.eval_squad) if args.eval_squad else squad_pool[0]
     n_per_team = len(eval_squad)
+    b_squads = baseline_squads_for(n_per_team)
+    b_spec, b_swim, b_mix = b_squads[0], b_squads[1], b_squads[3]
 
     policy = make_team_brain(arch=args.arch, hidden=args.hidden, val_hidden=args.val_hidden).to(device)
     gen_offset = 0
@@ -227,7 +233,7 @@ def main():
 
     mode_str = "HEADS-ONLY" if args.heads_only else "FULL-ACTOR"
     print(
-        f"=== Fluid 3v3 VMAP Co-Evolutionary ES [{args.arch} h={args.hidden} {mode_str}, D={D:,}] | "
+        f"=== Fluid {n_per_team}v{n_per_team} VMAP Co-Evolutionary ES [{args.arch} h={args.hidden} {mode_str}, D={D:,}, dev={device}] | "
         f"squad={eval_squad} | pop={P_pop}x{args.matches_per_gen} gens={args.gens} (from {gen_offset}) steps={args.match_steps} sigma={args.sigma} lr={args.lr} ===",
         flush=True,
     )
@@ -237,8 +243,8 @@ def main():
         nonlocal best_score
         v_use = theta if vec_eval is None else vec_eval
         unpack_actor_vec(policy, v_use, heads_only=args.heads_only)
-        m_spec = eval_head_to_head(policy, eval_squad, baseline_policy, [5, 4, 6], orgs, brains, device, n_games=args.eval_games_spec, seed_base=7100)
-        m_swim = eval_head_to_head(policy, eval_squad, baseline_policy, [1, 0, 3], orgs, brains, device, n_games=args.eval_games_swim, seed_base=7600)
+        m_spec = eval_head_to_head(policy, eval_squad, baseline_policy, b_spec, orgs, brains, device, n_games=args.eval_games_spec, seed_base=7100)
+        m_swim = eval_head_to_head(policy, eval_squad, baseline_policy, b_swim, orgs, brains, device, n_games=args.eval_games_swim, seed_base=7600)
         avg_gd = 0.5 * (m_spec["gd"] + m_swim["gd"])
         avg_wr = 0.5 * (m_spec["win_rate"] + m_swim["win_rate"])
         min_wr = min(m_spec["win_rate"], m_swim["win_rate"])
@@ -251,7 +257,7 @@ def main():
         }
         payload = {
             "policy": policy.state_dict(), "arch": args.arch, "hidden": args.hidden,
-            "meta": meta, "m_adam": m_adam.clone(), "v_adam": v_adam.clone(),
+            "meta": meta, "m_adam": m_adam.detach().cpu().clone(), "v_adam": v_adam.detach().cpu().clone(),
             "best_score": max(best_score, score),
         }
         if vec_eval is None:
@@ -286,7 +292,7 @@ def main():
         cur_sigma = args.sigma * (0.75 + 0.25 * (1.0 - prog))
         cur_lr = args.lr * (0.55 + 0.45 * 0.5 * (1.0 + np.cos(np.pi * prog)))
 
-        eps = torch.randn(half, D)
+        eps = torch.randn(half, D, device=device)
         cand_vecs = []
         for i in range(half):
             vp = theta + cur_sigma * eps[i]
@@ -305,20 +311,20 @@ def main():
             sq_a = squad_pool[int(rng.integers(0, len(squad_pool)))]
             if args.matches_per_gen == 1:
                 if (g_tot + m_i) % 2 == 1:
-                    sq_b, opp_pol, tag = [5, 4, 6], baseline_policy, "SPEC"
+                    sq_b, opp_pol, tag = b_spec, baseline_policy, "SPEC"
                 else:
-                    sq_b, opp_pol, tag = [1, 0, 3], baseline_policy, "SWIM"
+                    sq_b, opp_pol, tag = b_swim, baseline_policy, "SWIM"
                 opp_tags.append(tag)
             elif m_i == 0:
-                sq_b = [5, 4, 6] if (g_tot % 3 != 0) else [1, 4, 6]
+                sq_b = b_spec if (g_tot % 3 != 0) else b_mix
                 opp_pol = baseline_policy
-                opp_tags.append("SPEC" if sq_b[0] == 5 else "MIX ")
+                opp_tags.append("SPEC" if sq_b == b_spec else "MIX ")
             else:
                 use_base = rng.random() >= args.selfplay_prob
                 if use_base:
-                    sq_b = [1, 0, 3] if (m_i % 2 == 1) else BASELINE_SQUADS[int(rng.integers(0, len(BASELINE_SQUADS)))]
+                    sq_b = b_swim if (m_i % 2 == 1) else b_squads[int(rng.integers(0, len(b_squads)))]
                     opp_pol = baseline_policy
-                    opp_tags.append("SWIM" if sq_b[0] == 1 else "BASE")
+                    opp_tags.append("SWIM" if sq_b == b_swim else "BASE")
                 else:
                     sq_b = squad_pool[int(rng.integers(0, len(squad_pool)))]
                     opp_pol = hof_pool[int(rng.integers(0, len(hof_pool)))]
@@ -344,7 +350,7 @@ def main():
         z_fit = np.clip((fit - fit.mean()) / (fit.std() + 1e-6), -2.5, 3.0).astype(np.float32)
         ranks = centered_ranks(fit)
         shaped = 0.65 * z_fit + 0.35 * (ranks * 2.0)
-        r_diff = torch.from_numpy(shaped[0::2] - shaped[1::2]).float()
+        r_diff = torch.from_numpy(shaped[0::2] - shaped[1::2]).float().to(device)
         grad = (r_diff.unsqueeze(1) * eps).mean(dim=0) / cur_sigma
         grad = grad - 0.0008 * theta
         m_adam = 0.85 * m_adam + 0.15 * grad

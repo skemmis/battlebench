@@ -28,7 +28,7 @@ const js =
     .join('\n');
 
 const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>BattleBench Fluid 3v3 — Apex Evolution Champions vs Baseline Arena</title>
+<title>BattleBench Fluid 2v2 — Full-Field Evolution Arena</title>
 <style>
   *{box-sizing:border-box}
   body{margin:0;background:#040a12;color:#e2e8f0;font:14px/1.45 system-ui,-apple-system,sans-serif}
@@ -45,19 +45,19 @@ const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta n
   .legend{color:#94a3b8;font-size:12px;margin-top:6px}
 </style></head><body><main>
 <div class="bar">
-  <span class="brand">BattleBench Fluid · 3v3 Evolution Arena</span>
+  <span class="brand">BattleBench Fluid · 2v2 Full-Field Arena</span>
   <select id="modeSize">
-    <option value="3" selected>3v3 Team Soccer</option>
-    <option value="5">5v5 Swarm</option>
-    <option value="2">2v2 Duo</option>
+    <option value="2" selected>2v2 Duo Soccer</option>
+    <option value="3">3v3 Team Soccer</option>
     <option value="1">1v1 Fuel Duel</option>
+    <option value="5">5v5 Swarm</option>
   </select>
   <select id="preset">
     <option value="champ_vs_spec" selected>Gen-3 Champions vs Old Specialists (v2)</option>
     <option value="champ_vs_swim">Gen-3 Champions vs Pure Swimmers (v2)</option>
-    <option value="champ_mirror">Gen-3 Champions Mirror (Moray · Corsair · Trident)</option>
-    <option value="apex_heavy">Turbo Striker Squad (Moray · Moray · Corsair)</option>
-    <option value="specialists">Old Specialists (Thresher · Mantis · Bulwark)</option>
+    <option value="champ_mirror">Gen-3 Champions Mirror (Moray · Corsair)</option>
+    <option value="apex_heavy">Twin-Eel Striker Duo (Moray · Moray)</option>
+    <option value="specialists">Old Specialists (Thresher · Mantis)</option>
     <option value="clash">Old Specialists vs Pure Swimmers</option>
     <option value="moray">All Moray (Supersonic Whip-Eel)</option>
     <option value="corsair">All Corsair (Twin-Javelin Oar-Striker)</option>
@@ -72,14 +72,13 @@ const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta n
   <label><input id="chkLights" type="checkbox" checked> Lights</label>
   <label><input id="chkFuel" type="checkbox" checked> Fuel</label>
   <label><input id="chkWaves" type="checkbox" checked> Waves</label>
-  <label><input id="chkVision" type="checkbox"> Vision Rings</label>
 </div>
 <canvas id="cv"></canvas>
 <div class="info">
   <div id="squadInfo"></div>
   <div><b style="color:#22d3ee">Moray:</b> supersonic whip-eel &nbsp;·&nbsp; <b style="color:#f43f5e">Corsair:</b> twin-javelin oar-striker &nbsp;·&nbsp; <b style="color:#a78bfa">Trident:</b> 3-prong trap-sniper</div>
 </div>
-<div class="legend">Blue runs the newly evolved <b>Compact Optic-Tectum (992-param)</b> brain; in vs-Baseline presets Red runs the frozen original v2 brain for live head-to-head comparison. <b>Click anywhere</b> to drop the orb!</div>
+<div class="legend"><b>Full-Field 2v2 Mode:</b> Every creature senses the full board (ball, both goals, nearest fuel pad, teammate, and both opponents) plus bioluminescent intent lights. <b>Click anywhere</b> to drop the orb!</div>
 <script>${js}</script></body></html>`;
 
 mkdirSync(new URL('../dist/', import.meta.url), { recursive: true });

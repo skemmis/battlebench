@@ -32,6 +32,20 @@ BASELINE_SQUADS = [
 ]
 
 
+def baseline_squads_for(n_per_team):
+    """Return [spec, swim, spec_extra, mixed] baseline squads sized to n_per_team (2v2, 3v3, etc.)."""
+    if n_per_team == 2:
+        return [
+            [5, 4],  # Specialists v2: Thresher, Mantis
+            [1, 0],  # Pure Swimmers v2: Serpent, Paramecium
+            [4, 6],  # Heavy Specialists v2: Mantis, Bulwark
+            [1, 6],  # Mixed v2: Serpent, Bulwark
+        ]
+    def fit(arr):
+        return [arr[i % len(arr)] for i in range(n_per_team)]
+    return [fit(s) for s in BASELINE_SQUADS]
+
+
 def parse_squad(s):
     return [int(x.strip()) for x in s.split(",") if x.strip()]
 
@@ -251,12 +265,15 @@ def main():
     os.makedirs(os.path.dirname(os.path.abspath(args.ckpt)), exist_ok=True)
     os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
 
+    b_squads = baseline_squads_for(P)
+    b_spec, b_swim = b_squads[0], b_squads[1]
+
     def pick_env_squads(env_i, use_baseline_opp):
         sq_b = squad_pool[int(rng.integers(0, len(squad_pool)))]
         if env_i < N_sp:
             sq_r = squad_pool[int(rng.integers(0, len(squad_pool)))]
         elif use_baseline_opp:
-            sq_r = BASELINE_SQUADS[int(rng.integers(0, len(BASELINE_SQUADS)))]
+            sq_r = b_squads[int(rng.integers(0, len(b_squads)))]
         else:
             sq_r = squad_pool[int(rng.integers(0, len(squad_pool)))]
         return sq_b + sq_r
@@ -273,7 +290,7 @@ def main():
 
     n_params = sum(p.numel() for p in policy.parameters())
     print(
-        f"=== Fluid 3v3 v3 MAPPO [{args.arch} h={args.hidden}, {n_params:,}p, dev={device}] | "
+        f"=== Fluid {P}v{P} v3 MAPPO [{args.arch} h={args.hidden}, {n_params:,}p, dev={device}] | "
         f"squad={eval_squad} | envs={N} ({N_sp} 2-sided SP + {N_lg} League -> {B_train} tr-ag/step) | "
         f"{args.updates} upd ({args.updates * H * B_train:,} ag-steps) ===",
         flush=True,
@@ -421,8 +438,8 @@ def main():
             elapsed = time.perf_counter() - t0
             ag_steps = step_offset + upd * H * B_train
             run_steps = upd * H * B_train
-            m_spec = eval_head_to_head(policy, eval_squad, baseline_policy, [5, 4, 6], orgs, brains, device, n_games=10, seed_base=7100)
-            m_swim = eval_head_to_head(policy, eval_squad, baseline_policy, [1, 0, 3], orgs, brains, device, n_games=10, seed_base=7600)
+            m_spec = eval_head_to_head(policy, eval_squad, baseline_policy, b_spec, orgs, brains, device, n_games=10, seed_base=7100)
+            m_swim = eval_head_to_head(policy, eval_squad, baseline_policy, b_swim, orgs, brains, device, n_games=10, seed_base=7600)
             avg_gd = 0.5 * (m_spec["gd"] + m_swim["gd"])
             avg_wr = 0.5 * (m_spec["win_rate"] + m_swim["win_rate"])
             min_wr = min(m_spec["win_rate"], m_swim["win_rate"])
