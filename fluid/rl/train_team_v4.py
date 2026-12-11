@@ -434,6 +434,9 @@ def build_arg_parser() -> argparse.ArgumentParser:
     ap.add_argument("--stage3-total-updates", type=int, default=0)
     ap.add_argument("--tactical-frac", type=float, default=0.25)
     ap.add_argument("--no-auto-promote", action="store_true")
+    ap.add_argument("--s1-goal-rate", type=float, default=0.85)
+    ap.add_argument("--s1-slice-min", type=float, default=0.80)
+    ap.add_argument("--max-evals-per-stage", type=int, default=0, help="Safety cap on eval cycles per stage before forced promotion (0=auto when updates>=40)")
     ap.add_argument("--trained-dir", type=str, default=None)
     return ap
 
@@ -781,7 +784,19 @@ def train(
         init_stage = int(args.start_stage)
         auto_promote = not bool(args.no_auto_promote)
 
-    curriculum = CurriculumController(stage=init_stage, auto_promote=auto_promote)
+    max_evals_cap = int(getattr(args, "max_evals_per_stage", 0) or 0)
+    if max_evals_cap <= 0 and auto_promote and int(args.updates) >= 40:
+        # Never let Stage 1 or Stage 2 consume more than ~22% of total updates each,
+        # guaranteeing at least >55% of training budget reaches Stage 3 2v2 4-pillar league!
+        eval_ev = max(1, int(args.eval_every))
+        max_evals_cap = max(2, int(round(0.22 * int(args.updates) / eval_ev)))
+    curriculum = CurriculumController(
+        stage=init_stage,
+        s1_goal_rate=float(getattr(args, "s1_goal_rate", 0.85)),
+        s1_slice_min=float(getattr(args, "s1_slice_min", 0.80)),
+        auto_promote=auto_promote,
+        max_updates_per_stage=max_evals_cap if max_evals_cap > 0 else None,
+    )
     shaping_annealer = ShapingAnnealer()
     stage3_horizon_updates = (
         int(args.stage3_total_updates)
