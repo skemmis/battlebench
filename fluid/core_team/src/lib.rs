@@ -7,7 +7,14 @@
 //!  - Unfrozen Head->Limb control (8-float HeadCortex actions: swim, throttle, 3 limb/whip/clamp channels, 2 lights)
 //!  - Full Bird's-Eye Global State (68 floats) for Centralized Team Critic (MAPPO) training!
 
+use rayon::prelude::*;
 use std::f64::consts::PI;
+
+pub mod v4;
+pub use v4::*;
+
+#[cfg(test)]
+mod tests;
 
 pub const W: f64 = 1280.0;
 pub const H: f64 = 720.0;
@@ -38,7 +45,15 @@ pub const NUM_PADS: usize = 6;
 
 #[inline]
 fn clamp(v: f64, lo: f64, hi: f64) -> f64 {
-    if v < lo { lo } else if v > hi { hi } else { v }
+    if v.is_nan() {
+        if 0.0 < lo { lo } else if 0.0 > hi { hi } else { 0.0 }
+    } else if v < lo {
+        lo
+    } else if v > hi {
+        hi
+    } else {
+        v
+    }
 }
 
 #[inline]
@@ -89,17 +104,17 @@ pub struct CSegDef {
 
 #[derive(Clone)]
 pub(crate) struct LocalBrainWeights {
-    h: usize,
-    in_dim: usize,
-    w_fc: Vec<f32>, b_fc: Vec<f32>,
-    w_ih: Vec<f32>, b_ih: Vec<f32>,
-    w_hh: Vec<f32>, b_hh: Vec<f32>,
-    w_act: Vec<f32>, b_act: f32,
-    w_msg: Vec<f32>, b_msg: [f32; 2],
+    pub(crate) h: usize,
+    pub(crate) in_dim: usize,
+    pub(crate) w_fc: Vec<f32>, pub(crate) b_fc: Vec<f32>,
+    pub(crate) w_ih: Vec<f32>, pub(crate) b_ih: Vec<f32>,
+    pub(crate) w_hh: Vec<f32>, pub(crate) b_hh: Vec<f32>,
+    pub(crate) w_act: Vec<f32>, pub(crate) b_act: f32,
+    pub(crate) w_msg: Vec<f32>, pub(crate) b_msg: [f32; 2],
 }
 
 impl LocalBrainWeights {
-    fn step(
+    pub(crate) fn step(
         &self,
         n_mot: usize,
         seg_obs: &[f32],
@@ -110,12 +125,13 @@ impl LocalBrainWeights {
         out_act: &mut [f32; MAX_MOTORS],
     ) {
         let h = self.h;
+        debug_assert!(h <= MAX_SEG_H, "seg_hidden {} exceeds MAX_SEG_H {}", h, MAX_SEG_H);
         let in_dim = self.in_dim;
         let mut next_msg = [0.0f32; MAX_MOTORS * MSG_DIM];
         let mut x_in = [0.0f32; SEG_OBS_DIM + 2 * MSG_DIM];
-        let mut x_f = [0.0f32; 32];
-        let mut gi = [0.0f32; 96];
-        let mut gh = [0.0f32; 96];
+        let mut x_f = [0.0f32; MAX_SEG_H];
+        let mut gi = [0.0f32; 3 * MAX_SEG_H];
+        let mut gh = [0.0f32; 3 * MAX_SEG_H];
 
         for mi in 0..n_mot {
             let ob = mi * SEG_OBS_DIM;
@@ -169,6 +185,7 @@ impl LocalBrainWeights {
 struct Body {
     is_circle: bool,
     is_orb: bool,
+    #[allow(dead_code)]
     role: i32,
     x: f64, y: f64, vx: f64, vy: f64, a: f64, w: f64,
     inv_m: f64, inv_i: f64,
@@ -197,6 +214,7 @@ impl Body {
 #[derive(Clone)]
 struct Joint {
     jtype: i32,
+    #[allow(dead_code)]
     role: i32,
     a_idx: usize, b_idx: usize,
     ax: f64, ay: f64, bx: f64, by: f64,
@@ -535,36 +553,108 @@ fn resolve_pair(bodies: &mut [Body], agents: &mut [AgentState], i: usize, j: usi
 }
 
 pub struct TeamFluidEnv {
-    n_per_team: usize,
-    n_agents: usize,
-    t: f64,
-    max_t: f64,
-    done: bool,
-    score: [i32; 2],
-    rng: Rng64,
-    bodies: Vec<Body>,
-    joints: Vec<Joint>,
-    agents: Vec<AgentState>,
-    orb_idx: usize,
-    last_orb_x: f64,
-    last_orb_y: f64,
-    pads: [NutrientPad; NUM_PADS],
-    step_cnt: i32,
+    pub(crate) n_per_team: usize,
+    pub(crate) n_agents: usize,
+    pub(crate) mode: i32,
+    pub(crate) mercy_goals: i32,
+    pub(crate) team_protocol: [u8; 2],
+    pub(crate) has_orb: bool,
+    pub(crate) has_pads: bool,
+    pub(crate) t: f64,
+    pub(crate) max_t: f64,
+    pub(crate) done: bool,
+    pub(crate) last_win: i32,
+    pub(crate) score: [i32; 2],
+    pub(crate) rng: Rng64,
+    pub(crate) bodies: Vec<Body>,
+    pub(crate) joints: Vec<Joint>,
+    pub(crate) agents: Vec<AgentState>,
+    pub(crate) orb_idx: usize,
+    pub(crate) last_orb_x: f64,
+    pub(crate) last_orb_y: f64,
+    pub(crate) last_phi: f64,
+    pub(crate) pads: [NutrientPad; NUM_PADS],
+    pub(crate) step_cnt: i32,
+    // Episode-cumulative stats (NEVER wiped on mid-match kickoffs!)
+    pub(crate) ep_fuel_pickups: i32,
+    pub(crate) ep_limp_ticks: i32,
+    pub(crate) ep_orb_hits: i32,
+    pub(crate) ep_opp_hits: i32,
+    pub(crate) ep_light_sum: f64,
+    pub(crate) ep_wall_stuck: [i32; 2],
+    pub(crate) ep_shots_on_target: [i32; 2],
+    pub(crate) last_shot_step: [i32; 2],
+    pub(crate) ep_spacing_sum: [f64; 2],
+    pub(crate) ep_role_depth_sum: [f64; 2],
+    pub(crate) ep_pass_chains: [i32; 2],
+    pub(crate) last_orb_touch_ag: i32,
+    pub(crate) last_orb_touch_team: i32,
+    pub(crate) last_orb_touch_step: i32,
+    pub(crate) ep_orb_adv_ticks: [i32; 2],
+    // Mode-0 Stage-1 agility drill state
+    pub(crate) s1_cmd: [f64; 4],
+    pub(crate) s1_cmd_timer: f64,
+    pub(crate) s1_wall_drill: bool,
+    pub(crate) s1_prev_wall_d: f64,
 }
 
 impl TeamFluidEnv {
-    fn new(n_per_team: usize) -> Self {
+    pub(crate) fn new(n_per_team: usize) -> Self {
+        Self::new_with_mode(n_per_team, MODE_MATCH_2V2, PROTO_V2, PROTO_V2)
+    }
+
+    pub(crate) fn new_with_mode(n_per_team: usize, mode: i32, blue_proto: u8, red_proto: u8) -> Self {
+        let n_agents = match mode {
+            MODE_S1_AGILITY | MODE_DRILL_1V0 => 1,
+            MODE_DUEL_1V1 => 2,
+            _ => n_per_team * 2,
+        };
+        let eff_npt = match mode {
+            MODE_S1_AGILITY | MODE_DRILL_1V0 | MODE_DUEL_1V1 => 1,
+            _ => n_per_team,
+        };
         Self {
-            n_per_team,
-            n_agents: n_per_team * 2,
-            t: 0.0, max_t: 45.0, done: false,
-            score: [0, 0], rng: Rng64::new(1),
+            n_per_team: eff_npt,
+            n_agents,
+            mode,
+            mercy_goals: mode_mercy(mode),
+            team_protocol: [blue_proto, red_proto],
+            has_orb: mode != MODE_S1_AGILITY,
+            has_pads: mode != MODE_S1_AGILITY,
+            t: 0.0,
+            max_t: mode_max_t(mode),
+            done: false,
+            last_win: -1,
+            score: [0, 0],
+            rng: Rng64::new(1),
             bodies: Vec::with_capacity(280),
             joints: Vec::with_capacity(280),
             agents: Vec::with_capacity(MAX_AGENTS),
-            orb_idx: 0, last_orb_x: W * 0.5, last_orb_y: H * 0.5,
+            orb_idx: 0,
+            last_orb_x: W * 0.5,
+            last_orb_y: H * 0.5,
+            last_phi: 0.0,
             pads: make_pads(),
             step_cnt: 0,
+            ep_fuel_pickups: 0,
+            ep_limp_ticks: 0,
+            ep_orb_hits: 0,
+            ep_opp_hits: 0,
+            ep_light_sum: 0.0,
+            ep_wall_stuck: [0, 0],
+            ep_shots_on_target: [0, 0],
+            last_shot_step: [-100, -100],
+            ep_spacing_sum: [0.0, 0.0],
+            ep_role_depth_sum: [0.0, 0.0],
+            ep_pass_chains: [0, 0],
+            last_orb_touch_ag: -1,
+            last_orb_touch_team: -1,
+            last_orb_touch_step: -100,
+            ep_orb_adv_ticks: [0, 0],
+            s1_cmd: [1.0, 0.0, 0.0, 1.0],
+            s1_cmd_timer: 2.5,
+            s1_wall_drill: false,
+            s1_prev_wall_d: 200.0,
         }
     }
 
@@ -701,11 +791,16 @@ impl TeamFluidEnv {
     pub fn reset(&mut self, builds: &[Vec<CSegDef>], bot_ids: &[usize], n_per_team: usize, seed: u64, seg_h: usize) {
         self.n_per_team = n_per_team;
         self.n_agents = n_per_team * 2;
+        self.mode = MODE_MATCH_2V2;
+        self.has_orb = true;
+        self.has_pads = true;
         self.t = 0.0;
         self.max_t = 45.0;
         self.done = false;
+        self.last_win = -1;
         self.score = [0, 0];
         self.step_cnt = 0;
+        self.reset_ep_stats();
         self.rng = Rng64::new(seed);
         self.reset_kickoff(builds, bot_ids, seg_h);
     }
@@ -762,14 +857,17 @@ impl TeamFluidEnv {
         }
 
         // Broad-phase collisions with tactile touch recording!
-        let ox = self.bodies[self.orb_idx].x;
-        let oy = self.bodies[self.orb_idx].y;
+        let (ox, oy) = if self.has_orb {
+            (self.bodies[self.orb_idx].x, self.bodies[self.orb_idx].y)
+        } else {
+            (0.0, 0.0)
+        };
         let n_ag = self.agents.len();
         let mut ag_pos = [(0.0f64, 0.0f64); MAX_AGENTS];
         for ai in 0..n_ag {
             let c = &self.bodies[self.agents[ai].core_idx];
             ag_pos[ai] = (c.x, c.y);
-            if (c.x - ox).hypot(c.y - oy) < 150.0 {
+            if self.has_orb && (c.x - ox).hypot(c.y - oy) < 150.0 {
                 let s = self.agents[ai].body_start;
                 let e = self.agents[ai].body_end;
                 for bi in s..e {
@@ -796,14 +894,21 @@ impl TeamFluidEnv {
 
     pub fn fill_cortex_obs(&self, out: &mut [f32]) {
         for x in out.iter_mut() { *x = 0.0; }
-        let ob = &self.bodies[self.orb_idx];
         let n_ag = self.agents.len();
-
         for ai in 0..n_ag {
+            let base = ai * CORTEX_OBS_DIM;
+            self.fill_cortex_obs_agent_v2(ai, &mut out[base..base + CORTEX_OBS_DIM]);
+        }
+    }
+
+    pub(crate) fn fill_cortex_obs_agent_v2(&self, ai: usize, out: &mut [f32]) {
+        for x in out.iter_mut() { *x = 0.0; }
+        let n_ag = self.agents.len();
+        {
             let me = &self.agents[ai];
             let mc = &self.bodies[me.core_idx];
             let (sa, ca) = mc.a.sin_cos();
-            let base = ai * CORTEX_OBS_DIM;
+            let base = 0usize;
 
             let to_ego = |wx: f64, wy: f64| -> (f64, f64) {
                 let dx = wx - mc.x; let dy = wy - mc.y;
@@ -837,7 +942,8 @@ impl TeamFluidEnv {
             // 15..22: FULL-FIELD ORB + ATTACKING POCKET (always visible across entire dish!)
             let opp_gx = if me.team == 0 { W - MARGIN } else { MARGIN };
             let own_gx = if me.team == 0 { MARGIN } else { W - MARGIN };
-            {
+            if self.has_orb && self.orb_idx < self.bodies.len() {
+                let ob = &self.bodies[self.orb_idx];
                 let (of, ol) = to_ego(ob.x, ob.y);
                 let ovf = ob.vx * ca + ob.vy * sa;
                 let ovl = -ob.vx * sa + ob.vy * ca;
@@ -1017,13 +1123,18 @@ impl TeamFluidEnv {
 
             self.agents[ai].throttle = throttle;
             self.agents[ai].light = [la, lb];
-            self.agents[ai].light_sum += la.hypot(lb) as f64;
+            let lmag = la.hypot(lb) as f64;
+            self.agents[ai].light_sum += lmag;
+            self.ep_light_sum += lmag;
 
             // Limp-home mode: full power above 15% fuel, smooth ramp to 30% floor at 0%!
             let fuel = self.agents[ai].fuel;
             let fuel_power = if fuel >= 0.15 { 1.0 } else { 0.30 + 0.70 * (fuel / 0.15) };
             let eff_power = fuel_power * (0.55 + 0.45 * throttle);
-            if fuel < 0.15 { self.agents[ai].limp_ticks += 1; }
+            if fuel < 0.15 {
+                self.agents[ai].limp_ticks += 1;
+                self.ep_limp_ticks += 1;
+            }
 
             let mc = &self.bodies[self.agents[ai].core_idx];
             let (sa, ca) = mc.a.sin_cos();
@@ -1061,6 +1172,11 @@ impl TeamFluidEnv {
             let up_idx = self.agents[ai].up_idx;
             let dn_idx = self.agents[ai].dn_idx;
             let ag = &mut self.agents[ai];
+            let req_h = MAX_MOTORS * brains[bid].h;
+            if ag.h_seg.len() != req_h {
+                ag.h_seg = vec![0.0; req_h];
+                ag.msg.fill(0.0);
+            }
             brains[bid].step(
                 nm, &seg_obs, &up_idx, &dn_idx,
                 &mut ag.h_seg, &mut ag.msg, &mut motor_act,
@@ -1134,8 +1250,8 @@ impl TeamFluidEnv {
         self.step_cnt += 1;
 
         for ag in &mut self.agents {
-            if ag.touch_orb_imp > 15.0 { ag.orb_hits_cnt += 1; }
-            if ag.touch_opp_imp > 20.0 { ag.opp_hits_cnt += 1; }
+            if ag.touch_orb_imp > 15.0 { ag.orb_hits_cnt += 1; self.ep_orb_hits += 1; }
+            if ag.touch_opp_imp > 20.0 { ag.opp_hits_cnt += 1; self.ep_opp_hits += 1; }
         }
 
         // 3) Nutrient fuel pad respawns & pickups
@@ -1151,6 +1267,7 @@ impl TeamFluidEnv {
                     let prev_f = self.agents[ai].fuel;
                     self.agents[ai].fuel = (prev_f + pad.value).min(1.0);
                     self.agents[ai].fuel_pickups += 1;
+                    self.ep_fuel_pickups += 1;
                     pad.cooldown = pad.respawn_dur;
                     let need = (0.60 - prev_f).max(0.0);
                     if prev_f < 0.55 {
@@ -1230,10 +1347,14 @@ impl TeamFluidEnv {
 }
 
 pub struct VecTeamEnv {
-    builds: Vec<Vec<CSegDef>>,
-    brains: Vec<LocalBrainWeights>,
-    envs: Vec<TeamFluidEnv>,
-    n_per_team: usize,
+    pub(crate) builds: Vec<Vec<CSegDef>>,
+    pub(crate) brains: Vec<LocalBrainWeights>,
+    pub(crate) legacy_brains: Option<Vec<LocalBrainWeights>>,
+    pub(crate) envs: Vec<TeamFluidEnv>,
+    pub(crate) n_per_team: usize,
+    pub(crate) n_agents: usize,
+    #[allow(dead_code)]
+    pub(crate) mode: i32,
 }
 
 #[no_mangle]
@@ -1247,39 +1368,19 @@ pub extern "C" fn tvec_create(
     w_flat: *const f32,
     w_stride: i32,
 ) -> *mut VecTeamEnv {
-    let counts = unsafe { std::slice::from_raw_parts(part_counts, n_bots as usize) };
-    let total_p: usize = counts.iter().map(|&c| c as usize).sum();
-    let flat_p = unsafe { std::slice::from_raw_parts(parts_flat, total_p) };
-    let mut builds = Vec::with_capacity(n_bots as usize);
-    let mut off = 0;
-    for &c in counts {
-        builds.push(flat_p[off..off + (c as usize)].to_vec());
-        off += c as usize;
-    }
-
-    let h = seg_h as usize;
-    let in_dim = SEG_OBS_DIM + 2 * MSG_DIM;
-    let stride = w_stride as usize;
-    let all_w = unsafe { std::slice::from_raw_parts(w_flat, (n_bots as usize) * stride) };
-    let mut brains = Vec::with_capacity(n_bots as usize);
-    for bi in 0..(n_bots as usize) {
-        let s = &all_w[bi * stride..(bi + 1) * stride];
-        let mut p = 0;
-        let w_fc = s[p..p + h * in_dim].to_vec(); p += h * in_dim;
-        let b_fc = s[p..p + h].to_vec(); p += h;
-        let w_ih = s[p..p + 3 * h * h].to_vec(); p += 3 * h * h;
-        let b_ih = s[p..p + 3 * h].to_vec(); p += 3 * h;
-        let w_hh = s[p..p + 3 * h * h].to_vec(); p += 3 * h * h;
-        let b_hh = s[p..p + 3 * h].to_vec(); p += 3 * h;
-        let w_act = s[p..p + h].to_vec(); p += h;
-        let b_act = s[p]; p += 1;
-        let w_msg = s[p..p + 2 * h].to_vec(); p += 2 * h;
-        let b_msg = [s[p], s[p + 1]];
-        brains.push(LocalBrainWeights { h, in_dim, w_fc, b_fc, w_ih, b_ih, w_hh, b_hh, w_act, b_act, w_msg, b_msg });
-    }
-
-    let envs = (0..n_envs).map(|_| TeamFluidEnv::new(n_per_team as usize)).collect();
-    Box::into_raw(Box::new(VecTeamEnv { builds, brains, envs, n_per_team: n_per_team as usize }))
+    let builds = parse_builds_flat(n_bots as usize, part_counts, parts_flat);
+    let brains = parse_brains_flat(n_bots as usize, seg_h as usize, w_flat, w_stride as usize);
+    let npt = n_per_team as usize;
+    let envs = (0..n_envs).map(|_| TeamFluidEnv::new(npt)).collect();
+    Box::into_raw(Box::new(VecTeamEnv {
+        builds,
+        brains,
+        legacy_brains: None,
+        envs,
+        n_per_team: npt,
+        n_agents: npt * 2,
+        mode: MODE_MATCH_2V2,
+    }))
 }
 
 #[no_mangle]
@@ -1337,14 +1438,13 @@ pub extern "C" fn tvec_step(
 
     let builds = &v.builds;
     let brains = &v.brains;
-    let n_threads = std::thread::available_parallelism().map(|p| p.get()).unwrap_or(2).min(n).max(1);
-    let chunk = (n + n_threads - 1) / n_threads;
+    let sw = if shaping_w.is_finite() { shaping_w as f64 } else { 0.0 };
 
-    if n_threads <= 1 || n < 4 {
+    if n < 4 {
         for i in 0..n {
             let a_slice = &acts[i * act_stride..(i + 1) * act_stride];
             let r_slice = &mut rews[i * n_ag..(i + 1) * n_ag];
-            let (done, win) = v.envs[i].step_decision(builds, brains, a_slice, shaping_w as f64, r_slice);
+            let (done, win) = v.envs[i].step_decision(builds, brains, a_slice, sw, r_slice);
             v.envs[i].fill_cortex_obs(&mut obs[i * obs_stride..(i + 1) * obs_stride]);
             v.envs[i].fill_global_state(0, &mut g_st[i * g_stride..i * g_stride + GLOBAL_STATE_DIM]);
             v.envs[i].fill_global_state(1, &mut g_st[i * g_stride + GLOBAL_STATE_DIM..(i + 1) * g_stride]);
@@ -1352,40 +1452,22 @@ pub extern "C" fn tvec_step(
             wins[i] = win;
         }
     } else {
-        std::thread::scope(|s| {
-            let mut env_rem = v.envs.as_mut_slice();
-            let mut obs_rem = obs;
-            let mut g_rem = g_st;
-            let mut rew_rem = rews;
-            let mut done_rem = dones;
-            let mut win_rem = wins;
-            let mut offset = 0usize;
-            while !env_rem.is_empty() {
-                let take = chunk.min(env_rem.len());
-                let (e_ch, e_rest) = env_rem.split_at_mut(take);
-                let (o_ch, o_rest) = obs_rem.split_at_mut(take * obs_stride);
-                let (g_ch, g_rest) = g_rem.split_at_mut(take * g_stride);
-                let (r_ch, r_rest) = rew_rem.split_at_mut(take * n_ag);
-                let (d_ch, d_rest) = done_rem.split_at_mut(take);
-                let (w_ch, w_rest) = win_rem.split_at_mut(take);
-                let a_ch = &acts[offset * act_stride..(offset + take) * act_stride];
-                s.spawn(move || {
-                    for j in 0..take {
-                        let a_sl = &a_ch[j * act_stride..(j + 1) * act_stride];
-                        let r_sl = &mut r_ch[j * n_ag..(j + 1) * n_ag];
-                        let (done, win) = e_ch[j].step_decision(builds, brains, a_sl, shaping_w as f64, r_sl);
-                        e_ch[j].fill_cortex_obs(&mut o_ch[j * obs_stride..(j + 1) * obs_stride]);
-                        e_ch[j].fill_global_state(0, &mut g_ch[j * g_stride..j * g_stride + GLOBAL_STATE_DIM]);
-                        e_ch[j].fill_global_state(1, &mut g_ch[j * g_stride + GLOBAL_STATE_DIM..(j + 1) * g_stride]);
-                        d_ch[j] = if done { 1 } else { 0 };
-                        w_ch[j] = win;
-                    }
-                });
-                env_rem = e_rest; obs_rem = o_rest; g_rem = g_rest;
-                rew_rem = r_rest; done_rem = d_rest; win_rem = w_rest;
-                offset += take;
-            }
-        });
+        v.envs
+            .par_iter_mut()
+            .zip(acts.par_chunks_exact(act_stride))
+            .zip(obs.par_chunks_exact_mut(obs_stride))
+            .zip(g_st.par_chunks_exact_mut(g_stride))
+            .zip(rews.par_chunks_exact_mut(n_ag))
+            .zip(dones.par_iter_mut())
+            .zip(wins.par_iter_mut())
+            .for_each(|((((((env, a_sl), o_sl), g_sl), r_sl), d_out), w_out)| {
+                let (done, win) = env.step_decision(builds, brains, a_sl, sw, r_sl);
+                env.fill_cortex_obs(o_sl);
+                env.fill_global_state(0, &mut g_sl[..GLOBAL_STATE_DIM]);
+                env.fill_global_state(1, &mut g_sl[GLOBAL_STATE_DIM..2 * GLOBAL_STATE_DIM]);
+                *d_out = if done { 1 } else { 0 };
+                *w_out = win;
+            });
     }
 }
 
@@ -1399,20 +1481,15 @@ pub extern "C" fn tvec_stats(ptr: *mut VecTeamEnv, out_stats: *mut f32) {
         let e = &v.envs[i];
         let nag = e.agents.len().max(1) as f32;
         let sc = e.step_cnt.max(1) as f32;
-        let fp: i32 = e.agents.iter().map(|a| a.fuel_pickups).sum();
-        let limp: i32 = e.agents.iter().map(|a| a.limp_ticks).sum();
-        let oh: i32 = e.agents.iter().map(|a| a.orb_hits_cnt).sum();
-        let ph: i32 = e.agents.iter().map(|a| a.opp_hits_cnt).sum();
-        let lsum: f64 = e.agents.iter().map(|a| a.light_sum).sum();
         let fmean: f64 = e.agents.iter().map(|a| a.fuel).sum();
         let b = i * 8;
         out[b]     = e.score[0] as f32;
         out[b + 1] = e.score[1] as f32;
-        out[b + 2] = fp as f32;
-        out[b + 3] = (limp as f32) / (nag * sc);
-        out[b + 4] = (lsum as f32) / (nag * sc);
-        out[b + 5] = oh as f32;
-        out[b + 6] = ph as f32;
+        out[b + 2] = e.ep_fuel_pickups as f32;
+        out[b + 3] = (e.ep_limp_ticks as f32) / (nag * sc);
+        out[b + 4] = (e.ep_light_sum as f32) / (nag * sc);
+        out[b + 5] = e.ep_orb_hits as f32;
+        out[b + 6] = e.ep_opp_hits as f32;
         out[b + 7] = (fmean as f32) / nag;
     }
 }

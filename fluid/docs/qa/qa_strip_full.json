@@ -1,0 +1,31 @@
+{
+  "mode": "full",
+  "preset": "champ_vs_spec",
+  "seed": 7,
+  "size": 2,
+  "result_label": "DRAW (BOTH LOSE) (0-0)",
+  "result_is_draw": true,
+  "score": [
+    0,
+    0
+  ],
+  "final_t": 45.0,
+  "clock_stalled": false,
+  "wall_stuck_blue_pct": 3.11,
+  "wall_stuck_red_pct": 1.83,
+  "qa_wall_stuck_pct": 3.11,
+  "orb_hits": 19,
+  "orb_hits_blue": 19,
+  "orb_hits_red": 0,
+  "orb_hits_qa": 19,
+  "orb_total_travel": 1157.8,
+  "spacing_px": 202.7,
+  "shots": [
+    0,
+    0
+  ],
+  "limp_pct": 3.34,
+  "page_errors": [],
+  "qa_passed": true,
+  "qa_reasons": []
+}

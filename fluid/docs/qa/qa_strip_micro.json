@@ -1,0 +1,33 @@
+{
+  "mode": "micro",
+  "preset": "champ_vs_spec",
+  "seed": 7,
+  "size": 2,
+  "result_label": "IN PROGRESS (0-0 @ 7.7s)",
+  "result_is_draw": false,
+  "score": [
+    0,
+    0
+  ],
+  "final_t": 7.7,
+  "clock_stalled": false,
+  "wall_stuck_blue_pct": 0.0,
+  "wall_stuck_red_pct": 0.0,
+  "qa_wall_stuck_pct": 0.0,
+  "orb_hits": 3,
+  "orb_hits_blue": 3,
+  "orb_hits_red": 0,
+  "orb_hits_qa": 3,
+  "orb_total_travel": 76.0,
+  "spacing_px": 266.5,
+  "shots": [
+    0,
+    0
+  ],
+  "limp_pct": 0.0,
+  "page_errors": [],
+  "qa_passed": false,
+  "qa_reasons": [
+    "orb_total_travel=76.0px < 150.0px"
+  ]
+}

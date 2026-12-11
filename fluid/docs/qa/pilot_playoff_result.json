@@ -1,0 +1,122 @@
+{
+  "label": "Pilot 2v2 V4 Playoff: pilot_attn_v4 vs pilot_film_res_v4",
+  "games": 12,
+  "seed_base": 9000,
+  "winner_id": "pilot_film_res_v4",
+  "winner_arch": "film_res_v4",
+  "winner_ckpt": "fluid/rl/ckpts/pilot_film_res_v4_best.pt",
+  "winner_json": "fluid/trained/pilot_film_res_v4.json",
+  "candidates": [
+    {
+      "id": "pilot_attn_v4",
+      "arch": "attn_v4",
+      "ckpt": "fluid/rl/ckpts/pilot_attn_v4_best.pt",
+      "json": "fluid/trained/pilot_attn_v4.json",
+      "squad": [
+        16,
+        18
+      ],
+      "strict_wr": 0.083333,
+      "draw_rate": 0.5,
+      "w_d_l": [
+        1,
+        6,
+        5
+      ],
+      "gd": -0.4167,
+      "selection_score": 83.329116
+    },
+    {
+      "id": "pilot_film_res_v4",
+      "arch": "film_res_v4",
+      "ckpt": "fluid/rl/ckpts/pilot_film_res_v4_best.pt",
+      "json": "fluid/trained/pilot_film_res_v4.json",
+      "squad": [
+        16,
+        18
+      ],
+      "strict_wr": 0.416667,
+      "draw_rate": 0.5,
+      "w_d_l": [
+        5,
+        6,
+        1
+      ],
+      "gd": 0.4167,
+      "selection_score": 416.670784
+    }
+  ],
+  "head_to_head": {
+    "games": 12,
+    "strict_wr": 0.083333,
+    "strict_wr_b": 0.416667,
+    "draw_rate": 0.5,
+    "payoff": -0.833333,
+    "w_d_l": [
+      1,
+      6,
+      5
+    ],
+    "gf": 0.0833,
+    "ga": 0.5,
+    "gd": -0.4167,
+    "goals_per_match": 0.5833,
+    "wall_stuck_pct": 0.1435,
+    "wall_stuck_pct_b": 0.662,
+    "shots_on_target": 0.5,
+    "shots_on_target_b": 1.3333,
+    "limp_pct": 0.5255,
+    "fuel_pickups": 2.5833,
+    "orb_hits": 84.6667,
+    "opp_hits": 729.1667,
+    "mean_fuel": 0.6602,
+    "mean_spacing": 241.529,
+    "role_depth_diff": 125.4116,
+    "pass_chains": 0.1667,
+    "orb_adv_pct": 31.7778,
+    "bd_6d": [
+      0.483058,
+      0.313529,
+      0.012262,
+      0.573382,
+      0.68175,
+      0.961728
+    ],
+    "stats_v4_mean": {
+      "score_b": 0.083333,
+      "score_r": 0.5,
+      "fuel_pickups": 2.583333,
+      "limp_frac": 0.005255,
+      "mean_light": 0.28974,
+      "orb_hits": 84.666664,
+      "opp_hits": 729.166687,
+      "mean_fuel": 0.660153,
+      "wall_stuck_b": 0.005185,
+      "wall_stuck_r": 0.00287,
+      "shots_on_target_b": 1.083333,
+      "shots_on_target_r": 0.75,
+      "mean_spacing_b": 234.105774,
+      "role_depth_diff_b": 149.936523,
+      "pass_chains_b": 0.583333,
+      "orb_adv_pct_b": 0.445741
+    },
+    "light_std": 0.136142,
+    "light_fuel": 0.110137,
+    "light_orb_dist": -0.523514,
+    "light_score_urgency": 0.124097,
+    "light_teammate_dist": -0.190263,
+    "light_corrs": {
+      "light_a_fuel": 0.110137,
+      "light_b_fuel": -0.045972,
+      "light_mag_fuel": -0.102568,
+      "light_a_orb_dist": -0.523514,
+      "light_b_orb_dist": -0.503484,
+      "light_mag_orb_dist": 0.631706,
+      "light_a_urgency": 0.124097,
+      "light_b_urgency": 0.011135,
+      "light_a_mate_dist": -0.127836,
+      "light_b_mate_dist": -0.190263
+    }
+  },
+  "qa_passed": true
+}

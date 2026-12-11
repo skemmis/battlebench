@@ -1,30 +1,151 @@
-// Bundles BattleBench Fluid Team v2 (3v3/5v5 Interactive Pincers/Whip-Tails/Shields + Fuel + Limited Vision + Lights!)
-import { readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync } from 'node:fs';
+// Bundles BattleBench Fluid Team Arena (V4 2v2 + Legacy v2 Baseline Compatibility!)
+import { readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync, statSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const strip = s => s.replace(/^import[\s\S]*?from\s+['"][^'"]+['"];?\s*$/gm, '').replace(/^export /gm, '');
-const trainedDir = new URL('../trained/', import.meta.url);
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const fluidDir = path.resolve(__dirname, '..');
+
+function usage() {
+  return [
+    'Usage: node fluid/scripts/build_team.mjs [options]',
+    '',
+    'Options:',
+    '  --brain <path>        Champion cortex JSON path (default: fluid/trained/team_cortex_3v3.json)',
+    '  --baseline <path>     Baseline opponent cortex JSON path (default: fluid/trained/baseline_v2_cortex.json)',
+    '  --out <path>          Output HTML path (default: fluid/dist/fluid_team.html)',
+    '  --trained-dir <path>  Directory to scan for *_s1_v2.json and *_s1.json swimmers (default: fluid/trained)',
+    '  -h, --help            Show this help message',
+  ].join('\n');
+}
+
+function fail(msg) {
+  console.error(`build_team.mjs error: ${msg}`);
+  process.exit(1);
+}
+
+function parseArgs(argv) {
+  const opts = {
+    brain: null,
+    baseline: null,
+    out: null,
+    trainedDir: null,
+    help: false,
+  };
+  const valueFlags = new Map([
+    ['--brain', 'brain'],
+    ['--baseline', 'baseline'],
+    ['--out', 'out'],
+    ['--trained-dir', 'trainedDir'],
+  ]);
+
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
+    if (arg === '--help' || arg === '-h') {
+      opts.help = true;
+      continue;
+    }
+    if (!arg.startsWith('--')) {
+      fail(`unexpected positional argument: ${arg}`);
+    }
+    const eqIdx = arg.indexOf('=');
+    let flag = arg;
+    let val = null;
+    if (eqIdx !== -1) {
+      flag = arg.slice(0, eqIdx);
+      val = arg.slice(eqIdx + 1);
+      if (!valueFlags.has(flag)) fail(`unknown option: ${flag}`);
+      if (!val) fail(`missing value for ${flag}`);
+    } else {
+      if (!valueFlags.has(flag)) fail(`unknown option: ${flag}`);
+      if (i + 1 >= argv.length) fail(`missing value for ${flag}`);
+      val = argv[++i];
+      if (!val || val.startsWith('--')) fail(`missing value for ${flag}`);
+    }
+    opts[valueFlags.get(flag)] = val;
+  }
+  return opts;
+}
+
+function loadJsonFile(filePath, label) {
+  if (!existsSync(filePath)) {
+    fail(`${label} file not found: ${filePath}`);
+  }
+  try {
+    return JSON.parse(readFileSync(filePath, 'utf8'));
+  } catch (err) {
+    fail(`failed to parse ${label} JSON (${filePath}): ${err.message}`);
+  }
+}
+
+const cli = parseArgs(process.argv.slice(2));
+if (cli.help) {
+  console.log(usage());
+  process.exit(0);
+}
+
+const trainedDir = cli.trainedDir
+  ? path.resolve(process.cwd(), cli.trainedDir)
+  : path.join(fluidDir, 'trained');
+
+if (cli.trainedDir && !existsSync(trainedDir)) {
+  fail(`--trained-dir directory not found: ${trainedDir}`);
+}
+if (existsSync(trainedDir) && !statSync(trainedDir).isDirectory()) {
+  fail(`--trained-dir is not a directory: ${trainedDir}`);
+}
+
+const outPath = cli.out
+  ? path.resolve(process.cwd(), cli.out)
+  : path.join(fluidDir, 'dist', 'fluid_team.html');
+
+// Load local swimmers (both certified *_s1_v2.json and legacy *_s1.json; exclude *_s2.json)
 const localPolicies = {};
-let teamCortex = null;
-let baselineCortex = null;
-
+let nV1 = 0;
+let nV2 = 0;
 if (existsSync(trainedDir)) {
-  for (const fn of readdirSync(trainedDir)) {
-    if (fn.endsWith('_s1.json')) {
-      localPolicies[fn.replace(/\.json$/, '')] = JSON.parse(readFileSync(new URL(fn, trainedDir), 'utf8'));
-    } else if (fn === 'team_cortex_3v3.json') {
-      teamCortex = JSON.parse(readFileSync(new URL(fn, trainedDir), 'utf8'));
-    } else if (fn === 'baseline_v2_cortex.json') {
-      baselineCortex = JSON.parse(readFileSync(new URL(fn, trainedDir), 'utf8'));
+  for (const fn of readdirSync(trainedDir).sort()) {
+    if (fn.endsWith('_s1_v2.json')) {
+      localPolicies[fn.replace(/\.json$/, '')] = loadJsonFile(path.join(trainedDir, fn), fn);
+      nV2++;
+    } else if (fn.endsWith('_s1.json')) {
+      localPolicies[fn.replace(/\.json$/, '')] = loadJsonFile(path.join(trainedDir, fn), fn);
+      nV1++;
     }
   }
 }
 
+// Load champion & baseline cortices (explicit flags fail fast; defaults remain optional if absent)
+let teamCortex = null;
+if (cli.brain) {
+  teamCortex = loadJsonFile(path.resolve(process.cwd(), cli.brain), '--brain');
+} else {
+  const defaultBrain = path.join(trainedDir, 'team_cortex_3v3.json');
+  if (existsSync(defaultBrain)) teamCortex = loadJsonFile(defaultBrain, 'default brain');
+}
+
+let baselineCortex = null;
+if (cli.baseline) {
+  baselineCortex = loadJsonFile(path.resolve(process.cwd(), cli.baseline), '--baseline');
+} else {
+  const defaultBase = path.join(trainedDir, 'baseline_v2_cortex.json');
+  if (existsSync(defaultBase)) baselineCortex = loadJsonFile(defaultBase, 'default baseline');
+}
+
+const strip = s => s.replace(/^import[\s\S]*?from\s+['"][^'"]+['"];?\s*$/gm, '').replace(/^export /gm, '');
+const safeJson = v => JSON.stringify(v)
+  .replace(/</g, '\\u003c')
+  .replace(/>/g, '\\u003e')
+  .replace(/\u2028/g, '\\u2028')
+  .replace(/\u2029/g, '\\u2029');
+
 const js =
-  'globalThis.__LOCAL_POLICIES = ' + JSON.stringify(localPolicies) + ';\n' +
-  'globalThis.__TEAM_CORTEX = ' + JSON.stringify(teamCortex) + ';\n' +
-  'globalThis.__BASELINE_CORTEX = ' + JSON.stringify(baselineCortex) + ';\n' +
+  'globalThis.__LOCAL_POLICIES = ' + safeJson(localPolicies) + ';\n' +
+  'globalThis.__TEAM_CORTEX = ' + safeJson(teamCortex) + ';\n' +
+  'globalThis.__BASELINE_CORTEX = ' + safeJson(baselineCortex) + ';\n' +
   ['sim', 'localnet', 'organisms', 'cortex', 'team_sim', 'team_viewer']
-    .map(n => strip(readFileSync(new URL(`../src/${n}.js`, import.meta.url), 'utf8')))
+    .map(n => strip(readFileSync(path.join(fluidDir, 'src', `${n}.js`), 'utf8')))
     .join('\n');
 
 const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -81,6 +202,8 @@ const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta n
 <div class="legend"><b>Full-Field 2v2 Mode:</b> Every creature senses the full board (ball, both goals, nearest fuel pad, teammate, and both opponents) plus bioluminescent intent lights. <b>Click anywhere</b> to drop the orb!</div>
 <script>${js}</script></body></html>`;
 
-mkdirSync(new URL('../dist/', import.meta.url), { recursive: true });
-writeFileSync(new URL('../dist/fluid_team.html', import.meta.url), html);
-console.log(`built dist/fluid_team.html ${Math.round(html.length / 1024)} KB (local brains: ${Object.keys(localPolicies).length}, champ arch: ${teamCortex?.arch || 'flat'}, baseline: ${baselineCortex ? 'YES' : 'NO'})`);
+mkdirSync(path.dirname(outPath), { recursive: true });
+writeFileSync(outPath, html);
+const champDesc = teamCortex ? `${teamCortex.arch || 'flat'} (v${teamCortex.version ?? teamCortex.v ?? '?'})` : 'NONE';
+const baseDesc = baselineCortex ? `${baselineCortex.arch || 'flat'} (v${baselineCortex.version ?? baselineCortex.v ?? '?'})` : 'NONE';
+console.log(`built ${outPath} ${Math.round(html.length / 1024)} KB (local brains: ${nV1} v1 + ${nV2} v2, champ: ${champDesc}, baseline: ${baseDesc})`);

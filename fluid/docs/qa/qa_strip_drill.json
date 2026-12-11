@@ -1,0 +1,30 @@
+{
+  "mode": "drill",
+  "preset": "champ_vs_spec",
+  "seed": 7,
+  "size": 1,
+  "result_label": "DRILL 1/4 GOALS",
+  "result_is_draw": false,
+  "score": [
+    1,
+    0
+  ],
+  "final_t": 15.0,
+  "clock_stalled": false,
+  "wall_stuck_blue_pct": 1.03,
+  "wall_stuck_red_pct": null,
+  "qa_wall_stuck_pct": 1.03,
+  "orb_hits": 18,
+  "orb_hits_blue": 18,
+  "orb_hits_red": 0,
+  "orb_total_travel": 2200.2,
+  "spacing_px": null,
+  "shots": [
+    0,
+    0
+  ],
+  "limp_pct": 0.0,
+  "page_errors": [],
+  "qa_passed": true,
+  "qa_reasons": []
+}

@@ -1,6 +1,6 @@
-// Zero-dependency 60 FPS browser inference for ALL 4 BattleBench Fluid 3v3 HeadCortex architectures!
-// Supports: 'flat' (v1/v2), 'rolesplit' (v3), 'attn' (v3), and 'dualstream' (v3).
-// Outputs: [cmd_fwd, cmd_lat, throttle, limb_a, limb_b, limb_c, light_a, light_b]
+// Zero-dependency 60 FPS browser inference for ALL BattleBench Fluid HeadCortex architectures!
+// Supports V4: 'attn_v4' (TypedEntityAttnGRU), 'film_res_v4' (SpeciesFiLMResGRU) — 76D obs -> 11D act.
+// Supports legacy v1/v2/v3: 'flat', 'rolesplit', 'attn', 'dualstream', 'tectal', 'tectal_cat', 'tectal_micro'.
 
 function linTanh(W, b, x, out) {
   const R = W.length, C = x.length;
@@ -41,9 +41,442 @@ function gruStep(wIh, bIh, wHh, bHh, xIn, h, gi, gh, H, leak = 0) {
   }
 }
 
+// --- V4 Optimized Float64Array U4 Math Primitives (bundler-safe _cx prefix) ---
+
+function _cxSilu(x) {
+  if (x >= 0) return x / (1 + Math.exp(-x));
+  const ex = Math.exp(x);
+  return (x * ex) / (1 + ex);
+}
+
+function _cxFlatF64(m) {
+  if (!Array.isArray(m) || !Array.isArray(m[0])) return Float64Array.from(m);
+  const R = m.length, C = m[0].length;
+  const out = new Float64Array(R * C);
+  for (let i = 0; i < R; i++) {
+    const row = m[i], off = i * C;
+    for (let j = 0; j < C; j++) out[off + j] = row[j];
+  }
+  return out;
+}
+
+function _cxVecF64(a) {
+  return a ? Float64Array.from(a) : null;
+}
+
+function _cxLinRawU4(W, b, x, xOff, inDim, out, oOff, outDim) {
+  const c4 = inDim & ~3;
+  for (let i = 0; i < outDim; i++) {
+    let s0 = b ? b[i] : 0, s1 = 0, s2 = 0, s3 = 0;
+    const r = i * inDim;
+    let j = 0;
+    for (; j < c4; j += 4) {
+      s0 += W[r + j] * x[xOff + j];
+      s1 += W[r + j + 1] * x[xOff + j + 1];
+      s2 += W[r + j + 2] * x[xOff + j + 2];
+      s3 += W[r + j + 3] * x[xOff + j + 3];
+    }
+    let s = s0 + s1 + s2 + s3;
+    for (; j < inDim; j++) s += W[r + j] * x[xOff + j];
+    out[oOff + i] = s;
+  }
+}
+
+function _cxLinSiluU4(W, b, x, xOff, inDim, out, oOff, outDim) {
+  const c4 = inDim & ~3;
+  for (let i = 0; i < outDim; i++) {
+    let s0 = b ? b[i] : 0, s1 = 0, s2 = 0, s3 = 0;
+    const r = i * inDim;
+    let j = 0;
+    for (; j < c4; j += 4) {
+      s0 += W[r + j] * x[xOff + j];
+      s1 += W[r + j + 1] * x[xOff + j + 1];
+      s2 += W[r + j + 2] * x[xOff + j + 2];
+      s3 += W[r + j + 3] * x[xOff + j + 3];
+    }
+    let s = s0 + s1 + s2 + s3;
+    for (; j < inDim; j++) s += W[r + j] * x[xOff + j];
+    out[oOff + i] = _cxSilu(s);
+  }
+}
+
+function _cxLinTanhU4(W, b, x, xOff, inDim, out, oOff, outDim) {
+  const c4 = inDim & ~3;
+  for (let i = 0; i < outDim; i++) {
+    let s0 = b ? b[i] : 0, s1 = 0, s2 = 0, s3 = 0;
+    const r = i * inDim;
+    let j = 0;
+    for (; j < c4; j += 4) {
+      s0 += W[r + j] * x[xOff + j];
+      s1 += W[r + j + 1] * x[xOff + j + 1];
+      s2 += W[r + j + 2] * x[xOff + j + 2];
+      s3 += W[r + j + 3] * x[xOff + j + 3];
+    }
+    let s = s0 + s1 + s2 + s3;
+    for (; j < inDim; j++) s += W[r + j] * x[xOff + j];
+    out[oOff + i] = Math.tanh(s);
+  }
+}
+
+function _cxLayerNorm(x, xOff, w, b, out, oOff, dim) {
+  let sum = 0;
+  for (let i = 0; i < dim; i++) sum += x[xOff + i];
+  const mean = sum / dim;
+  let vSum = 0;
+  for (let i = 0; i < dim; i++) {
+    const d = x[xOff + i] - mean;
+    vSum += d * d;
+  }
+  const invStd = 1 / Math.sqrt(vSum / dim + 1e-5);
+  for (let i = 0; i < dim; i++) {
+    out[oOff + i] = (x[xOff + i] - mean) * invStd * w[i] + b[i];
+  }
+}
+
+function _cxGruStepU4(wIh, bIh, wHh, bHh, xIn, inDim, h, gi, gh, H) {
+  const in4 = inDim & ~3, h4 = H & ~3, g3 = 3 * H;
+  for (let g = 0; g < g3; g++) {
+    let i0 = bIh[g], i1 = 0, i2 = 0, i3 = 0;
+    const ri = g * inDim;
+    let j = 0;
+    for (; j < in4; j += 4) {
+      i0 += wIh[ri + j] * xIn[j];
+      i1 += wIh[ri + j + 1] * xIn[j + 1];
+      i2 += wIh[ri + j + 2] * xIn[j + 2];
+      i3 += wIh[ri + j + 3] * xIn[j + 3];
+    }
+    let si = i0 + i1 + i2 + i3;
+    for (; j < inDim; j++) si += wIh[ri + j] * xIn[j];
+    gi[g] = si;
+
+    let h0 = bHh[g], h1 = 0, h2 = 0, h3 = 0;
+    const rh = g * H;
+    let k = 0;
+    for (; k < h4; k += 4) {
+      h0 += wHh[rh + k] * h[k];
+      h1 += wHh[rh + k + 1] * h[k + 1];
+      h2 += wHh[rh + k + 2] * h[k + 2];
+      h3 += wHh[rh + k + 3] * h[k + 3];
+    }
+    let sh = h0 + h1 + h2 + h3;
+    for (; k < H; k++) sh += wHh[rh + k] * h[k];
+    gh[g] = sh;
+  }
+  for (let i = 0; i < H; i++) {
+    const r = 1 / (1 + Math.exp(-(gi[i] + gh[i])));
+    const z = 1 / (1 + Math.exp(-(gi[H + i] + gh[H + i])));
+    const n = Math.tanh(gi[2 * H + i] + r * gh[2 * H + i]);
+    h[i] = (1 - z) * n + z * h[i];
+  }
+}
+
+function _cxIsValidArch(arch) {
+  return (
+    arch === 'flat' ||
+    arch === 'rolesplit' ||
+    arch === 'attn' ||
+    arch === 'dualstream' ||
+    arch === 'tectal' ||
+    arch === 'tectal_cat' ||
+    arch === 'tectal_micro' ||
+    arch === 'attn_v4' ||
+    arch === 'film_res_v4'
+  );
+}
+
+function _cxWrapFactory(rawFactory, meta) {
+  function createInstance() {
+    const inst = rawFactory();
+    inst.version = meta.version;
+    inst.arch = meta.arch;
+    inst.obsDim = meta.obsDim;
+    inst.actDim = meta.actDim;
+    inst.hidden = meta.hidden;
+    return inst;
+  }
+  createInstance.version = meta.version;
+  createInstance.arch = meta.arch;
+  createInstance.obsDim = meta.obsDim;
+  createInstance.actDim = meta.actDim;
+  createInstance.hidden = meta.hidden;
+  return createInstance;
+}
+
+function _cxBuildAttnV4(w, IN, H, ACT) {
+  if (IN !== 76) throw new Error(`attn_v4 requires obs_dim === 76, got ${IN}`);
+  if (ACT !== 11) throw new Error(`attn_v4 requires act_dim === 11, got ${ACT}`);
+  if (!Number.isInteger(H) || H <= 0) throw new Error(`attn_v4 requires positive integer hidden, got ${H}`);
+  const wt = w.weights;
+  if (!wt || typeof wt !== 'object' || Array.isArray(wt)) throw new Error('attn_v4 requires weights object');
+  if (!Array.isArray(wt.w_hh) || wt.w_hh.length !== 3 * H) {
+    throw new Error(`attn_v4 weights.w_hh must have ${3 * H} rows, got ${Array.isArray(wt.w_hh) ? wt.w_hh.length : typeof wt.w_hh}`);
+  }
+
+  const D = w.d_emb ?? wt.type_emb[0].length;
+  const NH = w.n_heads ?? 4;
+  if (D % NH !== 0) throw new Error(`attn_v4 d_emb (${D}) must be divisible by n_heads (${NH})`);
+  const DH = D / NH;
+  const GRU_IN = w.gru_in ?? wt.w_ih[0].length;
+  const invScale = 1 / Math.sqrt(DH);
+
+  const wEself = _cxFlatF64(wt.w_eself), bEself = _cxVecF64(wt.b_eself);
+  const wEball = _cxFlatF64(wt.w_eball), bEball = _cxVecF64(wt.b_eball);
+  const wEoppg = _cxFlatF64(wt.w_eoppg), bEoppg = _cxVecF64(wt.b_eoppg);
+  const wEowng = _cxFlatF64(wt.w_eowng), bEowng = _cxVecF64(wt.b_eowng);
+  const wEmate = _cxFlatF64(wt.w_emate), bEmate = _cxVecF64(wt.b_emate);
+  const wEopp = _cxFlatF64(wt.w_eopp), bEopp = _cxVecF64(wt.b_eopp);
+  const wEpad = _cxFlatF64(wt.w_epad), bEpad = _cxVecF64(wt.b_epad);
+  const typeEmb = _cxFlatF64(wt.type_emb);
+
+  const lnAttnW = _cxVecF64(wt.ln_attn_w), lnAttnB = _cxVecF64(wt.ln_attn_b);
+  const wQ = _cxFlatF64(wt.w_q), wK = _cxFlatF64(wt.w_k);
+  const wV = _cxFlatF64(wt.w_v), wO = _cxFlatF64(wt.w_o);
+  const lnPostW = _cxVecF64(wt.ln_post_w), lnPostB = _cxVecF64(wt.ln_post_b);
+
+  const wFuse = _cxFlatF64(wt.w_fuse), bFuse = _cxVecF64(wt.b_fuse);
+  const lnFuseW = _cxVecF64(wt.ln_fuse_w), lnFuseB = _cxVecF64(wt.ln_fuse_b);
+
+  const wIh = _cxFlatF64(wt.w_ih), bIh = _cxVecF64(wt.b_ih);
+  const wHh = _cxFlatF64(wt.w_hh), bHh = _cxVecF64(wt.b_hh);
+  const wAct = _cxFlatF64(wt.w_act), bAct = _cxVecF64(wt.b_act);
+
+  return function createAttnV4() {
+    const h = new Float64Array(H);
+    const gi = new Float64Array(3 * H), gh = new Float64Array(3 * H);
+    const tokens = new Float64Array(8 * D);
+    const tn = new Float64Array(8 * D);
+    const Q = new Float64Array(8 * D), K = new Float64Array(8 * D), V = new Float64Array(8 * D);
+    const ctx = new Float64Array(8 * D);
+    const tRes = new Float64Array(8 * D), tPost = new Float64Array(8 * D);
+    const sc = new Float64Array(8);
+    const valid = new Uint8Array(8);
+    const readout = new Float64Array(3 * D);
+    const fRaw = new Float64Array(GRU_IN), xIn = new Float64Array(GRU_IN);
+    const out = new Float32Array(ACT);
+
+    return {
+      reset() { h.fill(0); },
+      step(obs) {
+        if (!obs || obs.length !== IN) {
+          throw new Error(`attn_v4 step(obs) expected length ${IN}, got ${obs ? obs.length : obs}`);
+        }
+        // 1. Validity mask (tokens 0..3 always valid -> count in [4, 8])
+        valid[0] = 1; valid[1] = 1; valid[2] = 1; valid[3] = 1;
+        valid[4] = obs[46] > 0.5 ? 1 : 0;
+        valid[5] = obs[55] > 0.5 ? 1 : 0;
+        valid[6] = obs[64] > 0.5 ? 1 : 0;
+        valid[7] = obs[73] > 0.01 ? 1 : 0;
+
+        // 2. Encode valid entity slices + add learned type embeddings (skip invalid completely!)
+        _cxLinSiluU4(wEself, bEself, obs, 0, 28, tokens, 0, D);
+        _cxLinSiluU4(wEball, bEball, obs, 28, 10, tokens, D, D);
+        _cxLinSiluU4(wEoppg, bEoppg, obs, 38, 4, tokens, 2 * D, D);
+        _cxLinSiluU4(wEowng, bEowng, obs, 42, 4, tokens, 3 * D, D);
+        if (valid[4]) _cxLinSiluU4(wEmate, bEmate, obs, 46, 9, tokens, 4 * D, D);
+        if (valid[5]) _cxLinSiluU4(wEopp, bEopp, obs, 55, 9, tokens, 5 * D, D);
+        if (valid[6]) _cxLinSiluU4(wEopp, bEopp, obs, 64, 9, tokens, 6 * D, D);
+        if (valid[7]) _cxLinSiluU4(wEpad, bEpad, obs, 73, 3, tokens, 7 * D, D);
+
+        for (let ti = 0; ti < 8; ti++) {
+          if (!valid[ti]) continue;
+          const off = ti * D;
+          for (let j = 0; j < D; j++) tokens[off + j] += typeEmb[off + j];
+          // 3. Pre-LN + Q/K/V projections for valid tokens only
+          _cxLayerNorm(tokens, off, lnAttnW, lnAttnB, tn, off, D);
+          _cxLinRawU4(wQ, null, tn, off, D, Q, off, D);
+          _cxLinRawU4(wK, null, tn, off, D, K, off, D);
+          _cxLinRawU4(wV, null, tn, off, D, V, off, D);
+        }
+
+        // 4. Multi-head self-attention (skip invalid keys completely -> exact 0.0 masked weight)
+        for (let qi = 0; qi < 8; qi++) {
+          if (!valid[qi]) continue;
+          const qOff = qi * D;
+          for (let j = 0; j < D; j++) ctx[qOff + j] = 0;
+          for (let hd = 0; hd < NH; hd++) {
+            const hOff = hd * DH;
+            const qBase = qOff + hOff;
+            let mx = -Infinity;
+            for (let ki = 0; ki < 8; ki++) {
+              if (!valid[ki]) continue;
+              const kBase = ki * D + hOff;
+              let dot = 0;
+              for (let j = 0; j < DH; j++) dot += Q[qBase + j] * K[kBase + j];
+              const s = dot * invScale;
+              sc[ki] = s;
+              if (s > mx) mx = s;
+            }
+            let sumE = 0;
+            for (let ki = 0; ki < 8; ki++) {
+              if (!valid[ki]) continue;
+              const e = Math.exp(sc[ki] - mx);
+              sc[ki] = e;
+              sumE += e;
+            }
+            const invSum = sumE > 0 ? 1 / sumE : 0;
+            for (let ki = 0; ki < 8; ki++) {
+              if (!valid[ki]) continue;
+              const wtK = sc[ki] * invSum;
+              const vBase = ki * D + hOff;
+              for (let j = 0; j < DH; j++) ctx[qBase + j] += wtK * V[vBase + j];
+            }
+          }
+          // 5. Output projection + residual + Post-LN
+          _cxLinRawU4(wO, null, ctx, qOff, D, tRes, qOff, D);
+          for (let j = 0; j < D; j++) tRes[qOff + j] += tokens[qOff + j];
+          _cxLayerNorm(tRes, qOff, lnPostW, lnPostB, tPost, qOff, D);
+        }
+
+        // 6. Masked pool readout: [r_self, r_ball, r_pool] (3*D)
+        const vCnt = 4 + valid[4] + valid[5] + valid[6] + valid[7];
+        const invCnt = 1 / vCnt;
+        const d2 = 2 * D;
+        for (let j = 0; j < D; j++) {
+          readout[j] = tPost[j];
+          readout[D + j] = tPost[D + j];
+          let acc = tPost[j] + tPost[D + j] + tPost[2 * D + j] + tPost[3 * D + j];
+          if (valid[4]) acc += tPost[4 * D + j];
+          if (valid[5]) acc += tPost[5 * D + j];
+          if (valid[6]) acc += tPost[6 * D + j];
+          if (valid[7]) acc += tPost[7 * D + j];
+          readout[d2 + j] = acc * invCnt;
+        }
+
+        // 7. Fuse -> LN -> SiLU -> GRU -> 11D tanh action head
+        _cxLinRawU4(wFuse, bFuse, readout, 0, 3 * D, fRaw, 0, GRU_IN);
+        _cxLayerNorm(fRaw, 0, lnFuseW, lnFuseB, xIn, 0, GRU_IN);
+        for (let i = 0; i < GRU_IN; i++) xIn[i] = _cxSilu(xIn[i]);
+        _cxGruStepU4(wIh, bIh, wHh, bHh, xIn, GRU_IN, h, gi, gh, H);
+        _cxLinTanhU4(wAct, bAct, h, 0, H, out, 0, ACT);
+        return out;
+      },
+    };
+  };
+}
+
+function _cxBuildFilmResV4(w, IN, H, ACT) {
+  if (IN !== 76) throw new Error(`film_res_v4 requires obs_dim === 76, got ${IN}`);
+  if (ACT !== 11) throw new Error(`film_res_v4 requires act_dim === 11, got ${ACT}`);
+  if (!Number.isInteger(H) || H <= 0) throw new Error(`film_res_v4 requires positive integer hidden, got ${H}`);
+  const wt = w.weights;
+  if (!wt || typeof wt !== 'object' || Array.isArray(wt)) throw new Error('film_res_v4 requires weights object');
+  if (!Array.isArray(wt.w_hh) || wt.w_hh.length !== 3 * H) {
+    throw new Error(`film_res_v4 weights.w_hh must have ${3 * H} rows, got ${Array.isArray(wt.w_hh) ? wt.w_hh.length : typeof wt.w_hh}`);
+  }
+
+  const MH = w.mlp_hidden ?? wt.b_in.length;
+  const BN = w.block_bottleneck ?? wt.w_down1.length;
+  const GRU_IN = w.gru_in ?? wt.w_ih[0].length;
+
+  const wIn = _cxFlatF64(wt.w_in), bIn = _cxVecF64(wt.b_in);
+  const ln1W = _cxVecF64(wt.ln1_w), ln1B = _cxVecF64(wt.ln1_b);
+  const wFilm1 = _cxFlatF64(wt.w_film1), bFilm1 = _cxVecF64(wt.b_film1);
+  const wDown1 = _cxFlatF64(wt.w_down1);
+  const wUp1 = _cxFlatF64(wt.w_up1), bUp1 = _cxVecF64(wt.b_up1);
+
+  const ln2W = _cxVecF64(wt.ln2_w), ln2B = _cxVecF64(wt.ln2_b);
+  const wFilm2 = _cxFlatF64(wt.w_film2), bFilm2 = _cxVecF64(wt.b_film2);
+  const wDown2 = _cxFlatF64(wt.w_down2);
+  const wUp2 = _cxFlatF64(wt.w_up2), bUp2 = _cxVecF64(wt.b_up2);
+
+  const lnOutW = _cxVecF64(wt.ln_out_w), lnOutB = _cxVecF64(wt.ln_out_b);
+  const wProjGru = _cxFlatF64(wt.w_proj_gru), bProjGru = _cxVecF64(wt.b_proj_gru);
+
+  const wIh = _cxFlatF64(wt.w_ih), bIh = _cxVecF64(wt.b_ih);
+  const wHh = _cxFlatF64(wt.w_hh), bHh = _cxVecF64(wt.b_hh);
+  const wAct = _cxFlatF64(wt.w_act), bAct = _cxVecF64(wt.b_act);
+
+  return function createFilmResV4() {
+    const h = new Float64Array(H);
+    const gi = new Float64Array(3 * H), gh = new Float64Array(3 * H);
+    const cur = new Float64Array(MH);
+    const lnBuf = new Float64Array(MH);
+    const filmBuf = new Float64Array(2 * MH);
+    const actBuf = new Float64Array(MH);
+    const midBuf = new Float64Array(BN);
+    const resBuf = new Float64Array(MH);
+    const xIn = new Float64Array(GRU_IN);
+    const out = new Float32Array(ACT);
+
+    return {
+      reset() { h.fill(0); },
+      step(obs) {
+        if (!obs || obs.length !== IN) {
+          throw new Error(`film_res_v4 step(obs) expected length ${IN}, got ${obs ? obs.length : obs}`);
+        }
+        // Stem: in_proj(obs)
+        _cxLinRawU4(wIn, bIn, obs, 0, IN, cur, 0, MH);
+
+        // Residual Bottleneck Block 1 (Pre-LN + Species-FiLM on obs[5..11])
+        _cxLayerNorm(cur, 0, ln1W, ln1B, lnBuf, 0, MH);
+        _cxLinRawU4(wFilm1, bFilm1, obs, 5, 6, filmBuf, 0, 2 * MH);
+        for (let i = 0; i < MH; i++) {
+          actBuf[i] = _cxSilu((1 + filmBuf[i]) * lnBuf[i] + filmBuf[MH + i]);
+        }
+        _cxLinSiluU4(wDown1, null, actBuf, 0, MH, midBuf, 0, BN);
+        _cxLinRawU4(wUp1, bUp1, midBuf, 0, BN, resBuf, 0, MH);
+        for (let i = 0; i < MH; i++) cur[i] += resBuf[i];
+
+        // Residual Bottleneck Block 2 (Pre-LN + Species-FiLM on obs[5..11])
+        _cxLayerNorm(cur, 0, ln2W, ln2B, lnBuf, 0, MH);
+        _cxLinRawU4(wFilm2, bFilm2, obs, 5, 6, filmBuf, 0, 2 * MH);
+        for (let i = 0; i < MH; i++) {
+          actBuf[i] = _cxSilu((1 + filmBuf[i]) * lnBuf[i] + filmBuf[MH + i]);
+        }
+        _cxLinSiluU4(wDown2, null, actBuf, 0, MH, midBuf, 0, BN);
+        _cxLinRawU4(wUp2, bUp2, midBuf, 0, BN, resBuf, 0, MH);
+        for (let i = 0; i < MH; i++) cur[i] += resBuf[i];
+
+        // Output Norm -> SiLU -> proj_gru -> SiLU -> GRU -> 11D tanh action head
+        _cxLayerNorm(cur, 0, lnOutW, lnOutB, lnBuf, 0, MH);
+        for (let i = 0; i < MH; i++) actBuf[i] = _cxSilu(lnBuf[i]);
+        _cxLinSiluU4(wProjGru, bProjGru, actBuf, 0, MH, xIn, 0, GRU_IN);
+        _cxGruStepU4(wIh, bIh, wHh, bHh, xIn, GRU_IN, h, gi, gh, H);
+        _cxLinTanhU4(wAct, bAct, h, 0, H, out, 0, ACT);
+        return out;
+      },
+    };
+  };
+}
+
 export function loadHeadCortex(w) {
+  if (!w || typeof w !== 'object' || Array.isArray(w)) {
+    throw new Error('Invalid cortex weights object');
+  }
   const IN = w.obs_dim, H = w.hidden, ACT = w.act_dim;
-  const arch = w.arch || 'flat';
+  if (!Number.isInteger(IN) || IN <= 0) {
+    throw new Error(`Invalid cortex obs_dim: expected positive integer, got ${IN}`);
+  }
+  if (!Number.isInteger(H) || H <= 0) {
+    throw new Error(`Invalid cortex hidden: expected positive integer, got ${H}`);
+  }
+  if (!Number.isInteger(ACT) || ACT <= 0) {
+    throw new Error(`Invalid cortex act_dim: expected positive integer, got ${ACT}`);
+  }
+
+  const hasExplicitArch = w.arch !== undefined && w.arch !== null;
+  const arch = hasExplicitArch ? String(w.arch) : 'flat';
+  const version = w.version ?? w.v ?? (ACT === 11 || IN === 76 ? 4 : 2);
+
+  if (version === 4 && arch !== 'attn_v4' && arch !== 'film_res_v4') {
+    throw new Error(`Unsupported v4 cortex arch: ${arch}`);
+  }
+  if (hasExplicitArch && !_cxIsValidArch(arch)) {
+    throw new Error(`Unknown cortex arch: ${arch}`);
+  }
+
+  const meta = { version, arch, obsDim: IN, actDim: ACT, hidden: H };
+  const rawFactory = _cxBuildFactory(w, IN, H, ACT, arch);
+  return _cxWrapFactory(rawFactory, meta);
+}
+
+export function makeCortexNet(w) {
+  return loadHeadCortex(w)();
+}
+
+function _cxBuildFactory(w, IN, H, ACT, arch) {
+  if (arch === 'attn_v4') return _cxBuildAttnV4(w, IN, H, ACT);
+  if (arch === 'film_res_v4') return _cxBuildFilmResV4(w, IN, H, ACT);
 
   if (arch === 'tectal_micro') {
     const unit2 = (x, y, minN = 0.05) => {
@@ -460,6 +893,9 @@ export function loadHeadCortex(w) {
   const bFc1 = isV2 ? w.b_fc1 : w.b_fc;
   const wFc2 = isV2 ? w.w_fc2 : null;
   const bFc2 = isV2 ? w.b_fc2 : null;
+  if (!(w.w_fc1 || w.w_fc) || !wFc1 || !w.w_ih || !w.w_hh || !w.w_act) {
+    throw new Error('Invalid flat cortex weights: missing required weight matrices');
+  }
   return function createFlat() {
     const h = new Float32Array(H), x1 = new Float32Array(H), x2 = new Float32Array(H);
     const gi = new Float32Array(3 * H), gh = new Float32Array(3 * H), aRaw = new Float32Array(ACT), out = new Float32Array(ACT);

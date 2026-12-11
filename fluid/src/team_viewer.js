@@ -3,6 +3,7 @@
 // limited local vision rings, whole-dish long-range bioluminescent light beams, and fuel pads!
 import {
   TW, TH, TMARGIN, TBEVEL, TGOAL_HALF_H, TORB_R, TVISION_R, TLIGHT_THRESH, THZ, TDECIDE_EVERY,
+  CORTEX_ACT_DIM, CORTEX_V4_ACT_DIM, MODE_DRILL_1V0,
   createTeamMatch, stepTeamDecision, stepTeamDish,
 } from './team_sim.js';
 import { loadLocalPolicy } from './localnet.js';
@@ -27,8 +28,39 @@ const LOCAL_POLICIES = {};
   const raw = globalThis.__LOCAL_POLICIES || {};
   for (const [k, w] of Object.entries(raw)) LOCAL_POLICIES[k] = loadLocalPolicy(w);
 }
-const CORTEX_FACTORY = globalThis.__TEAM_CORTEX ? loadHeadCortex(globalThis.__TEAM_CORTEX) : null;
-const BASELINE_FACTORY = globalThis.__BASELINE_CORTEX ? loadHeadCortex(globalThis.__BASELINE_CORTEX) : CORTEX_FACTORY;
+const RAW_CHAMP_CORTEX = globalThis.__TEAM_CORTEX || null;
+const RAW_BASE_CORTEX = globalThis.__BASELINE_CORTEX || RAW_CHAMP_CORTEX;
+const CORTEX_FACTORY = RAW_CHAMP_CORTEX ? loadHeadCortex(RAW_CHAMP_CORTEX) : null;
+const BASELINE_FACTORY = RAW_BASE_CORTEX ? loadHeadCortex(RAW_BASE_CORTEX) : CORTEX_FACTORY;
+
+function detectCortexProtocol(rawJson, net) {
+  if (net && (net.version === 4 || net.actDim === 11 || net.obsDim === 76)) return 'v4';
+  if (rawJson && (rawJson.version === 4 || rawJson.v === 4 || rawJson.act_dim === 11 || rawJson.obs_dim === 76)) return 'v4';
+  return 'v2';
+}
+
+const MIRROR_CHAMP_PRESETS = new Set([
+  'champ_mirror', 'moray', 'corsair', 'trident', 'kraken', 'barracuda', 'manta',
+]);
+const BASELINE_BOTH_PRESETS = new Set(['specialists', 'clash']);
+
+function getTeamBrainKinds(preset) {
+  const blueKind = BASELINE_BOTH_PRESETS.has(preset) ? 'baseline' : 'champion';
+  const redKind = MIRROR_CHAMP_PRESETS.has(preset) ? 'champion' : 'baseline';
+  return [blueKind, redKind];
+}
+
+function pickLocalFactory(agName, protocol) {
+  const fb = FALLBACK_PROP[agName] || 'Paramecium';
+  if (protocol === 'v4') {
+    return LOCAL_POLICIES[agName + '_s1_v2']
+      || LOCAL_POLICIES[fb + '_s1_v2']
+      || LOCAL_POLICIES[agName + '_s1']
+      || LOCAL_POLICIES[fb + '_s1']
+      || null;
+  }
+  return LOCAL_POLICIES[agName + '_s1'] || LOCAL_POLICIES[fb + '_s1'] || null;
+}
 
 const MOTES = Array.from({ length: 85 }, (_, i) => ({
   x: (i * 151.7) % TW, y: (i * 97.3) % TH,
@@ -36,6 +68,9 @@ const MOTES = Array.from({ length: 85 }, (_, i) => ({
 }));
 
 let m = null, cortexNets = [], localNets = [];
+let currentPreset = 'champ_vs_spec';
+let blueBrainKind = 'champion';
+let redBrainKind = 'baseline';
 let wakes = [], fx = [], lightRings = [];
 let paused = false, speed = 1, acc = 0, last = 0;
 let showWaves = true, showLights = true, showFuel = true, showVision = false;
@@ -60,45 +95,77 @@ function buildSquadIds(nPerTeam, preset) {
   return [...pick([16, 18, 12, 16, 18]), ...pick([5, 4, 6, 1, 3])];
 }
 
-function initNets(preset) {
-  const redIsBaseline = (preset === 'champ_vs_spec' || preset === 'champ_vs_swim' || preset === 'apex_heavy' || preset === 'specialists' || preset === 'clash');
-  const blueIsBaseline = (preset === 'specialists' || preset === 'clash');
+function initNets(preset = currentPreset) {
+  currentPreset = preset || 'champ_vs_spec';
+  const [bKind, rKind] = getTeamBrainKinds(currentPreset);
+  blueBrainKind = bKind;
+  redBrainKind = rKind;
+
   cortexNets = m.agents.map(ag => {
-    const useBase = ag.team === 0 ? blueIsBaseline : redIsBaseline;
-    const fac = useBase ? BASELINE_FACTORY : CORTEX_FACTORY;
-    return fac ? fac() : { reset() {}, step() { return new Float32Array(8); } };
+    const kind = ag.team === 0 ? blueBrainKind : redBrainKind;
+    const fac = kind === 'baseline' ? BASELINE_FACTORY : CORTEX_FACTORY;
+    const raw = kind === 'baseline' ? RAW_BASE_CORTEX : RAW_CHAMP_CORTEX;
+    if (fac) return fac();
+    const dim = detectCortexProtocol(raw, null) === 'v4' ? CORTEX_V4_ACT_DIM : CORTEX_ACT_DIM;
+    return { reset() {}, step() { return new Float32Array(dim); } };
   });
+
+  const blueNet = cortexNets.find((_, i) => m.agents[i].team === 0) || null;
+  const redNet = cortexNets.find((_, i) => m.agents[i].team === 1) || null;
+  const blueRaw = blueBrainKind === 'baseline' ? RAW_BASE_CORTEX : RAW_CHAMP_CORTEX;
+  const redRaw = redBrainKind === 'baseline' ? RAW_BASE_CORTEX : RAW_CHAMP_CORTEX;
+  m.protocols = [
+    detectCortexProtocol(blueRaw, blueNet),
+    detectCortexProtocol(redRaw, redNet),
+  ];
+  for (const ag of m.agents) ag.protocol = m.protocols[ag.team];
+
   localNets = m.agents.map(ag => {
-    const fb = FALLBACK_PROP[ag.name] || 'Paramecium';
-    const fac = LOCAL_POLICIES[ag.name + '_s1'] || LOCAL_POLICIES[fb + '_s1'];
+    const fac = pickLocalFactory(ag.name, ag.protocol);
     return fac ? fac(ag.topo) : { reset() {}, step() { return new Float32Array(28); } };
   });
 }
 
-function start() {
-  const nPerTeam = +$('modeSize').value || 3;
-  const preset = $('preset').value || 'champ_vs_spec';
-  const seed = +$('seed').value || 7;
+function start(opts = {}) {
+  const domSize = $('modeSize') ? +$('modeSize').value : 2;
+  const domPreset = $('preset') ? $('preset').value : 'champ_vs_spec';
+  const domSeed = $('seed') ? +$('seed').value : 7;
+  const nPerTeam = opts.size != null ? +opts.size : (domSize || 2);
+  const preset = opts.preset != null ? String(opts.preset) : (domPreset || 'champ_vs_spec');
+  const seed = opts.seed != null ? +opts.seed : (domSeed || 7);
   wakes = []; fx = []; lightRings = []; acc = 0;
-  const squadIds = buildSquadIds(nPerTeam, preset);
-  m = createTeamMatch(ORGANISMS, squadIds, nPerTeam, seed);
+
+  const isDrill1v0 = opts.mode === MODE_DRILL_1V0;
+  const squadIds = isDrill1v0
+    ? buildSquadIds(1, preset).slice(0, 1)
+    : buildSquadIds(nPerTeam, preset);
+  const [bKind, rKind] = getTeamBrainKinds(preset);
+  const initProtos = [
+    detectCortexProtocol(bKind === 'baseline' ? RAW_BASE_CORTEX : RAW_CHAMP_CORTEX, null),
+    detectCortexProtocol(rKind === 'baseline' ? RAW_BASE_CORTEX : RAW_CHAMP_CORTEX, null),
+  ];
+  const matchOpts = { ...opts, protocols: opts.protocols ?? opts.teamProto ?? initProtos };
+  m = createTeamMatch(ORGANISMS, squadIds, isDrill1v0 ? 1 : nPerTeam, seed, matchOpts);
   initNets(preset);
-  const bNames = m.agents.slice(0, nPerTeam).map(a => a.name).join(' · ');
-  const rNames = m.agents.slice(nPerTeam).map(a => a.name).join(' · ');
-  const bTag = (preset === 'specialists' || preset === 'clash') ? 'Baseline v2' : 'Apex Evolved';
-  const rTag = (preset === 'champ_mirror' || preset === 'moray' || preset === 'corsair' || preset === 'kraken' || preset === 'barracuda' || preset === 'manta' || preset === 'trident') ? 'Apex Evolved' : 'Baseline v2';
-  $('squadInfo').innerHTML = `<span style="color:#38bdf8"><b>Blue (${bTag}):</b> ${bNames}</span> &nbsp;|&nbsp; <span style="color:#fb7185"><b>Red (${rTag}):</b> ${rNames}</span>`;
+
+  const bNames = m.agents.filter(a => a.team === 0).map(a => a.name).join(' · ');
+  const rNames = m.agents.filter(a => a.team === 1).map(a => a.name).join(' · ');
+  const bTag = blueBrainKind === 'baseline' ? 'Baseline v2' : (m.protocols[0] === 'v4' ? 'Champion v4' : 'Apex Evolved');
+  const rTag = redBrainKind === 'baseline' ? 'Baseline v2' : (m.protocols[1] === 'v4' ? 'Champion v4' : 'Apex Evolved');
+  if ($('squadInfo')) {
+    $('squadInfo').innerHTML = `<span style="color:#38bdf8"><b>Blue (${bTag}):</b> ${bNames}</span> &nbsp;|&nbsp; <span style="color:#fb7185"><b>Red (${rTag}):</b> ${rNames || '—'}</span>`;
+  }
 }
 
-$('go').onclick = start;
-$('next').onclick = () => { $('seed').value = (+$('seed').value || 0) + 1; start(); };
-$('pause').onclick = () => { paused = !paused; $('pause').textContent = paused ? 'Resume' : 'Pause'; };
-$('speed').onchange = () => { speed = +$('speed').value; };
-$('modeSize').onchange = start;
-$('preset').onchange = start;
-$('chkWaves').onchange = () => { showWaves = $('chkWaves').checked; };
-$('chkLights').onchange = () => { showLights = $('chkLights').checked; };
-$('chkFuel').onchange = () => { showFuel = $('chkFuel').checked; };
+if ($('go')) $('go').onclick = () => start();
+if ($('next')) $('next').onclick = () => { if ($('seed')) $('seed').value = (+$('seed').value || 0) + 1; start(); };
+if ($('pause')) $('pause').onclick = () => { paused = !paused; $('pause').textContent = paused ? 'Resume' : 'Pause'; };
+if ($('speed')) $('speed').onchange = () => { speed = +$('speed').value; };
+if ($('modeSize')) $('modeSize').onchange = () => start();
+if ($('preset')) $('preset').onchange = () => start();
+if ($('chkWaves')) $('chkWaves').onchange = () => { showWaves = $('chkWaves').checked; };
+if ($('chkLights')) $('chkLights').onchange = () => { showLights = $('chkLights').checked; };
+if ($('chkFuel')) $('chkFuel').onchange = () => { showFuel = $('chkFuel').checked; };
 if ($('chkVision')) $('chkVision').onchange = () => { showVision = $('chkVision').checked; };
 
 cv.addEventListener('click', ev => {
@@ -154,7 +221,12 @@ function spawnWakesAndSignals() {
 function eatEvents(evs) {
   for (const e of evs) {
     if (e.e === 'kickoff') {
-      initNets();
+      if (cortexNets.length === m.agents.length && localNets.length === m.agents.length) {
+        for (const net of cortexNets) if (net && net.reset) net.reset();
+        for (const ln of localNets) if (ln && ln.reset) ln.reset();
+      } else {
+        initNets(currentPreset);
+      }
     } else if (e.e === 'fuel') {
       fx.push({ k: 'ring', x: e.x, y: e.y, r: e.big ? 16 : 12, t: 0, life: 0.55, col: '#fde047' });
       fx.push({ k: 'txt', x: e.x, y: e.y - 12, t: 0, life: 0.75, txt: e.big ? '+FUEL!' : '+fuel', col: '#fef08a' });
@@ -384,25 +456,41 @@ function drawHud() {
   g.beginPath(); g.roundRect(TW * 0.5 - 205, 10, 410, 44, 10); g.fill();
   g.strokeStyle = 'rgba(56, 189, 248, 0.34)'; g.lineWidth = 1.2; g.stroke();
 
+  const bAgents = m.agents.filter(a => a.team === 0);
+  const rAgents = m.agents.filter(a => a.team === 1);
+  const modeLabel = m.mode === MODE_DRILL_1V0 ? '1v0 DRILL' : `${m.nPerTeam}v${m.nPerTeam}`;
+
   g.font = '800 17px system-ui, sans-serif'; g.textAlign = 'right';
-  g.fillStyle = '#38bdf8'; g.fillText(`BLUE ${m.nPerTeam}v${m.nPerTeam}`, TW * 0.5 - 42, 32);
+  g.fillStyle = '#38bdf8'; g.fillText(`BLUE ${modeLabel}`, TW * 0.5 - 42, 32);
   g.textAlign = 'center'; g.fillStyle = '#f8fafc';
   g.fillText(`${m.score[0]}  -  ${m.score[1]}`, TW * 0.5, 32);
   g.textAlign = 'left'; g.fillStyle = '#fb7185';
   g.fillText(`RED`, TW * 0.5 + 42, 32);
 
   const rem = Math.max(0, m.maxT - m.t).toFixed(1);
-  const bFuel = Math.round(100 * m.agents.slice(0, m.nPerTeam).reduce((s, a) => s + a.fuel, 0) / m.nPerTeam);
-  const rFuel = Math.round(100 * m.agents.slice(m.nPerTeam).reduce((s, a) => s + a.fuel, 0) / m.nPerTeam);
+  const bFuel = bAgents.length ? Math.round(100 * bAgents.reduce((s, a) => s + a.fuel, 0) / bAgents.length) : 0;
+  const rFuel = rAgents.length ? Math.round(100 * rAgents.reduce((s, a) => s + a.fuel, 0) / rAgents.length) : 0;
   g.textAlign = 'center'; g.fillStyle = '#94a3b8'; g.font = '600 11.5px system-ui';
   g.fillText(`Fuel: Blue ${bFuel}% · Red ${rFuel}%  |  ${rem}s  ·  Click dish to drop orb`, TW * 0.5, 48);
 
   if (m.result) {
-    g.fillStyle = 'rgba(4, 11, 20, 0.88)';
-    g.beginPath(); g.roundRect(TW * 0.5 - 190, TH * 0.5 - 38, 380, 76, 14); g.fill();
-    g.strokeStyle = '#38bdf8'; g.lineWidth = 2; g.stroke();
-    g.fillStyle = '#f8fafc'; g.font = '800 24px system-ui'; g.textAlign = 'center';
-    g.fillText(m.result.reason, TW * 0.5, TH * 0.5 + 8);
+    const isDraw = m.result.winner === -1;
+    const bw = isDraw ? 440 : 380;
+    const bh = isDraw ? 92 : 76;
+    g.fillStyle = isDraw ? 'rgba(30, 10, 14, 0.92)' : 'rgba(4, 11, 20, 0.88)';
+    g.beginPath(); g.roundRect(TW * 0.5 - bw * 0.5, TH * 0.5 - bh * 0.5, bw, bh, 14); g.fill();
+    g.strokeStyle = isDraw ? '#f97316' : (m.result.winner === 0 ? '#38bdf8' : '#fb7185');
+    g.lineWidth = 2.5; g.stroke();
+    g.textAlign = 'center';
+    if (isDraw) {
+      g.fillStyle = '#fb923c'; g.font = '800 24px system-ui';
+      g.fillText('DRAW — BOTH LOSE', TW * 0.5, TH * 0.5 - 4);
+      g.fillStyle = '#cbd5e1'; g.font = '600 14px system-ui';
+      g.fillText(`Full time ${m.score[0]}-${m.score[1]} · Strict Win-Only Rules`, TW * 0.5, TH * 0.5 + 24);
+    } else {
+      g.fillStyle = '#f8fafc'; g.font = '800 24px system-ui';
+      g.fillText(m.result.reason, TW * 0.5, TH * 0.5 + 8);
+    }
   }
 }
 
@@ -463,11 +551,57 @@ globalThis.__stepTeamTick = () => {
   }
   draw(1 / THZ);
 };
-globalThis.__restartTeam = (size, preset, seed) => {
-  $('modeSize').value = size; $('preset').value = preset; $('seed').value = seed;
-  paused = true; start(); draw(0);
+globalThis.__restartTeam = (size, preset, seed, opts = {}) => {
+  if ($('modeSize') && size != null) $('modeSize').value = String(size);
+  if ($('preset') && preset != null) $('preset').value = String(preset);
+  if ($('seed') && seed != null) $('seed').value = String(seed);
+  paused = true;
+  start({ ...opts, size, preset, seed });
+  draw(0);
 };
-globalThis.__getTeamState = () => ({ score: m.score, t: m.t, nPerTeam: m.nPerTeam });
+globalThis.__getTeamState = () => {
+  const bSp = m.spacingSamples > 0 ? m.spacingSum[0] / m.spacingSamples : 0;
+  const rSp = m.spacingSamples > 0 ? m.spacingSum[1] / m.spacingSamples : 0;
+  return {
+    // Preserved legacy fields required by scripts/team_strip.py:
+    score: [m.score[0], m.score[1]],
+    t: m.t,
+    nPerTeam: m.nPerTeam,
+    // Expanded M1 QA & parity fields:
+    maxT: m.maxT,
+    mode: m.mode,
+    preset: currentPreset,
+    result: m.result ? { winner: m.result.winner, reason: m.result.reason } : null,
+    orb: m.orb ? { x: m.orb.x, y: m.orb.y, vx: m.orb.vx, vy: m.orb.vy } : null,
+    agents: m.agents.map((ag, idx) => ({
+      idx,
+      team: ag.team,
+      slot: ag.slot,
+      bodyId: ag.botId,
+      botId: ag.botId,
+      name: ag.name,
+      protocol: ag.protocol,
+      isBaseline: (ag.team === 0 ? blueBrainKind : redBrainKind) === 'baseline',
+      x: ag.core.x,
+      y: ag.core.y,
+      vx: ag.core.vx,
+      vy: ag.core.vy,
+      a: ag.core.a,
+      w: ag.core.w,
+      fuel: ag.fuel,
+      light: [ag.light[0], ag.light[1]],
+      touchWall: ag.touchWall,
+      stuckTicks: ag.stuckTicks,
+      stuckConsec: ag.stuckConsec,
+      orbHits: ag.orbHits,
+    })),
+    teammateSpacing: bSp,
+    teammateSpacingByTeam: [bSp, rSp],
+    shotsOnTarget: [m.shotsOnTarget[0], m.shotsOnTarget[1]],
+    blueBrainKind,
+    redBrainKind,
+  };
+};
 
 function loop(ts) {
   const dt = last ? Math.min(0.05, (ts - last) / 1000) : 0;
