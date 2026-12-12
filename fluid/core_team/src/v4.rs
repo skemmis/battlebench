@@ -240,8 +240,8 @@ impl TeamFluidEnv {
             let tgx = gx - ox;
             let tgy = H * 0.5 - oy;
             let tgl = tgx.hypot(tgy).max(1.0);
-            let atk_x = clamp(ox - (tgx / tgl) * 38.0, MARGIN + 30.0, W - MARGIN - 30.0);
-            let atk_y = clamp(oy - (tgy / tgl) * 38.0, MARGIN + 30.0, H - MARGIN - 30.0);
+            let atk_x = clamp(ox - (tgx / tgl) * 14.0, MARGIN + 30.0, W - MARGIN - 30.0);
+            let atk_y = clamp(oy - (tgy / tgl) * 14.0, MARGIN + 30.0, H - MARGIN - 30.0);
             ag.prev_atk_dist = (atk_x - c.x).hypot(atk_y - c.y);
         }
     }
@@ -1308,8 +1308,8 @@ impl TeamFluidEnv {
                 let to_gx = gx - orb_x;
                 let to_gy = H * 0.5 - orb_y;
                 let glen = to_gx.hypot(to_gy).max(1.0);
-                let atk_x = clamp(orb_x - (to_gx / glen) * 38.0, MARGIN + 30.0, W - MARGIN - 30.0);
-                let atk_y = clamp(orb_y - (to_gy / glen) * 38.0, MARGIN + 30.0, H - MARGIN - 30.0);
+                let atk_x = clamp(orb_x - (to_gx / glen) * 14.0, MARGIN + 30.0, W - MARGIN - 30.0);
+                let atk_y = clamp(orb_y - (to_gy / glen) * 14.0, MARGIN + 30.0, H - MARGIN - 30.0);
                 let d_atk = (atk_x - c.x).hypot(atk_y - c.y);
                 cur_d_atk[ai] = d_atk;
                 if d_atk < closest_d[team] {
@@ -1337,20 +1337,26 @@ impl TeamFluidEnv {
                 let r_ball = 5.0 * clamp((cur_phi - prev_phi) * sg, -0.15, 0.15);
                 r += r_ball;
 
-                // 5b. Closest-ally-only approach progress + gentle ball-facing turn gradient
+                let ob_dx = orb_x - c.x;
+                let ob_dy = orb_y - c.y;
+                let ob_d = ob_dx.hypot(ob_dy);
+
+                // 5b. Closest-ally-only approach progress + velocity-gated facing (ZERO standing-still hover & ZERO 55px cliff!)
                 if closest_ag[team] == Some(ai) {
                     let d_atk_prog = clamp((prev_atk_dist - cur_d_atk[ai]) / 1220.0, -0.04, 0.04);
                     let r_app = 2.5 * d_atk_prog;
                     let (sa_c, ca_c) = c.a.sin_cos();
-                    let ob_dx = orb_x - c.x;
-                    let ob_dy = orb_y - c.y;
-                    let ob_d = ob_dx.hypot(ob_dy);
                     let orb_dir_fwd = if ob_d > 1e-6 {
                         (ob_dx * ca_c + ob_dy * sa_c) / ob_d
                     } else {
                         0.0
                     };
-                    let r_face = if ob_d > 55.0 { 0.008 * orb_dir_fwd } else { 0.0 };
+                    let v_toward_orb = if ob_d > 1e-6 {
+                        (c.vx * ob_dx + c.vy * ob_dy) / ob_d
+                    } else {
+                        0.0
+                    };
+                    let r_face = 0.006 * clamp(v_toward_orb / 120.0, 0.0, 1.0) * orb_dir_fwd.max(0.0);
                     r += r_app + r_face;
                 }
 
@@ -1379,8 +1385,8 @@ impl TeamFluidEnv {
                     }
                 }
 
-                // 5e. Wall-stuck penalty
-                if self.agents[ai].touch_wall > 0.5 && c.vx.hypot(c.vy) < 30.0 {
+                // 5e. Wall-stuck penalty (exempt when actively contesting a ball right next to the wall!)
+                if self.agents[ai].touch_wall > 0.5 && c.vx.hypot(c.vy) < 30.0 && ob_d > 65.0 {
                     r -= 0.06;
                 }
 
