@@ -440,15 +440,85 @@ function drawAgent(ag) {
 function drawOrb() {
   const o = m.orb;
   if (!o) return;
-  const rg = g.createRadialGradient(o.x, o.y, 3, o.x, o.y, TORB_R * 2.3);
-  rg.addColorStop(0, 'rgba(255, 255, 255, 0.96)');
-  rg.addColorStop(0.42, 'rgba(254, 240, 138, 0.65)');
-  rg.addColorStop(1, 'rgba(250, 204, 21, 0)');
-  g.fillStyle = rg;
-  g.beginPath(); g.arc(o.x, o.y, TORB_R * 2.3, 0, Math.PI * 2); g.fill();
-  g.fillStyle = '#fef08a';
-  g.beginPath(); g.arc(o.x, o.y, TORB_R * 0.78, 0, Math.PI * 2); g.fill();
-  g.strokeStyle = '#fff'; g.lineWidth = 2; g.stroke();
+  const r = TORB_R;
+
+  // Subtle cool-white outer glow (distinct from warm golden-amber nutrient pads!)
+  const halo = g.createRadialGradient(o.x, o.y, r * 0.7, o.x, o.y, r * 1.9);
+  halo.addColorStop(0, 'rgba(224, 242, 254, 0.36)');
+  halo.addColorStop(0.55, 'rgba(186, 230, 253, 0.14)');
+  halo.addColorStop(1, 'rgba(186, 230, 253, 0)');
+  g.fillStyle = halo;
+  g.beginPath(); g.arc(o.x, o.y, r * 1.9, 0, Math.PI * 2); g.fill();
+
+  g.save();
+  g.translate(o.x, o.y);
+
+  // Clip to ball circle for crisp 3D sphere shading + rotating soccer panels
+  g.beginPath();
+  g.arc(0, 0, r, 0, Math.PI * 2);
+  g.save();
+  g.clip();
+
+  // Bright pearl-white sphere gradient
+  const sph = g.createRadialGradient(-r * 0.3, -r * 0.32, r * 0.12, 0, 0, r * 1.05);
+  sph.addColorStop(0, '#ffffff');
+  sph.addColorStop(0.62, '#f1f5f9');
+  sph.addColorStop(1, '#94a3b8');
+  g.fillStyle = sph;
+  g.fillRect(-r, -r, r * 2, r * 2);
+
+  // Rotate panels & seams with physical ball spin o.a
+  g.rotate(o.a || 0);
+  const drawPent = (cx, cy, pr, rot) => {
+    g.beginPath();
+    for (let i = 0; i < 5; i++) {
+      const ang = rot + (i * Math.PI * 2) / 5;
+      const px = cx + Math.cos(ang) * pr;
+      const py = cy + Math.sin(ang) * pr;
+      if (i === 0) g.moveTo(px, py);
+      else g.lineTo(px, py);
+    }
+    g.closePath();
+    g.fill();
+  };
+
+  // Seam lines radiating from center pentagon vertices to outer pentagons
+  const cr = r * 0.37;
+  g.strokeStyle = 'rgba(51, 65, 85, 0.72)';
+  g.lineWidth = 1.25;
+  for (let i = 0; i < 5; i++) {
+    const ang = -Math.PI / 2 + (i * Math.PI * 2) / 5;
+    g.beginPath();
+    g.moveTo(Math.cos(ang) * cr, Math.sin(ang) * cr);
+    g.lineTo(Math.cos(ang) * r * 0.86, Math.sin(ang) * r * 0.86);
+    g.stroke();
+  }
+
+  // Classic dark charcoal center pentagon + 5 surrounding edge pentagons
+  g.fillStyle = '#0f172a';
+  drawPent(0, 0, cr, -Math.PI / 2);
+  for (let i = 0; i < 5; i++) {
+    const ang = -Math.PI / 2 + (i * Math.PI * 2) / 5;
+    drawPent(Math.cos(ang) * r * 0.96, Math.sin(ang) * r * 0.96, r * 0.34, ang + Math.PI);
+  }
+
+  // Subtle top-left specular sheen so the ball pops on dark water
+  g.rotate(-(o.a || 0));
+  const spec = g.createRadialGradient(-r * 0.36, -r * 0.38, 1, -r * 0.32, -r * 0.34, r * 0.55);
+  spec.addColorStop(0, 'rgba(255, 255, 255, 0.55)');
+  spec.addColorStop(1, 'rgba(255, 255, 255, 0)');
+  g.fillStyle = spec;
+  g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2); g.fill();
+
+  g.restore();
+
+  // Crisp outer rim
+  g.beginPath();
+  g.arc(0, 0, r, 0, Math.PI * 2);
+  g.strokeStyle = '#f8fafc';
+  g.lineWidth = 1.8;
+  g.stroke();
+  g.restore();
 }
 
 function drawHud() {
