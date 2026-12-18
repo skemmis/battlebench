@@ -1,0 +1,106 @@
+{
+  "mako3d": {
+    "cert": {
+      "sprint_px_s": 103.3,
+      "left_yaw_rad_s": 2.57,
+      "right_yaw_rad_s": 2.14,
+      "climb_px_s": 52.2,
+      "dive_px_s": 36.0,
+      "efficiency_px_per_E": 0.51,
+      "gates_passed": 5,
+      "gates_total": 5,
+      "gates": {
+        "sprint": true,
+        "left_yaw": true,
+        "right_yaw": true,
+        "climb": true,
+        "dive": true
+      }
+    },
+    "hier_drill": {
+      "goals": 0,
+      "n_eps": 24,
+      "goal_rate": 0.0,
+      "mean_speed": 61.0,
+      "mean_steps": 360.0
+    }
+  },
+  "manta3d": {
+    "cert": {
+      "sprint_px_s": 106.1,
+      "left_yaw_rad_s": 0.86,
+      "right_yaw_rad_s": 0.23,
+      "climb_px_s": 76.3,
+      "dive_px_s": 70.8,
+      "efficiency_px_per_E": 1.365,
+      "gates_passed": 4,
+      "gates_total": 5,
+      "gates": {
+        "sprint": true,
+        "left_yaw": true,
+        "right_yaw": false,
+        "climb": true,
+        "dive": true
+      }
+    },
+    "hier_drill": {
+      "goals": 0,
+      "n_eps": 24,
+      "goal_rate": 0.0,
+      "mean_speed": 58.3,
+      "mean_steps": 360.0
+    }
+  },
+  "dolphin3d": {
+    "cert": {
+      "sprint_px_s": 101.8,
+      "left_yaw_rad_s": 2.32,
+      "right_yaw_rad_s": 3.36,
+      "climb_px_s": 52.1,
+      "dive_px_s": 50.9,
+      "efficiency_px_per_E": 0.592,
+      "gates_passed": 5,
+      "gates_total": 5,
+      "gates": {
+        "sprint": true,
+        "left_yaw": true,
+        "right_yaw": true,
+        "climb": true,
+        "dive": true
+      }
+    },
+    "hier_drill": {
+      "goals": 0,
+      "n_eps": 24,
+      "goal_rate": 0.0,
+      "mean_speed": 57.6,
+      "mean_steps": 360.0
+    }
+  },
+  "plesio3d": {
+    "cert": {
+      "sprint_px_s": 107.0,
+      "left_yaw_rad_s": 0.33,
+      "right_yaw_rad_s": -0.17,
+      "climb_px_s": 21.9,
+      "dive_px_s": 40.8,
+      "efficiency_px_per_E": 1.264,
+      "gates_passed": 2,
+      "gates_total": 5,
+      "gates": {
+        "sprint": true,
+        "left_yaw": false,
+        "right_yaw": false,
+        "climb": false,
+        "dive": true
+      }
+    },
+    "hier_drill": {
+      "goals": 0,
+      "n_eps": 24,
+      "goal_rate": 0.0,
+      "mean_speed": 65.9,
+      "mean_steps": 360.0
+    }
+  }
+}

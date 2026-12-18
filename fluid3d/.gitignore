@@ -1,3 +1,4 @@
 core3d/target/
+core3d_team/target/
 **/__pycache__/
 *.pt

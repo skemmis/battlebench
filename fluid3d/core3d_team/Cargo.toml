@@ -1,0 +1,16 @@
+[package]
+name = "bb_fluid_3d_team"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+name = "bb_fluid_3d_team"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+rayon = "1.10"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1

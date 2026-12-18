@@ -1,0 +1,18 @@
+{
+  "mako3d": {
+    "goals": 0,
+    "n_eps": 24,
+    "goal_rate": 0.0,
+    "mean_speed": 45.3,
+    "mean_steps": 360.0,
+    "mean_rew": 15.5
+  },
+  "dolphin3d": {
+    "goals": 0,
+    "n_eps": 24,
+    "goal_rate": 0.0,
+    "mean_speed": 36.3,
+    "mean_steps": 360.0,
+    "mean_rew": -2.2
+  }
+}

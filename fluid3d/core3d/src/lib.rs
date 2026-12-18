@@ -26,11 +26,13 @@ pub const DECIDE_EVERY: usize = 3; // 20 Hz control
 
 pub const MAX_PARTS: usize = 32;
 pub const MAX_MOTORS: usize = 24;
-pub const OBS_DIM: usize = 42; // Full 3D egocentric sensory obs (kinematics, gravity-up, target/ball, goal, walls, joint state)
+pub const OBS_DIM: usize = 42;       // High-level 3D tactical obs (kinematics, target/ball, goal, walls, joints)
+pub const MOTOR_OBS_DIM: usize = 28; // Stage-1 3D Motor Cortex obs (ego kinematics, up, 4D cmd, dual clocks, 10 joints, wall)
 
-pub const MODE_SWIM_3D: i32 = 0;   // 3D 360-deg target-chasing & omnidirectional swimming
-pub const MODE_DRILL_3D: i32 = 1;  // 1v0 3D soccer ball striking & goal scoring!
-pub const MODE_SPRINT_3D: i32 = 2; // 3D forward-cone sprint + climb/dive discovery stage
+pub const MODE_SWIM_3D: i32 = 0;    // 3D 360-deg target-chasing & omnidirectional swimming
+pub const MODE_DRILL_3D: i32 = 1;   // 1v0 3D soccer ball striking & goal scoring!
+pub const MODE_SPRINT_3D: i32 = 2;  // 3D forward-cone sprint + climb/dive discovery stage
+pub const MODE_AGILITY_3D: i32 = 3; // Stage-1 command-conditioned open-ocean 3D agility training & certification!
 
 #[inline]
 fn clamp(v: f64, lo: f64, hi: f64) -> f64 {
@@ -577,6 +579,10 @@ pub struct Fluid3DEnv {
     speed_sum: f64,
     steps: i32,
     prev_act: [f64; MAX_MOTORS],
+    cmd: [f64; 4], // [fwd (-1..1), yaw (-1..1), pitch (-1..1), effort (0..1)]
+    use_external_cmd: bool,
+    energy_used: f64,
+    agility_sign: f64,
 }
 
 impl Fluid3DEnv {
@@ -601,6 +607,10 @@ impl Fluid3DEnv {
             speed_sum: 0.0,
             steps: 0,
             prev_act: [0.0; MAX_MOTORS],
+            cmd: [1.0, 0.0, 0.0, 1.0],
+            use_external_cmd: false,
+            energy_used: 0.0,
+            agility_sign: 1.0,
         }
     }
 
@@ -724,7 +734,7 @@ impl Fluid3DEnv {
     pub fn reset(&mut self, parts: &[CPart3D], mode: i32, seed: u64) {
         self.mode = mode;
         self.t = 0.0;
-        self.max_t = if mode == MODE_SWIM_3D { 22.0 } else { 18.0 };
+        self.max_t = if mode == MODE_SWIM_3D { 22.0 } else if mode == MODE_AGILITY_3D { 16.0 } else { 18.0 };
         self.done = false;
         self.score = 0;
         self.targets_hit = 0;
@@ -732,6 +742,10 @@ impl Fluid3DEnv {
         self.speed_sum = 0.0;
         self.touch_ball_imp = 0.0;
         self.touch_wall = 0.0;
+        self.energy_used = 0.0;
+        self.use_external_cmd = false;
+        self.cmd = [1.0, 0.0, 0.0, 1.0];
+        self.agility_sign = if (seed & 1) == 0 { 1.0 } else { -1.0 };
         self.rng = Rng64::new(seed);
         self.ball_idx = None;
 
@@ -745,8 +759,7 @@ impl Fluid3DEnv {
             self.pick_new_target();
             self.prev_dist = self.target.sub(self.bodies[0].p).len();
         } else if mode == MODE_SPRINT_3D {
-            // Stage 1A: Creature faces +X; glowing target spawns ahead in a 3D cone so fast forward swimming
-            // + climbing + diving + steering are ALL rewarded immediately from gen 1!
+            // Stage 1A: Creature faces +X; glowing target spawns ahead in a 3D cone
             let p0 = V3::new(self.rng.range(-330.0, -240.0), self.rng.range(130.0, TANK_Y - 130.0), self.rng.range(-110.0, 110.0));
             let yaw = self.rng.range(-0.30, 0.30);
             let pitch = self.rng.range(-0.18, 0.18);
@@ -758,6 +771,15 @@ impl Fluid3DEnv {
             let tz = self.rng.range(-175.0, 175.0);
             self.target = V3::new(tx, ty, tz);
             self.prev_dist = self.target.sub(self.bodies[0].p).len();
+        } else if mode == MODE_AGILITY_3D {
+            // Stage-1 Command-Conditioned Open-Ocean 3D Agility!
+            let p0 = V3::new(0.0, TANK_Y * 0.5, 0.0);
+            let yaw = self.rng.range(-0.12, 0.12);
+            let pitch = self.rng.range(-0.08, 0.08);
+            let q0 = Quat::from_axis_angle(V3::new(0.0, 1.0, 0.0), yaw)
+                .mul(Quat::from_axis_angle(V3::new(0.0, 0.0, 1.0), pitch));
+            self.spawn_creature(parts, p0, q0);
+            self.update_agility_cmd();
         } else {
             // 1v0 3D Soccer Striker Drill! Creature starts on Blue half, 3D ball spawns in varied 3D heights & angles
             let sx = self.rng.range(-280.0, -140.0);
@@ -783,6 +805,24 @@ impl Fluid3DEnv {
         }
     }
 
+    fn update_agility_cmd(&mut self) {
+        if self.use_external_cmd || self.mode != MODE_AGILITY_3D {
+            return;
+        }
+        let s = self.agility_sign;
+        self.cmd = if self.t < 4.0 {
+            [1.0, 0.0, 0.0, 1.0]        // Phase A: Pure full-speed level sprint
+        } else if self.t < 7.0 {
+            [0.80, s * 1.0, 0.0, 1.0]   // Phase B: Sharp 3D yaw turn (left or right)
+        } else if self.t < 10.0 {
+            [0.85, 0.0, s * 1.0, 1.0]   // Phase C: Steep climb or dive
+        } else if self.t < 13.0 {
+            [0.85, 0.0, -s * 1.0, 1.0]  // Phase D: Opposite steep dive or climb
+        } else {
+            [0.80, -s * 0.85, s * 0.65, 1.0] // Phase E: Combined banked turn + vertical maneuver
+        };
+    }
+
     fn step_sub(&mut self) {
         for b in &mut self.bodies {
             b.update_world_inertia();
@@ -803,8 +843,25 @@ impl Fluid3DEnv {
                 solve_joint_vel_3d(&mut self.joints[ji], &mut self.bodies);
             }
         }
+        // Accumulate true mechanical motor work for hydrodynamic efficiency accounting
+        let mut work = 0.0;
+        for &jidx in &self.motor_joints {
+            let j = &self.joints[jidx];
+            let a = &self.bodies[j.a_idx];
+            let b = &self.bodies[j.b_idx];
+            let u_w = a.q.rot(j.axis_local);
+            let w_rel = b.w.sub(a.w).dot(u_w);
+            work += (j.j_mot * w_rel).abs();
+        }
+        self.energy_used += work * 1e-4;
 
-        // Integrate & enforce 3D aquarium walls (with 3D goal opening on +X and -X walls!)
+        // Integrate & enforce 3D aquarium walls (or wide open-ocean bounds in MODE_AGILITY_3D!)
+        let is_open_ocean = self.mode == MODE_AGILITY_3D;
+        let bx_lim = if is_open_ocean { 2400.0 } else { HALF_X };
+        let by_lo = if is_open_ocean { -1200.0 } else { 0.0 };
+        let by_hi = if is_open_ocean { 1600.0 } else { TANK_Y };
+        let bz_lim = if is_open_ocean { 2400.0 } else { HALF_Z };
+
         for (bi, b) in self.bodies.iter_mut().enumerate() {
             let sp = b.v.len();
             let cap = if b.is_ball { 680.0 } else { 360.0 };
@@ -816,19 +873,20 @@ impl Fluid3DEnv {
             b.update_world_inertia();
 
             let rad = if b.is_sphere { b.r } else { b.hy.min(b.hz).max(3.0) + 1.5 };
-            let in_red_goal = b.is_ball
+            let in_red_goal = !is_open_ocean
+                && b.is_ball
                 && b.p.x > 0.0
                 && (b.p.y - TANK_Y * 0.5).abs() < GOAL_HALF_Y - rad * 0.35
                 && b.p.z.abs() < GOAL_HALF_Z - rad * 0.35;
             let mut hit_w = false;
-            if b.p.x < -HALF_X + rad { b.p.x = -HALF_X + rad; if b.v.x < 0.0 { b.v.x *= -0.78; } hit_w = true; }
+            if b.p.x < -bx_lim + rad { b.p.x = -bx_lim + rad; if b.v.x < 0.0 { b.v.x *= -0.78; } hit_w = true; }
             if !in_red_goal {
-                if b.p.x > HALF_X - rad { b.p.x = HALF_X - rad; if b.v.x > 0.0 { b.v.x *= -0.78; } hit_w = true; }
+                if b.p.x > bx_lim - rad { b.p.x = bx_lim - rad; if b.v.x > 0.0 { b.v.x *= -0.78; } hit_w = true; }
             }
-            if b.p.y < rad { b.p.y = rad; if b.v.y < 0.0 { b.v.y *= -0.78; } hit_w = true; }
-            if b.p.y > TANK_Y - rad { b.p.y = TANK_Y - rad; if b.v.y > 0.0 { b.v.y *= -0.78; } hit_w = true; }
-            if b.p.z < -HALF_Z + rad { b.p.z = -HALF_Z + rad; if b.v.z < 0.0 { b.v.z *= -0.78; } hit_w = true; }
-            if b.p.z >  HALF_Z - rad { b.p.z =  HALF_Z - rad; if b.v.z > 0.0 { b.v.z *= -0.78; } hit_w = true; }
+            if b.p.y < by_lo + rad { b.p.y = by_lo + rad; if b.v.y < 0.0 { b.v.y *= -0.78; } hit_w = true; }
+            if b.p.y > by_hi - rad { b.p.y = by_hi - rad; if b.v.y > 0.0 { b.v.y *= -0.78; } hit_w = true; }
+            if b.p.z < -bz_lim + rad { b.p.z = -bz_lim + rad; if b.v.z < 0.0 { b.v.z *= -0.78; } hit_w = true; }
+            if b.p.z >  bz_lim - rad { b.p.z =  bz_lim - rad; if b.v.z > 0.0 { b.v.z *= -0.78; } hit_w = true; }
             if hit_w && bi == 0 {
                 self.touch_wall = 1.0;
             }
@@ -936,16 +994,61 @@ impl Fluid3DEnv {
         out[41] = (2.0 * PI * 2.4 * self.t).cos() as f32;
     }
 
+    pub fn fill_motor_obs(&self, out: &mut [f32]) {
+        for x in out.iter_mut() { *x = 0.0; }
+        let head = &self.bodies[0];
+        let v_loc = head.q.inv_rot(head.v);
+        let w_loc = head.q.inv_rot(head.w);
+        let up_loc = head.q.inv_rot(V3::new(0.0, 1.0, 0.0));
+        // 0..9: 3D head ego vel, angvel, world-up
+        out[0] = clamp(v_loc.x / 160.0, -2.5, 2.5) as f32;
+        out[1] = clamp(v_loc.y / 160.0, -2.5, 2.5) as f32;
+        out[2] = clamp(v_loc.z / 160.0, -2.5, 2.5) as f32;
+        out[3] = clamp(w_loc.x / 6.0, -2.5, 2.5) as f32;
+        out[4] = clamp(w_loc.y / 6.0, -2.5, 2.5) as f32;
+        out[5] = clamp(w_loc.z / 6.0, -2.5, 2.5) as f32;
+        out[6] = up_loc.x as f32;
+        out[7] = up_loc.y as f32;
+        out[8] = up_loc.z as f32;
+        // 9..13: External 3D movement command [fwd, yaw, pitch, effort]
+        out[9] = clamp(self.cmd[0], -1.0, 1.0) as f32;
+        out[10] = clamp(self.cmd[1], -1.0, 1.0) as f32;
+        out[11] = clamp(self.cmd[2], -1.0, 1.0) as f32;
+        out[12] = clamp(self.cmd[3], 0.0, 1.0) as f32;
+        // 13..17: Dual sensory CPG pacemaker clocks (1.6Hz & 2.4Hz)
+        out[13] = (2.0 * PI * 1.6 * self.t).sin() as f32;
+        out[14] = (2.0 * PI * 1.6 * self.t).cos() as f32;
+        out[15] = (2.0 * PI * 2.4 * self.t).sin() as f32;
+        out[16] = (2.0 * PI * 2.4 * self.t).cos() as f32;
+        // 17..27: Up to 10 motor hinge normalized angles (proprioception!)
+        for (mi, &jidx) in self.motor_joints.iter().take(10).enumerate() {
+            let j = &self.joints[jidx];
+            let a = &self.bodies[j.a_idx];
+            let b = &self.bodies[j.b_idx];
+            let q_rel = a.q.conj().mul(b.q);
+            let mut q_err = j.q_ref.conj().mul(q_rel);
+            if q_err.w < 0.0 { q_err = Quat { w: -q_err.w, x: -q_err.x, y: -q_err.y, z: -q_err.z }; }
+            let tp = V3::new(q_err.x, q_err.y, q_err.z).dot(j.axis_local);
+            let rel_a = wrap(2.0 * tp.atan2(q_err.w));
+            out[17 + mi] = clamp(rel_a / (PI * 0.5), -1.5, 1.5) as f32;
+        }
+        // 27: Wall tactile indicator
+        out[27] = self.touch_wall as f32;
+    }
+
     pub fn step(&mut self, actions: &[f32]) -> (f32, bool) {
         if self.done { return (0.0, true); }
+        self.update_agility_cmd();
         let nm = self.motor_joints.len();
         let mut act_smooth_pen = 0.0;
+        let mut act_l2 = 0.0;
         for mi in 0..nm {
             let raw = clamp(actions[mi] as f64, -1.0, 1.0);
             let prev = self.prev_act[mi];
             let tgt = prev + 0.60 * (raw - prev);
             self.prev_act[mi] = tgt;
             act_smooth_pen += (tgt - prev).abs();
+            act_l2 += tgt * tgt;
             self.joints[self.motor_joints[mi]].input = tgt;
         }
         self.touch_ball_imp = 0.0;
@@ -959,8 +1062,10 @@ impl Fluid3DEnv {
 
         let head_p = self.bodies[0].p;
         let head_v = self.bodies[0].v;
+        let head_w = self.bodies[0].w;
         let head_q = self.bodies[0].q;
         let v_loc = head_q.inv_rot(head_v);
+        let w_loc = head_q.inv_rot(head_w);
         self.speed_sum += v_loc.x.max(0.0);
 
         let mut rew = -0.002 * (act_smooth_pen / (nm.max(1) as f64));
@@ -968,7 +1073,51 @@ impl Fluid3DEnv {
         let up_y = head_q.rot(V3::new(0.0, 1.0, 0.0)).y;
         rew += 0.012 * (up_y - 0.5);
 
-        if self.mode == MODE_SWIM_3D || self.mode == MODE_SPRINT_3D {
+        if self.mode == MODE_AGILITY_3D {
+            // Stage-1 Command-Conditioned 3D Agility Tracking Reward!
+            let c_fwd = self.cmd[0];
+            let c_yaw = self.cmd[1];
+            let c_pit = self.cmd[2];
+            let c_eff = self.cmd[3];
+            let fwd_w = head_q.rot(V3::new(1.0, 0.0, 0.0));
+
+            // 1) Forward speed tracking (up to 150 px/s!)
+            let v_des = 135.0 * c_fwd * c_eff;
+            let r_fwd = if c_fwd > 0.15 {
+                let err = ((v_loc.x - v_des) / 90.0).abs();
+                1.15 * (v_loc.x / 120.0).tanh() - 0.35 * err.min(1.5)
+            } else if c_fwd < -0.15 {
+                1.0 * (-v_loc.x / 80.0).tanh()
+            } else {
+                // Coast / brake cleanly
+                0.6 * (1.0 - (v_loc.x.abs() / 60.0).min(1.0)) - 0.12 * (act_l2 / (nm.max(1) as f64))
+            };
+
+            // 2) Yaw rate tracking around local Y (+1 = left, -1 = right)
+            let wy_des = 1.9 * c_yaw * c_eff;
+            let r_yaw = if c_yaw.abs() > 0.15 {
+                let align = (w_loc.y * c_yaw.signum() / 1.8).tanh();
+                1.25 * align - 0.25 * ((w_loc.y - wy_des).abs() / 2.0).min(1.2)
+            } else {
+                // Hold straight heading when yaw_cmd == 0
+                0.35 - 0.30 * (w_loc.y.abs() / 1.5).min(1.2)
+            };
+
+            // 3) Climb / Dive tracking (world vertical velocity vy + nose pitch fwd_w.y!)
+            let r_pit = if c_pit.abs() > 0.15 {
+                let s = c_pit.signum();
+                let climb_vel = (head_v.y * s / 70.0).tanh();
+                let pitch_ang = (fwd_w.y * s / 0.55).tanh();
+                1.35 * climb_vel + 0.55 * pitch_ang
+            } else {
+                // Hold level depth when pitch_cmd == 0
+                0.35 - 0.35 * (head_v.y.abs() / 55.0).min(1.2) - 0.20 * (fwd_w.y.abs() / 0.45).min(1.0)
+            };
+
+            // 4) Keep roll upright without preventing banked turns
+            let r_up = 0.28 * (up_y - 0.35);
+            rew = r_fwd + r_yaw + r_pit + r_up - 0.008 * (act_smooth_pen / (nm.max(1) as f64));
+        } else if self.mode == MODE_SWIM_3D || self.mode == MODE_SPRINT_3D {
             let d = self.target.sub(head_p).len();
             let prog = clamp(self.prev_dist - d, -35.0, 35.0);
             self.prev_dist = d;
@@ -978,7 +1127,6 @@ impl Fluid3DEnv {
             let nose_align = head_q.rot(V3::new(1.0, 0.0, 0.0)).dot(dir);
             rew += 0.16 * prog + 0.025 * clamp(v_toward / 100.0, -0.4, 2.0) * nose_align.max(0.0);
             if self.mode == MODE_SPRINT_3D {
-                // Extra direct propulsion bonus in Stage 1A so creatures immediately discover full-speed gaits!
                 rew += 0.022 * clamp(v_loc.x / 100.0, -0.2, 2.0);
             }
             if d < 46.0 {
@@ -1104,6 +1252,28 @@ pub extern "C" fn f3d_reset_all(ptr: *mut VecFluid3D, mode: i32, seed_base: u64,
 }
 
 #[no_mangle]
+pub extern "C" fn f3d_set_cmds(ptr: *mut VecFluid3D, cmds_in: *const f32) {
+    let v = unsafe { &mut *ptr };
+    let n = v.envs.len();
+    let cmds = unsafe { std::slice::from_raw_parts(cmds_in, n * 4) };
+    for (i, e) in v.envs.iter_mut().enumerate() {
+        let b = i * 4;
+        e.cmd = [cmds[b] as f64, cmds[b + 1] as f64, cmds[b + 2] as f64, cmds[b + 3] as f64];
+        e.use_external_cmd = true;
+    }
+}
+
+#[no_mangle]
+pub extern "C" fn f3d_motor_obs_all(ptr: *const VecFluid3D, out: *mut f32) {
+    let v = unsafe { &*ptr };
+    let n = v.envs.len();
+    let buf = unsafe { std::slice::from_raw_parts_mut(out, n * MOTOR_OBS_DIM) };
+    v.envs.par_iter().zip(buf.par_chunks_mut(MOTOR_OBS_DIM)).for_each(|(e, o)| {
+        e.fill_motor_obs(o);
+    });
+}
+
+#[no_mangle]
 pub extern "C" fn f3d_step_all(
     ptr: *mut VecFluid3D,
     acts_in: *const f32,
@@ -1134,7 +1304,7 @@ pub extern "C" fn f3d_step_all(
 
 #[no_mangle]
 pub extern "C" fn f3d_stats(ptr: *const VecFluid3D, out: *mut f32) {
-    // Per env: [score, targets_hit, mean_fwd_speed, head_x, head_y, head_z]
+    // Per env: [score, targets_hit, mean_fwd_speed, head_x, head_y, head_z, energy_used, head_vy]
     let v = unsafe { &*ptr };
     let n = v.envs.len();
     let s = unsafe { std::slice::from_raw_parts_mut(out, n * 6) };
@@ -1146,6 +1316,15 @@ pub extern "C" fn f3d_stats(ptr: *const VecFluid3D, out: *mut f32) {
         s[base + 3] = e.bodies[0].p.x as f32;
         s[base + 4] = e.bodies[0].p.y as f32;
         s[base + 5] = e.bodies[0].p.z as f32;
+    }
+}
+
+#[no_mangle]
+pub extern "C" fn f3d_energy_all(ptr: *const VecFluid3D, out: *mut f32) {
+    let v = unsafe { &*ptr };
+    let s = unsafe { std::slice::from_raw_parts_mut(out, v.envs.len()) };
+    for (i, e) in v.envs.iter().enumerate() {
+        s[i] = e.energy_used as f32;
     }
 }
 
