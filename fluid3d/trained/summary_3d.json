@@ -1,0 +1,51 @@
+{
+  "mako3d": {
+    "swim": {
+      "mean_rew": 36.68673304892142,
+      "mean_targets": 0.4166666666666667,
+      "goal_rate": 0.0,
+      "goals": 0,
+      "n_eps": 24,
+      "mean_speed": 14.371315280596415,
+      "mean_steps": 420.0
+    },
+    "drill": {
+      "mean_rew": 66.08880090135888,
+      "mean_targets": 0.0,
+      "goal_rate": 0.041666666666666664,
+      "goals": 1,
+      "n_eps": 24,
+      "mean_speed": 46.75338284174601,
+      "mean_steps": 354.5833333333333
+    }
+  },
+  "manta3d": {
+    "sprint": {
+      "mean_rew": 55.340862768735555,
+      "mean_targets": 0.2916666666666667,
+      "goal_rate": 0.0,
+      "goals": 0,
+      "n_eps": 24,
+      "mean_speed": 45.763164361317955,
+      "mean_steps": 360.0
+    },
+    "swim": {
+      "mean_rew": 5.027690867985863,
+      "mean_targets": 0.16666666666666666,
+      "goal_rate": 0.0,
+      "goals": 0,
+      "n_eps": 24,
+      "mean_speed": 18.21224820613861,
+      "mean_steps": 420.0
+    },
+    "drill": {
+      "mean_rew": 13.738579382177383,
+      "mean_targets": 0.0,
+      "goal_rate": 0.0,
+      "goals": 0,
+      "n_eps": 24,
+      "mean_speed": 25.505644241968792,
+      "mean_steps": 360.0
+    }
+  }
+}
