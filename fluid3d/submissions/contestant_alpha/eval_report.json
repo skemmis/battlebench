@@ -1,0 +1,68 @@
+{
+  "submission_dir": "/home/antigravity/skemmis/battlebench/fluid3d/submissions/contestant_alpha",
+  "team_name": "contestant_alpha",
+  "body_validation": {
+    "id": "falcoray_3d",
+    "name": "FalcoRay 3D",
+    "n_parts": 11,
+    "n_motors": 8,
+    "total_torque": 40.8,
+    "total_area": 4486.5,
+    "total_mass": 5.87,
+    "span_xyz": [
+      100.5,
+      22.0,
+      93.0
+    ]
+  },
+  "brain_validation": {
+    "n_params": 172749,
+    "cpu_ms_b64": 5.66,
+    "class_name": "ContestantBrain3D"
+  },
+  "mappo_smoke_test": {
+    "ok": true,
+    "updates": 3,
+    "losses": [
+      0.2736,
+      0.0181,
+      0.0459
+    ],
+    "elapsed_s": 0.86
+  },
+  "stage1_certification": {
+    "sprint_px_s": 83.7,
+    "left_yaw_rad_s": 0.25,
+    "right_yaw_rad_s": 0.22,
+    "climb_px_s": 39.3,
+    "dive_px_s": 44.5,
+    "efficiency_px_per_E": 1.48,
+    "gates_passed": 3,
+    "gates_total": 5,
+    "gates": {
+      "sprint": true,
+      "left_yaw": false,
+      "right_yaw": false,
+      "climb": true,
+      "dive": true
+    }
+  },
+  "exhibition_12_matches_vs_mako_dolphin": {
+    "wins": 2,
+    "draws": 7,
+    "losses": 3,
+    "goals_for": 2,
+    "goals_against": 3,
+    "mean_blue_pods": 0.33,
+    "mean_red_pods": 1.83,
+    "mean_limp_pct": 8.3
+  },
+  "highlight_match": {
+    "score_blue": 1,
+    "score_red": 0,
+    "blue_pods": 1,
+    "red_pods": 2,
+    "limp_pct": 7.8
+  },
+  "replay_path": "/home/antigravity/skemmis/battlebench/fluid3d/replays/match_2v2_contestant_falcoray_3d.json"
+}

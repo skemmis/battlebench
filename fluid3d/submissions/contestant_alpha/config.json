@@ -1,0 +1,22 @@
+{
+  "team_name": "contestant_alpha",
+  "motor_hidden": 32,
+  "brain_kwargs": {
+    "hidden_dim": 128,
+    "d_model": 48,
+    "n_heads": 4
+  },
+  "mappo": {
+    "lr": 0.00028,
+    "gamma": 0.992,
+    "gae_lambda": 0.95,
+    "clip_eps": 0.2,
+    "ent_coef": 0.006,
+    "vf_coef": 0.5
+  },
+  "aux_shaping": {
+    "pod_bonus_scale": 0.85,
+    "ball_progress_scale": 1.55,
+    "approach_scale": 1.15
+  }
+}

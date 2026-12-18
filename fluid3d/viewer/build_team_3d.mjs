@@ -22,10 +22,18 @@ const REPLAY_DIR = path.join(ROOT, 'replays');
 const OUT_FULL = path.join(ROOT, 'battlebench_fluid_3d_2v2.html');
 const OUT_INLINE = '/home/antigravity/.gemini/jetski/brain/v1/default/jetski_remote_agents_3p_devbox/bd9844ec-51a2-4ed1-87a6-07220f892795/fluid3d_2v2_inline.html';
 
-const matchFiles = [
+const matchFiles = [];
+for (const fname of fs.readdirSync(REPLAY_DIR).sort()) {
+  if (fname.startsWith('match_2v2_contestant_') && fname.endsWith('.json')) {
+    const key = fname.replace(/\.json$/, '');
+    const sp = key.replace('match_2v2_contestant_', '');
+    matchFiles.push({ key, label: `Contestant · ${sp} vs Mako+Dolphin` });
+  }
+}
+matchFiles.push(
   { key: 'match_2v2_all4', label: '2v2 · Mako+Dolphin vs Manta+Plesio' },
   { key: 'match_2v2_sharks_vs_rays', label: '2v2 · Mako+Dolphin vs Manta+Mako' },
-];
+);
 
 function packMatches(stride, maxMatches) {
   const packed = [];
@@ -634,7 +642,7 @@ rebuildEnergyCards(); setCam('broadcast'); drawFrame(); requestAnimationFrame(lo
 </html>`;
 }
 
-const fullMatches = packMatches(2, 2);
+const fullMatches = packMatches(2, 3);
 if (fullMatches.length === 0) {
   console.error('No 2v2 3D match replays found in', REPLAY_DIR);
   process.exit(1);
