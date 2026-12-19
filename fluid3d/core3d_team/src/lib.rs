@@ -989,7 +989,7 @@ impl Team3DEnv {
         out[67] = ag.lights[1] as f32;
     }
 
-    pub fn step(&mut self, roster: &[Vec<CPart3D>; N_AGENTS], motor_acts: &[f32; N_AGENTS * MAX_MOTORS_PER]) -> ([f32; N_AGENTS], bool) {
+    pub fn step(&mut self, roster: &[Vec<CPart3D>; N_AGENTS], motor_acts: &[f32; N_AGENTS * MAX_MOTORS_PER], shaping_w: f64) -> ([f32; N_AGENTS], bool) {
         let mut rews = [0.0f32; N_AGENTS];
         if self.done { return (rews, true); }
 
@@ -1043,46 +1043,58 @@ impl Team3DEnv {
                     ag.energy = (ag.energy + POD_REFILL).min(MAX_ENERGY);
                     ag.pods_grabbed += 1;
                     pod.cooldown = POD_RESPAWN_T;
-                    rews[ai] += (0.25 + 0.65 * need) as f32;
+                    rews[ai] += (shaping_w * (0.25 + 0.75 * need)) as f32;
                     break;
                 }
             }
         }
 
-        // V4 Zero-Forcefield Shaping + 3D Goal Detection!
+        // V4 Zero-Forcefield Shaping (annealable via shaping_w) + 3D Goal Detection!
         let bp = self.bodies[self.ball_idx].p;
         let bv = self.bodies[self.ball_idx].v;
+        let ball_spd = bv.len();
         let ball_dx = clamp(bp.x - self.prev_ball_x, -90.0, 90.0);
         self.prev_ball_x = bp.x;
 
-        for ai in 0..N_AGENTS {
-            let ag = &mut self.agents[ai];
-            let attack_sign = if ag.team == 0 { 1.0 } else { -1.0 };
-            let hp = self.bodies[ag.body_start].p;
-            let hv = self.bodies[ag.body_start].v;
-            let hq = self.bodies[ag.body_start].q;
-            let enemy_goal = V3::new(attack_sign * HALF_X, TANK_Y * 0.5, 0.0);
-            let to_g = enemy_goal.sub(bp).norm();
-            let atk = bp.sub(to_g.scale(14.0));
-            let d_atk = atk.sub(hp).len();
-            let app_prog = clamp(ag.prev_atk_d - d_atk, -35.0, 35.0);
-            ag.prev_atk_d = d_atk;
+        if shaping_w > 1e-6 {
+            for ai in 0..N_AGENTS {
+                let ag = &mut self.agents[ai];
+                let attack_sign = if ag.team == 0 { 1.0 } else { -1.0 };
+                let hp = self.bodies[ag.body_start].p;
+                let hv = self.bodies[ag.body_start].v;
+                let hq = self.bodies[ag.body_start].q;
+                let enemy_goal = V3::new(attack_sign * HALF_X, TANK_Y * 0.5, 0.0);
+                let to_g = enemy_goal.sub(bp).norm();
+                let atk = bp.sub(to_g.scale(14.0));
+                let d_atk = atk.sub(hp).len();
+                let app_prog = clamp(ag.prev_atk_d - d_atk, -35.0, 35.0);
+                ag.prev_atk_d = d_atk;
 
-            let bdir = bp.sub(hp).norm();
-            let v_to_b = hv.dot(bdir);
-            let nose_to_b = hq.rot(V3::new(1.0, 0.0, 0.0)).dot(bdir);
+                let bdir = bp.sub(hp).norm();
+                let v_to_b = hv.dot(bdir);
+                let nose_to_b = hq.rot(V3::new(1.0, 0.0, 0.0)).dot(bdir);
 
-            let mut r = 0.0;
-            r += 0.015 * (ball_dx * attack_sign);
-            r += 0.008 * app_prog;
-            r += 0.004 * clamp(v_to_b / 130.0, 0.0, 1.5) * nose_to_b.max(0.0);
-            if ag.touch_ball_imp > 10.0 {
-                r += 0.20 * (ag.touch_ball_imp.min(180.0) / 180.0);
-                if (bv.x * attack_sign) > 25.0 {
-                    r += 0.45 * (ag.touch_ball_imp.min(200.0) / 200.0);
+                let mut r = 0.0;
+                r += 0.025 * (ball_dx * attack_sign);
+                r += 0.008 * app_prog;
+                r += 0.004 * clamp(v_to_b / 130.0, 0.0, 1.5) * nose_to_b.max(0.0);
+                if ag.touch_ball_imp > 10.0 {
+                    let imp_f = ag.touch_ball_imp.min(200.0) / 200.0;
+                    let bv_to_g = bv.dot(to_g);
+                    let shot_align = if ball_spd > 10.0 { bv_to_g / ball_spd } else { 0.0 };
+                    // Small base contact + strong goal-directed strike / shot-on-goal bonus!
+                    r += 0.08 * imp_f;
+                    if bv_to_g > 30.0 {
+                        r += 0.85 * imp_f * shot_align.max(0.0);
+                    } else if bv_to_g < -40.0 {
+                        r -= 0.25 * imp_f * (-shot_align).max(0.0);
+                    }
+                    if bv_to_g > 115.0 && shot_align > 0.65 {
+                        r += 0.60;
+                    }
                 }
+                rews[ai] += (shaping_w * r) as f32;
             }
-            rews[ai] += r as f32;
         }
 
         // Goal check (+X Red goal -> Blue scores; -X Blue goal -> Red scores)
@@ -1148,6 +1160,7 @@ pub struct VecTeam3D {
     roster: [Vec<CPart3D>; N_AGENTS],
     envs: Vec<Team3DEnv>,
     max_t: f64,
+    shaping_w: f64,
 }
 
 #[no_mangle]
@@ -1174,12 +1187,18 @@ pub extern "C" fn t3d_create(
         e.reset(&roster, (i as u64) + 1, max_t as f64);
         envs.push(e);
     }
-    Box::into_raw(Box::new(VecTeam3D { roster, envs, max_t: max_t as f64 }))
+    Box::into_raw(Box::new(VecTeam3D { roster, envs, max_t: max_t as f64, shaping_w: 1.0 }))
 }
 
 #[no_mangle]
 pub extern "C" fn t3d_destroy(ptr: *mut VecTeam3D) {
     if !ptr.is_null() { unsafe { drop(Box::from_raw(ptr)); } }
+}
+
+#[no_mangle]
+pub extern "C" fn t3d_set_shaping_weight(ptr: *mut VecTeam3D, w: f32) {
+    let v = unsafe { &mut *ptr };
+    v.shaping_w = (w as f64).clamp(0.0, 2.0);
 }
 
 #[no_mangle]
@@ -1195,6 +1214,36 @@ pub extern "C" fn t3d_reset_all(ptr: *mut VecTeam3D, seed_base: u64, obs_out: *m
             e.fill_team_obs(ai, &mut o[ai * TEAM_OBS_DIM..(ai + 1) * TEAM_OBS_DIM]);
         }
     });
+}
+
+#[no_mangle]
+pub extern "C" fn t3d_reset_one(ptr: *mut VecTeam3D, env_i: i32, seed: u64, obs_out: *mut f32) {
+    let v = unsafe { &mut *ptr };
+    let ei = env_i as usize;
+    if ei >= v.envs.len() { return; }
+    let max_t = v.max_t;
+    v.envs[ei].reset(&v.roster, seed, max_t);
+    let o = unsafe { std::slice::from_raw_parts_mut(obs_out, N_AGENTS * TEAM_OBS_DIM) };
+    for ai in 0..N_AGENTS {
+        v.envs[ei].fill_team_obs(ai, &mut o[ai * TEAM_OBS_DIM..(ai + 1) * TEAM_OBS_DIM]);
+    }
+}
+
+#[no_mangle]
+pub extern "C" fn t3d_stagger_clocks(ptr: *mut VecTeam3D, obs_out: *mut f32) {
+    let v = unsafe { &mut *ptr };
+    let n = v.envs.len();
+    let max_t = v.max_t;
+    let obs_all = unsafe { std::slice::from_raw_parts_mut(obs_out, n * N_AGENTS * TEAM_OBS_DIM) };
+    for (i, e) in v.envs.iter_mut().enumerate() {
+        // Stagger initial match clocks across [0, 0.75 * max_t) so terminal match rewards
+        // arrive smoothly on every PPO rollout instead of all at once!
+        e.t = max_t * 0.75 * ((i as f64) / (n.max(1) as f64));
+        let base = i * N_AGENTS * TEAM_OBS_DIM;
+        for ai in 0..N_AGENTS {
+            e.fill_team_obs(ai, &mut obs_all[base + ai * TEAM_OBS_DIM..base + (ai + 1) * TEAM_OBS_DIM]);
+        }
+    }
 }
 
 #[no_mangle]
@@ -1236,6 +1285,7 @@ pub extern "C" fn t3d_step_all(
     let v = unsafe { &mut *ptr };
     let n = v.envs.len();
     let roster = &v.roster;
+    let shaping_w = v.shaping_w;
     let acts = unsafe { std::slice::from_raw_parts(motor_acts_in, n * N_AGENTS * MAX_MOTORS_PER) };
     let obs_all = unsafe { std::slice::from_raw_parts_mut(obs_out, n * N_AGENTS * TEAM_OBS_DIM) };
     let rews_all = unsafe { std::slice::from_raw_parts_mut(rew_out, n * N_AGENTS) };
@@ -1250,7 +1300,7 @@ pub extern "C" fn t3d_step_all(
             let mut a_arr = [0.0f32; N_AGENTS * MAX_MOTORS_PER];
             let ab = ei * N_AGENTS * MAX_MOTORS_PER;
             a_arr.copy_from_slice(&acts[ab..ab + N_AGENTS * MAX_MOTORS_PER]);
-            let (rw, dn) = e.step(roster, &a_arr);
+            let (rw, dn) = e.step(roster, &a_arr, shaping_w);
             r.copy_from_slice(&rw);
             *d = if dn { 1 } else { 0 };
             for ai in 0..N_AGENTS {
@@ -1324,7 +1374,7 @@ mod tests {
                     acts[ai * MAX_MOTORS_PER + k] = (2.0 * PI * 1.6 * t - (k as f64) * 0.8).sin() as f32;
                 }
             }
-            let (r, _) = env.step(&roster, &acts);
+            let (r, _) = env.step(&roster, &acts, 1.0);
             for x in r { assert!(x.is_finite()); }
             for ai in 0..N_AGENTS {
                 env.fill_team_obs(ai, &mut obs);

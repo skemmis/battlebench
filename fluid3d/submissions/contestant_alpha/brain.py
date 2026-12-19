@@ -219,6 +219,9 @@ class ContestantBrain3D(nn.Module):
 
             if act_dim == 6:
                 _ortho_init(self.loco_head, gain=0.01)
+                with torch.no_grad():
+                    self.loco_head.bias[0] = 0.55
+                    self.loco_head.bias[3] = 0.55
                 _ortho_init(self.comms_head[0], gain=math.sqrt(2.0))
                 _ortho_init(self.comms_head[2], gain=0.01)
             else:
@@ -250,10 +253,10 @@ class ContestantBrain3D(nn.Module):
         # Learnable exploration log_std in [-1.0, 0.0]
         if act_dim == 6:
             init_log_std = torch.tensor(
-                [-0.35, -0.35, -0.35, -0.40, -0.50, -0.50], dtype=torch.float32
+                [-0.55, -0.55, -0.55, -0.55, -0.60, -0.60], dtype=torch.float32
             )
         else:
-            init_log_std = torch.full((act_dim,), -0.40, dtype=torch.float32)
+            init_log_std = torch.full((act_dim,), -0.55, dtype=torch.float32)
         self.log_std = nn.Parameter(init_log_std)
 
     @staticmethod

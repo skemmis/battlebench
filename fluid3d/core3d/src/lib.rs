@@ -1081,9 +1081,10 @@ impl Fluid3DEnv {
             let c_eff = self.cmd[3];
             let fwd_w = head_q.rot(V3::new(1.0, 0.0, 0.0));
 
-            // 1) Forward speed tracking (up to 150 px/s!)
+            // 1) Forward speed tracking (up to 150 px/s; eased slightly during sharp yaw turns)
             let v_des = 135.0 * c_fwd * c_eff;
-            let r_fwd = if c_fwd > 0.15 {
+            let fwd_wt = if c_yaw.abs() > 0.5 { 0.55 } else { 1.0 };
+            let r_fwd = fwd_wt * if c_fwd > 0.15 {
                 let err = ((v_loc.x - v_des) / 90.0).abs();
                 1.15 * (v_loc.x / 120.0).tanh() - 0.35 * err.min(1.5)
             } else if c_fwd < -0.15 {
@@ -1094,10 +1095,10 @@ impl Fluid3DEnv {
             };
 
             // 2) Yaw rate tracking around local Y (+1 = left, -1 = right)
-            let wy_des = 1.9 * c_yaw * c_eff;
+            let wy_des = 2.0 * c_yaw * c_eff;
             let r_yaw = if c_yaw.abs() > 0.15 {
                 let align = (w_loc.y * c_yaw.signum() / 1.8).tanh();
-                1.25 * align - 0.25 * ((w_loc.y - wy_des).abs() / 2.0).min(1.2)
+                2.25 * align - 0.25 * ((w_loc.y - wy_des).abs() / 2.0).min(1.2)
             } else {
                 // Hold straight heading when yaw_cmd == 0
                 0.35 - 0.30 * (w_loc.y.abs() / 1.5).min(1.2)

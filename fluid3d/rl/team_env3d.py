@@ -47,6 +47,9 @@ def get_team_lib():
         lib.t3d_create.restype = ctypes.c_void_p
         lib.t3d_destroy.argtypes = [ctypes.c_void_p]
         lib.t3d_reset_all.argtypes = [ctypes.c_void_p, ctypes.c_uint64, ctypes.POINTER(ctypes.c_float)]
+        lib.t3d_reset_one.argtypes = [ctypes.c_void_p, ctypes.c_int32, ctypes.c_uint64, ctypes.POINTER(ctypes.c_float)]
+        lib.t3d_stagger_clocks.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_float)]
+        lib.t3d_set_shaping_weight.argtypes = [ctypes.c_void_p, ctypes.c_float]
         lib.t3d_set_cmds_lights.argtypes = [
             ctypes.c_void_p,
             ctypes.POINTER(ctypes.c_float),
@@ -86,6 +89,7 @@ class VecTeam3DEnv:
         self.ptr = self.lib.t3d_create(self.n_envs, ctypes.c_float(self.max_t), c_counts, c_flat)
 
         self.obs_buf = np.zeros((self.n_envs, N_AGENTS, TEAM_OBS_DIM), dtype=np.float32)
+        self.one_obs_buf = np.zeros((N_AGENTS, TEAM_OBS_DIM), dtype=np.float32)
         self.mobs_buf = np.zeros((self.n_envs, N_AGENTS, MOTOR_OBS_DIM), dtype=np.float32)
         self.rew_buf = np.zeros((self.n_envs, N_AGENTS), dtype=np.float32)
         self.done_buf = np.zeros((self.n_envs,), dtype=np.int32)
@@ -101,9 +105,26 @@ class VecTeam3DEnv:
     def __del__(self):
         self.close()
 
+    def set_shaping_weight(self, w: float):
+        self.lib.t3d_set_shaping_weight(self.ptr, ctypes.c_float(float(w)))
+
     def reset_all(self, seed_base: int = 1):
         self.lib.t3d_reset_all(
             self.ptr, ctypes.c_uint64(seed_base),
+            self.obs_buf.ctypes.data_as(ctypes.POINTER(ctypes.c_float)),
+        )
+        return self.obs_buf.copy()
+
+    def reset_one(self, env_i: int, seed: int):
+        self.lib.t3d_reset_one(
+            self.ptr, ctypes.c_int32(int(env_i)), ctypes.c_uint64(int(seed)),
+            self.one_obs_buf.ctypes.data_as(ctypes.POINTER(ctypes.c_float)),
+        )
+        return self.one_obs_buf.copy()
+
+    def stagger_clocks(self):
+        self.lib.t3d_stagger_clocks(
+            self.ptr,
             self.obs_buf.ctypes.data_as(ctypes.POINTER(ctypes.c_float)),
         )
         return self.obs_buf.copy()
@@ -163,8 +184,8 @@ def load_s1_bank(roster_ids: list[str]):
 
 
 def scripted_2v2_3d_cmds(obs: np.ndarray, turn_mem: np.ndarray):
-    """Smart, boost-aware 2v2 3D tactical controller (striker/support + pod-recharge + bioluminescent signaling).
-    Uses ONLY canonical 68D ego sensors — serves as our Milestone-2 2v2 opponent & demo baseline!"""
+    """Smart, boost-aware, role-splitting 2v2 3D tactical controller (1st-man striker / 2nd-man support + pod-recharge).
+    Uses ONLY canonical 68D ego sensors — serves as our Milestone-2 2v2 opponent & benchmark anchor!"""
     E, A, _ = obs.shape
     cmds = np.zeros((E, A, 4), dtype=np.float32)
     lights = np.zeros((E, A, 2), dtype=np.float32)
@@ -177,20 +198,40 @@ def scripted_2v2_3d_cmds(obs: np.ndarray, turn_mem: np.ndarray):
             bx, by, bz = float(o[15]), float(o[16]), float(o[17])
             ax, ay, az = float(o[22]), float(o[23]), float(o[24])
             gx = float(o[25])
+            ogx, ogy, ogz = float(o[29]), float(o[30]), float(o[31])
+            mx, my, mz = float(o[33]), float(o[34]), float(o[35])
+            md = float(o[36]) * 600.0
             pod_x, pod_y, pod_z = float(o[59]), float(o[60]), float(o[61])
             pod_d = float(o[62]) * 600.0
             pod_active = float(o[63]) > 0.5
 
+            # Estimate teammate's distance to ball in our ego frame to split 1st-man vs 2nd-man!
+            pb_x, pb_y, pb_z = bx * bd, by * bd, bz * bd
+            pm_x, pm_y, pm_z = mx * md, my * md, mz * md
+            mate_bd = math.sqrt((pb_x - pm_x) ** 2 + (pb_y - pm_y) ** 2 + (pb_z - pm_z) ** 2)
+            is_second_man = (bd > mate_bd + 55.0) and (bd > 130.0)
+
             # Role & boost decision:
-            # Low energy (<32%) & nearby active 3D boost pod -> detour to recharge + flash amber light!
-            go_pod = pod_active and (energy < 0.34 or (energy < 0.55 and pod_d < 170.0 and bd > 190.0))
+            go_pod = pod_active and (
+                energy < 0.34
+                or (is_second_man and energy < 0.70 and pod_d < 260.0)
+                or (energy < 0.55 and pod_d < 170.0 and bd > 190.0)
+            )
             if go_pod:
                 tx, ty, tz = pod_x, pod_y, pod_z
-                lights[e, a] = [-0.9, 0.9]  # Recharge beacon!
+                lights[e, a] = [-0.9, 0.9]  # Recharge beacon
+            elif is_second_man:
+                # 2nd-man support: hold a balanced midpoint between ball and own goal (prevents double-commit!)
+                tx = 0.60 * bx + 0.40 * ogx
+                ty = 0.60 * by + 0.40 * ogy
+                tz = 0.60 * bz + 0.40 * ogz
+                nrm = math.sqrt(tx * tx + ty * ty + tz * tz) + 1e-6
+                tx, ty, tz = tx / nrm, ty / nrm, tz / nrm
+                lights[e, a] = [-0.4, 0.5]  # Support/backpost signal
             elif bd < 95.0 and gx > 0.25 and bx > 0.35:
                 # Close & aligned with opponent goal -> strike straight THROUGH the 3D ball!
                 tx, ty, tz = bx, by, bz
-                lights[e, a] = [1.0, 0.4]   # Strike call!
+                lights[e, a] = [1.0, 0.4]   # Strike call
             else:
                 # Approach the 14px-behind-ball attack point
                 tx, ty, tz = ax, ay, az
@@ -210,8 +251,32 @@ def scripted_2v2_3d_cmds(obs: np.ndarray, turn_mem: np.ndarray):
 
             pit_err = math.atan2(ty, max(math.hypot(tx, tz), 0.1))
             pit_cmd = max(-1.0, min(1.0, pit_err * 1.65))
-            cmds[e, a] = [fwd_cmd, yaw_cmd, pit_cmd, 1.0]
+            eff_cmd = 0.85 if is_second_man and not go_pod else 1.0
+            cmds[e, a] = [fwd_cmd, yaw_cmd, pit_cmd, eff_cmd]
 
+    return cmds, lights
+
+
+def passive_opponent_3d_cmds(obs_slice: np.ndarray):
+    """Low-effort backline patrol for Red during Phase-1 Striker & Boost Warm-Up.
+    Keeps the exact 68D 2v2 observation space while giving Blue an open field to master
+    fast 3D ball intercepts, aimed shots on goal, and boost-pod pickups."""
+    E, A, _ = obs_slice.shape
+    cmds = np.zeros((E, A, 4), dtype=np.float32)
+    lights = np.zeros((E, A, 2), dtype=np.float32)
+    for e in range(E):
+        for a in range(A):
+            o = obs_slice[e, a]
+            # Drift gently toward own goal at low effort (0.30) so midfield & goal mouth stay open
+            ogx, ogy, ogz = float(o[29]), float(o[30]), float(o[31])
+            yaw_err = math.atan2(-ogz, max(ogx, 0.1))
+            pit_err = math.atan2(ogy, max(math.hypot(ogx, ogz), 0.1))
+            cmds[e, a] = [
+                0.35,
+                max(-1.0, min(1.0, yaw_err * 1.2)),
+                max(-1.0, min(1.0, pit_err * 1.2)),
+                0.30,
+            ]
     return cmds, lights
 
 
