@@ -650,6 +650,8 @@ if (fullMatches.length === 0) {
 fs.writeFileSync(OUT_FULL, renderHtml(fullMatches, false), 'utf8');
 console.log('Built full 2v2 3D viewer ->', OUT_FULL, (fs.statSync(OUT_FULL).size / 1024).toFixed(1), 'KB');
 
-const inlineMatches = packMatches(4, 1);
-fs.writeFileSync(OUT_INLINE, renderHtml(inlineMatches, true), 'utf8');
-console.log('Built compact inline 2v2 3D viewer ->', OUT_INLINE, (fs.statSync(OUT_INLINE).size / 1024).toFixed(1), 'KB');
+if (fs.existsSync(path.dirname(OUT_INLINE))) {
+  const inlineMatches = packMatches(4, 1);
+  fs.writeFileSync(OUT_INLINE, renderHtml(inlineMatches, true), 'utf8');
+  console.log('Built compact inline 2v2 3D viewer ->', OUT_INLINE, (fs.statSync(OUT_INLINE).size / 1024).toFixed(1), 'KB');
+}
