@@ -23,7 +23,14 @@ REPLAY_DIR = os.path.join(ROOT, "replays")
 N_AGENTS = 4
 N_PODS = 6
 MAX_MOTORS_PER = 12
-TEAM_OBS_DIM = 68
+TEAM_OBS_DIM = 72
+SCENARIO_2V2_STD = 0
+SCENARIO_1V0_EASY = 1
+SCENARIO_1V0_HARD = 2
+SCENARIO_1V1_DUEL = 3
+SCENARIO_2V2_CORNER = 4
+SCENARIO_2V2_SAVE = 5
+SCENARIO_2V2_LOW_E = 6
 TANK_X = 960.0
 TANK_Y = 420.0
 TANK_Z = 560.0
@@ -50,6 +57,7 @@ def get_team_lib():
         lib.t3d_reset_one.argtypes = [ctypes.c_void_p, ctypes.c_int32, ctypes.c_uint64, ctypes.POINTER(ctypes.c_float)]
         lib.t3d_stagger_clocks.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_float)]
         lib.t3d_set_shaping_weight.argtypes = [ctypes.c_void_p, ctypes.c_float]
+        lib.t3d_set_scenario.argtypes = [ctypes.c_void_p, ctypes.c_int32, ctypes.c_int32]
         lib.t3d_set_cmds_lights.argtypes = [
             ctypes.c_void_p,
             ctypes.POINTER(ctypes.c_float),
@@ -107,6 +115,13 @@ class VecTeam3DEnv:
 
     def set_shaping_weight(self, w: float):
         self.lib.t3d_set_shaping_weight(self.ptr, ctypes.c_float(float(w)))
+
+    def set_scenario(self, scenario: int, env_i: int = -1):
+        self.lib.t3d_set_scenario(self.ptr, ctypes.c_int32(int(env_i)), ctypes.c_int32(int(scenario)))
+
+    def set_scenarios(self, scenarios: list[int]):
+        for i, sc in enumerate(scenarios):
+            self.set_scenario(sc, env_i=i)
 
     def reset_all(self, seed_base: int = 1):
         self.lib.t3d_reset_all(

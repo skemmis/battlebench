@@ -34,7 +34,16 @@ pub const N_PODS: usize = 6;       // 6 floating 3D Nutrient Boost Pods
 pub const MAX_PARTS_PER: usize = 16;
 pub const MAX_MOTORS_PER: usize = 12;
 pub const MOTOR_OBS_DIM: usize = 28;
-pub const TEAM_OBS_DIM: usize = 68;
+pub const TEAM_OBS_DIM: usize = 72; // 68 canonical + [tank_z, wall_prox, touch_wall, scenario_norm]
+
+pub const BEVEL: f64 = 88.0;        // Rocket-League 45-deg beveled 3D corners (eliminates 90-deg dead-ball traps!)
+pub const SCENARIO_2V2_STD: i32 = 0;
+pub const SCENARIO_1V0_EASY: i32 = 1;
+pub const SCENARIO_1V0_HARD: i32 = 2;
+pub const SCENARIO_1V1_DUEL: i32 = 3;
+pub const SCENARIO_2V2_CORNER: i32 = 4;
+pub const SCENARIO_2V2_SAVE: i32 = 5;
+pub const SCENARIO_2V2_LOW_E: i32 = 6;
 
 pub const MAX_ENERGY: f64 = 100.0;
 pub const POD_RADIUS: f64 = 38.0;
@@ -529,6 +538,7 @@ pub struct Team3DEnv {
     score_red: i32,
     goal_pause: f64,
     last_scorer_team: i32, // -1 none, 0 blue, 1 red
+    scenario: i32,         // 0=2v2 std, 1=1v0 easy, 2=1v0 hard, 3=1v1 duel, 4=corner, 5=save, 6=low-E
     rng: Rng64,
     bodies: Vec<Body3D>,
     joints: Vec<Joint3D>,
@@ -563,6 +573,7 @@ impl Team3DEnv {
             score_red: 0,
             goal_pause: 0.0,
             last_scorer_team: -1,
+            scenario: SCENARIO_2V2_STD,
             rng: Rng64::new(1),
             bodies: Vec::with_capacity(64),
             joints: Vec::with_capacity(64),
@@ -674,23 +685,89 @@ impl Team3DEnv {
         self.bodies.clear();
         self.joints.clear();
         self.agents.clear();
-        let spawns = [
-            // Blue 0 (striker high-left), Blue 1 (wing low-right)
-            (0, V3::new(-260.0 + self.rng.range(-25.0, 25.0), 265.0 + self.rng.range(-30.0, 30.0), -110.0 + self.rng.range(-20.0, 20.0)), 0.0),
-            (0, V3::new(-290.0 + self.rng.range(-25.0, 25.0), 155.0 + self.rng.range(-30.0, 30.0),  110.0 + self.rng.range(-20.0, 20.0)), 0.0),
-            // Red 2 (striker high-right), Red 3 (wing low-left)
-            (1, V3::new( 260.0 + self.rng.range(-25.0, 25.0), 265.0 + self.rng.range(-30.0, 30.0),  110.0 + self.rng.range(-20.0, 20.0)), PI),
-            (1, V3::new( 290.0 + self.rng.range(-25.0, 25.0), 155.0 + self.rng.range(-30.0, 30.0), -110.0 + self.rng.range(-20.0, 20.0)), PI),
-        ];
-        for (ai, (team, p0, base_yaw)) in spawns.iter().enumerate() {
-            let yaw = *base_yaw + self.rng.range(-0.22, 0.22);
-            let q0 = Quat::from_axis_angle(V3::new(0.0, 1.0, 0.0), yaw);
-            let ag = self.spawn_creature(*team, ai as i32, &roster[ai], *p0, q0);
+
+        let sc = self.scenario;
+        let (spawns, bp, bv, init_e) = if sc == SCENARIO_1V0_EASY {
+            // Stage 1A: Open-field 3D shot setup — ball cleanly ahead of Blue toward Red goal
+            let bz = self.rng.range(-95.0, 95.0);
+            let by = TANK_Y * 0.5 + self.rng.range(-70.0, 70.0);
+            let bx = self.rng.range(40.0, 210.0);
+            let sp = [
+                (0, V3::new(bx - self.rng.range(130.0, 210.0), by + self.rng.range(-45.0, 45.0), bz + self.rng.range(-55.0, 55.0)), self.rng.range(-0.35, 0.35)),
+                (0, V3::new(-320.0, 120.0, -160.0), 0.0),
+                (1, V3::new(-380.0, 340.0,  180.0), PI),
+                (1, V3::new(-380.0,  80.0,  180.0), PI),
+            ];
+            (sp, V3::new(bx, by, bz), V3::new(self.rng.range(-20.0, 20.0), self.rng.range(-15.0, 15.0), self.rng.range(-20.0, 20.0)), MAX_ENERGY)
+        } else if sc == SCENARIO_1V0_HARD {
+            // Stage 1B: 360-deg, aerial, and corner striker setups (forces turning & wall-peels!)
+            let corner_pick = self.rng.f64() < 0.40;
+            let (bx, by, bz) = if corner_pick {
+                let sz = if self.rng.f64() < 0.5 { 1.0 } else { -1.0 };
+                (self.rng.range(240.0, 360.0), self.rng.range(90.0, 330.0), sz * self.rng.range(140.0, 210.0))
+            } else {
+                (self.rng.range(-220.0, 220.0), self.rng.range(70.0, 350.0), self.rng.range(-180.0, 180.0))
+            };
+            let sp = [
+                (0, V3::new(self.rng.range(-260.0, 180.0), self.rng.range(80.0, 340.0), self.rng.range(-170.0, 170.0)), self.rng.range(-PI, PI)),
+                (0, V3::new(-340.0, 110.0, -160.0), 0.0),
+                (1, V3::new(-380.0, 340.0,  180.0), PI),
+                (1, V3::new(-380.0,  80.0,  180.0), PI),
+            ];
+            (sp, V3::new(bx, by, bz), V3::new(self.rng.range(-45.0, 45.0), self.rng.range(-35.0, 35.0), self.rng.range(-45.0, 45.0)), self.rng.range(40.0, 100.0))
+        } else if sc == SCENARIO_1V1_DUEL {
+            // Stage 2: 1v1 Duel & Boost Economy (Blue 0 vs Red 2; wings parked back; varied energy)
+            let sp = [
+                (0, V3::new(-220.0 + self.rng.range(-40.0, 40.0), 210.0 + self.rng.range(-80.0, 80.0), self.rng.range(-100.0, 100.0)), self.rng.range(-0.4, 0.4)),
+                (0, V3::new(-380.0, 90.0, -175.0), 0.0),
+                (1, V3::new( 220.0 + self.rng.range(-40.0, 40.0), 210.0 + self.rng.range(-80.0, 80.0), self.rng.range(-100.0, 100.0)), PI + self.rng.range(-0.4, 0.4)),
+                (1, V3::new( 380.0, 90.0,  175.0), PI),
+            ];
+            let b = V3::new(self.rng.range(-80.0, 80.0), TANK_Y * 0.5 + self.rng.range(-80.0, 80.0), self.rng.range(-100.0, 100.0));
+            (sp, b, V3::new(self.rng.range(-30.0, 30.0), self.rng.range(-25.0, 25.0), self.rng.range(-30.0, 30.0)), self.rng.range(32.0, 95.0))
+        } else if sc == SCENARIO_2V2_CORNER {
+            // Stage 3 Tactical Drill: Beveled Corner Rescue & Centering
+            let sz = if self.rng.f64() < 0.5 { 1.0 } else { -1.0 };
+            let sx = if self.rng.f64() < 0.5 { 1.0 } else { -1.0 };
+            let b = V3::new(sx * self.rng.range(250.0, 350.0), self.rng.range(110.0, 310.0), sz * self.rng.range(140.0, 200.0));
+            let sp = [
+                (0, V3::new(b.x - 140.0, clamp(b.y + 40.0, 70.0, 350.0), clamp(b.z - sz * 80.0, -200.0, 200.0)), 0.0),
+                (0, V3::new(b.x - 240.0, TANK_Y * 0.5, -sz * 60.0), 0.0),
+                (1, V3::new(clamp(b.x + 110.0, -370.0, 370.0), clamp(b.y - 30.0, 70.0, 350.0), clamp(b.z - sz * 70.0, -200.0, 200.0)), PI),
+                (1, V3::new(clamp(b.x + 200.0, -370.0, 370.0), TANK_Y * 0.5, sz * 40.0), PI),
+            ];
+            (sp, b, V3::new(-sx * 35.0, self.rng.range(-20.0, 20.0), -sz * 45.0), MAX_ENERGY)
+        } else if sc == SCENARIO_2V2_SAVE {
+            // Stage 3 Tactical Drill: Defensive Save & Counter-Attack
+            let b = V3::new(self.rng.range(-260.0, -120.0), TANK_Y * 0.5 + self.rng.range(-70.0, 70.0), self.rng.range(-90.0, 90.0));
+            let sp = [
+                (0, V3::new(-360.0, TANK_Y * 0.5 + self.rng.range(-40.0, 40.0), self.rng.range(-60.0, 60.0)), 0.0),
+                (0, V3::new(-210.0, 240.0, self.rng.range(-120.0, 120.0)), 0.0),
+                (1, V3::new(-60.0, 230.0, self.rng.range(-80.0, 80.0)), PI),
+                (1, V3::new( 90.0, 180.0, self.rng.range(-100.0, 100.0)), PI),
+            ];
+            (sp, b, V3::new(self.rng.range(-140.0, -70.0), self.rng.range(-25.0, 25.0), self.rng.range(-30.0, 30.0)), MAX_ENERGY)
+        } else {
+            // Standard 2v2 (or Low-Energy Scramble if sc == SCENARIO_2V2_LOW_E)
+            let sp = [
+                (0, V3::new(-260.0 + self.rng.range(-25.0, 25.0), 265.0 + self.rng.range(-30.0, 30.0), -110.0 + self.rng.range(-20.0, 20.0)), self.rng.range(-0.22, 0.22)),
+                (0, V3::new(-290.0 + self.rng.range(-25.0, 25.0), 155.0 + self.rng.range(-30.0, 30.0),  110.0 + self.rng.range(-20.0, 20.0)), self.rng.range(-0.22, 0.22)),
+                (1, V3::new( 260.0 + self.rng.range(-25.0, 25.0), 265.0 + self.rng.range(-30.0, 30.0),  110.0 + self.rng.range(-20.0, 20.0)), PI + self.rng.range(-0.22, 0.22)),
+                (1, V3::new( 290.0 + self.rng.range(-25.0, 25.0), 155.0 + self.rng.range(-30.0, 30.0), -110.0 + self.rng.range(-20.0, 20.0)), PI + self.rng.range(-0.22, 0.22)),
+            ];
+            let b = V3::new(self.rng.range(-35.0, 35.0), TANK_Y * 0.5 + self.rng.range(-55.0, 55.0), self.rng.range(-45.0, 45.0));
+            let v = V3::new(self.rng.range(-15.0, 15.0), self.rng.range(-15.0, 15.0), self.rng.range(-15.0, 15.0));
+            let e0 = if sc == SCENARIO_2V2_LOW_E { 26.0 } else { MAX_ENERGY };
+            (sp, b, v, e0)
+        };
+
+        for (ai, (team, p0, yaw)) in spawns.iter().enumerate() {
+            let q0 = Quat::from_axis_angle(V3::new(0.0, 1.0, 0.0), *yaw);
+            let mut ag = self.spawn_creature(*team, ai as i32, &roster[ai], *p0, q0);
+            ag.energy = init_e;
             self.agents.push(ag);
         }
-        // Spawn 3D soccer ball near center with slight 3D height variation
-        let bp = V3::new(self.rng.range(-35.0, 35.0), TANK_Y * 0.5 + self.rng.range(-55.0, 55.0), self.rng.range(-45.0, 45.0));
-        let bv = V3::new(self.rng.range(-15.0, 15.0), self.rng.range(-15.0, 15.0), self.rng.range(-15.0, 15.0));
+
         let m = 2.0;
         let i = 0.4 * m * BALL_R * BALL_R;
         let a = PI * BALL_R * BALL_R;
@@ -779,14 +856,76 @@ impl Team3DEnv {
                 && (b.p.y - TANK_Y * 0.5).abs() < GOAL_HALF_Y - rad * 0.35
                 && b.p.z.abs() < GOAL_HALF_Z - rad * 0.35;
             let mut hit_w = false;
+            let rest = if b.is_ball { 0.84 } else { 0.65 };
             if !in_goal_mouth {
-                if b.p.x < -HALF_X + rad { b.p.x = -HALF_X + rad; if b.v.x < 0.0 { b.v.x *= -0.78; } hit_w = true; }
-                if b.p.x >  HALF_X - rad { b.p.x =  HALF_X - rad; if b.v.x > 0.0 { b.v.x *= -0.78; } hit_w = true; }
+                if b.p.x < -HALF_X + rad { b.p.x = -HALF_X + rad; if b.v.x < 0.0 { b.v.x *= -rest; } hit_w = true; }
+                if b.p.x >  HALF_X - rad { b.p.x =  HALF_X - rad; if b.v.x > 0.0 { b.v.x *= -rest; } hit_w = true; }
             }
-            if b.p.y < rad { b.p.y = rad; if b.v.y < 0.0 { b.v.y *= -0.78; } hit_w = true; }
-            if b.p.y > TANK_Y - rad { b.p.y = TANK_Y - rad; if b.v.y > 0.0 { b.v.y *= -0.78; } hit_w = true; }
-            if b.p.z < -HALF_Z + rad { b.p.z = -HALF_Z + rad; if b.v.z < 0.0 { b.v.z *= -0.78; } hit_w = true; }
-            if b.p.z >  HALF_Z - rad { b.p.z =  HALF_Z - rad; if b.v.z > 0.0 { b.v.z *= -0.78; } hit_w = true; }
+            if b.p.y < rad { b.p.y = rad; if b.v.y < 0.0 { b.v.y *= -rest; } hit_w = true; }
+            if b.p.y > TANK_Y - rad { b.p.y = TANK_Y - rad; if b.v.y > 0.0 { b.v.y *= -rest; } hit_w = true; }
+            if b.p.z < -HALF_Z + rad { b.p.z = -HALF_Z + rad; if b.v.z < 0.0 { b.v.z *= -rest; } hit_w = true; }
+            if b.p.z >  HALF_Z - rad { b.p.z =  HALF_Z - rad; if b.v.z > 0.0 { b.v.z *= -rest; } hit_w = true; }
+
+            // Rocket-League 45-degree beveled 3D corners: deflects balls & swimmers smoothly back into play!
+            if !in_goal_mouth {
+                let s2 = std::f64::consts::FRAC_1_SQRT_2;
+                // 1) Vertical X-Z corners (all 4 corners of the aquarium)
+                let lim_xz = HALF_X + HALF_Z - BEVEL - rad * 1.414;
+                let sum_xz = b.p.x.abs() + b.p.z.abs();
+                if sum_xz > lim_xz {
+                    let sx = if b.p.x >= 0.0 { 1.0 } else { -1.0 };
+                    let sz = if b.p.z >= 0.0 { 1.0 } else { -1.0 };
+                    let nx = -sx * s2;
+                    let nz = -sz * s2;
+                    let pen = (sum_xz - lim_xz) * s2;
+                    b.p.x += nx * pen;
+                    b.p.z += nz * pen;
+                    let vn = b.v.x * nx + b.v.z * nz;
+                    if vn < 0.0 {
+                        b.v.x -= (1.0 + rest) * vn * nx;
+                        b.v.z -= (1.0 + rest) * vn * nz;
+                    }
+                    hit_w = true;
+                }
+                // 2) Floor/ceiling-to-side-wall Z-Y bevels
+                let yc = b.p.y - TANK_Y * 0.5;
+                let lim_zy = HALF_Z + TANK_Y * 0.5 - BEVEL * 0.80 - rad * 1.414;
+                let sum_zy = b.p.z.abs() + yc.abs();
+                if sum_zy > lim_zy {
+                    let sz = if b.p.z >= 0.0 { 1.0 } else { -1.0 };
+                    let sy = if yc >= 0.0 { 1.0 } else { -1.0 };
+                    let nz = -sz * s2;
+                    let ny = -sy * s2;
+                    let pen = (sum_zy - lim_zy) * s2;
+                    b.p.z += nz * pen;
+                    b.p.y += ny * pen;
+                    let vn = b.v.z * nz + b.v.y * ny;
+                    if vn < 0.0 {
+                        b.v.z -= (1.0 + rest) * vn * nz;
+                        b.v.y -= (1.0 + rest) * vn * ny;
+                    }
+                    hit_w = true;
+                }
+                // 3) Floor/ceiling-to-end-wall X-Y bevels (outside goal mouth)
+                let lim_xy = HALF_X + TANK_Y * 0.5 - BEVEL * 0.72 - rad * 1.414;
+                let sum_xy = b.p.x.abs() + yc.abs();
+                if sum_xy > lim_xy {
+                    let sx = if b.p.x >= 0.0 { 1.0 } else { -1.0 };
+                    let sy = if yc >= 0.0 { 1.0 } else { -1.0 };
+                    let nx = -sx * s2;
+                    let ny = -sy * s2;
+                    let pen = (sum_xy - lim_xy) * s2;
+                    b.p.x += nx * pen;
+                    b.p.y += ny * pen;
+                    let vn = b.v.x * nx + b.v.y * ny;
+                    if vn < 0.0 {
+                        b.v.x -= (1.0 + rest) * vn * nx;
+                        b.v.y -= (1.0 + rest) * vn * ny;
+                    }
+                    hit_w = true;
+                }
+            }
+
             if hit_w && b.owner >= 0 {
                 let oi = b.owner as usize;
                 if oi < self.agents.len() && bi == self.agents[oi].body_start {
@@ -987,6 +1126,16 @@ impl Team3DEnv {
         out[65] = clamp((self.max_t - self.t) / self.max_t, 0.0, 1.0) as f32;
         out[66] = ag.lights[0] as f32;
         out[67] = ag.lights[1] as f32;
+
+        // 68..72: Full 3D side-wall awareness! [tank_z, nearest_wall_prox (0..1), touch_wall, scenario_norm]
+        let dx_w = (HALF_X - head.p.x.abs()).max(0.0);
+        let dy_w = head.p.y.min(TANK_Y - head.p.y).max(0.0);
+        let dz_w = (HALF_Z - head.p.z.abs()).max(0.0);
+        let min_w = dx_w.min(dy_w).min(dz_w);
+        out[68] = clamp((head.p.z * attack_sign) / HALF_Z, -1.0, 1.0) as f32;
+        out[69] = clamp(1.0 - min_w / 110.0, 0.0, 1.0) as f32;
+        out[70] = ag.touch_wall as f32;
+        out[71] = (self.scenario as f32) / 6.0;
     }
 
     pub fn step(&mut self, roster: &[Vec<CPart3D>; N_AGENTS], motor_acts: &[f32; N_AGENTS * MAX_MOTORS_PER], shaping_w: f64) -> ([f32; N_AGENTS], bool) {
@@ -1043,7 +1192,6 @@ impl Team3DEnv {
                     ag.energy = (ag.energy + POD_REFILL).min(MAX_ENERGY);
                     ag.pods_grabbed += 1;
                     pod.cooldown = POD_RESPAWN_T;
-                    // Reward scales strongly with energy need + stays active (min 0.35 floor) even late in league
                     let pod_w = shaping_w.max(0.35);
                     rews[ai] += (pod_w * (0.45 + 2.10 * need)) as f32;
                     break;
@@ -1083,11 +1231,15 @@ impl Team3DEnv {
                 if ag.energy < 15.0 {
                     r -= 0.006; // gentle metabolic exhaustion pressure
                 }
+                // Gentle anti-wall-scraping & corner-jam feedback (teaches clean wall peels!)
+                if ag.touch_wall > 0.5 {
+                    let hspd = hv.len();
+                    r -= if hspd < 38.0 { 0.032 } else { 0.014 };
+                }
                 if ag.touch_ball_imp > 10.0 {
                     let imp_f = ag.touch_ball_imp.min(200.0) / 200.0;
                     let bv_to_g = bv.dot(to_g);
                     let shot_align = if ball_spd > 10.0 { bv_to_g / ball_spd } else { 0.0 };
-                    // Small base contact + strong goal-directed strike / shot-on-goal bonus!
                     r += 0.08 * imp_f;
                     if bv_to_g > 30.0 {
                         r += 0.85 * imp_f * shot_align.max(0.0);
@@ -1120,16 +1272,16 @@ impl Team3DEnv {
             scored_now = true;
         }
 
-        // Golden Goal Sudden-Death Overtime!
-        // If regulation (self.max_t) ends tied, play continues up to +25s; first goal wins immediately!
-        let ot_cap = self.max_t + 25.0;
+        // Solo 1v0 striker drills end immediately on a scored goal for rapid curriculum cycling!
+        let is_solo = self.scenario == SCENARIO_1V0_EASY || self.scenario == SCENARIO_1V0_HARD;
+        let ot_cap = if is_solo { self.max_t } else { self.max_t + 25.0 };
         let in_ot = self.t >= self.max_t;
-        let end_now = (in_ot && self.score_blue != self.score_red)
+        let end_now = (is_solo && scored_now)
+            || (in_ot && self.score_blue != self.score_red)
             || (in_ot && scored_now)
             || (self.t >= ot_cap);
         if end_now {
             self.done = true;
-            // Strict Draws-as-Loss terminal outcome if OT also expires tied!
             let b_win = self.score_blue > self.score_red;
             let r_win = self.score_red > self.score_blue;
             rews[0] += if b_win { 10.0 } else { -10.0 };
@@ -1214,6 +1366,16 @@ pub extern "C" fn t3d_destroy(ptr: *mut VecTeam3D) {
 pub extern "C" fn t3d_set_shaping_weight(ptr: *mut VecTeam3D, w: f32) {
     let v = unsafe { &mut *ptr };
     v.shaping_w = (w as f64).clamp(0.0, 2.0);
+}
+
+#[no_mangle]
+pub extern "C" fn t3d_set_scenario(ptr: *mut VecTeam3D, env_i: i32, scenario: i32) {
+    let v = unsafe { &mut *ptr };
+    if env_i < 0 {
+        for e in &mut v.envs { e.scenario = scenario; }
+    } else if (env_i as usize) < v.envs.len() {
+        v.envs[env_i as usize].scenario = scenario;
+    }
 }
 
 #[no_mangle]

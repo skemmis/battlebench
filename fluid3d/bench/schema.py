@@ -25,7 +25,7 @@ MAX_SPAN_Z = 150.0
 MAX_BRAIN_PARAMS = 250_000
 MAX_BRAIN_MS_B64 = 15.0  # generous CPU ceiling (target <5ms)
 
-TEAM_OBS_DIM = 68
+TEAM_OBS_DIM = 72
 TEAM_ACT_DIM = 6
 
 

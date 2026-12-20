@@ -96,7 +96,7 @@ class ContestantBrain3D(nn.Module):
 
     def __init__(
         self,
-        obs_dim: int = 68,
+        obs_dim: int = 72,
         act_dim: int = 6,
         hidden_dim: int = 128,
         d_model: int = 48,
@@ -111,12 +111,13 @@ class ContestantBrain3D(nn.Module):
         self.n_heads = n_heads
         self.d_head = d_model // n_heads
         self.scale = 1.0 / math.sqrt(self.d_head)
-        self.use_structured_68d = (obs_dim == 68)
+        self.use_structured_68d = (obs_dim >= 68)
 
         if self.use_structured_68d:
             # Semantic entity tokenizers (all project to d_model)
+            # self_enc: 27 canonical + 4 spatial/wall awareness [tank_z, wall_prox, touch_wall, scenario] = 31D
             self.self_enc = nn.Sequential(
-                nn.Linear(27, d_model),
+                nn.Linear(31, d_model),
                 nn.LayerNorm(d_model),
                 nn.SiLU(),
                 nn.Linear(d_model, d_model),
@@ -164,9 +165,9 @@ class ContestantBrain3D(nn.Module):
             self.cross_out_a = nn.Linear(d_model, d_model)
             self.cross_out_v = nn.Linear(d_model, d_model)
 
-            # Energy & Match-Urgency FiLM conditioner (7D -> gamma/beta for Actor & Critic)
+            # Energy, Wall-Proximity & Match-Urgency FiLM conditioner (10D -> gamma/beta for Actor & Critic)
             self.film_net = nn.Sequential(
-                nn.Linear(7, 32),
+                nn.Linear(10, 32),
                 nn.SiLU(),
                 nn.Linear(32, 4 * hidden_dim),
             )
@@ -321,6 +322,12 @@ class ContestantBrain3D(nn.Module):
         pod_need = (1.0 - energy) * pod_active
         pod_on_route = (pod_dir * ball_dir).sum(dim=-1, keepdim=True) * pod_active
 
+        # Optional 4D wall & scenario awareness [tank_z, wall_prox, touch_wall, scenario]
+        if obs.shape[1] >= 72:
+            wall_extra = obs[:, 68:72]
+        else:
+            wall_extra = obs.new_zeros((obs.shape[0], 4))
+
         # Build the 8 semantic entity tokens
         self_feat = torch.cat(
             [
@@ -334,9 +341,10 @@ class ContestantBrain3D(nn.Module):
                 ball_closing,       # 1
                 pod_need,           # 1
                 pod_on_route,       # 1
+                wall_extra,         # 4 (tank_z, wall_prox, touch_wall, scenario)
             ],
             dim=-1,
-        )  # (B, 27)
+        )  # (B, 31)
         tok_self = self.self_enc(self_feat)
 
         ball_feat = torch.cat(
@@ -375,8 +383,8 @@ class ContestantBrain3D(nn.Module):
         )  # (B, 8, d_model)
         tokens = tokens + self.token_type_emb
 
-        # 7D Physiology & Match-Urgency vector for FiLM modulation
-        film_cond = torch.cat([energy, limp, score_time, tank_xy, pod_need], dim=-1)
+        # 10D Physiology, Wall-Proximity & Match-Urgency vector for FiLM modulation
+        film_cond = torch.cat([energy, limp, score_time, tank_xy, pod_need, wall_extra[:, 0:3]], dim=-1)
         return tokens, film_cond
 
     def forward(self, obs: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
