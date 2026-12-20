@@ -1003,12 +1003,12 @@ impl Team3DEnv {
             return (rews, self.done);
         }
 
-        // Apply motor inputs + limp-home torque scaling when energy < 15
+        // Apply motor inputs + sharper limp-home torque floor (0.28) when energy < 15 so boost economy matters!
         for ai in 0..N_AGENTS {
             let ag = &mut self.agents[ai];
             let limp = ag.energy < 15.0;
             if limp { ag.limp_steps += 1; }
-            let tscale = if limp { 0.42 } else { 1.0 };
+            let tscale = if limp { 0.28 } else { 1.0 };
             ag.touch_ball_imp = 0.0;
             ag.touch_wall = 0.0;
             let base = ai * MAX_MOTORS_PER;
@@ -1028,7 +1028,7 @@ impl Team3DEnv {
         }
         self.steps += 1;
 
-        // Update 3D Nutrient Boost Pods & pickups!
+        // Update 3D Nutrient Boost Pods & pickups (stronger low-energy reward to cure Exhausted-Shark Paradox!)
         let dt_dec = (DECIDE_EVERY as f64) / HZ;
         for pod in &mut self.pods {
             if pod.cooldown > 0.0 {
@@ -1043,7 +1043,9 @@ impl Team3DEnv {
                     ag.energy = (ag.energy + POD_REFILL).min(MAX_ENERGY);
                     ag.pods_grabbed += 1;
                     pod.cooldown = POD_RESPAWN_T;
-                    rews[ai] += (shaping_w * (0.25 + 0.75 * need)) as f32;
+                    // Reward scales strongly with energy need + stays active (min 0.35 floor) even late in league
+                    let pod_w = shaping_w.max(0.35);
+                    rews[ai] += (pod_w * (0.45 + 2.10 * need)) as f32;
                     break;
                 }
             }
@@ -1078,6 +1080,9 @@ impl Team3DEnv {
                 r += 0.025 * (ball_dx * attack_sign);
                 r += 0.008 * app_prog;
                 r += 0.004 * clamp(v_to_b / 130.0, 0.0, 1.5) * nose_to_b.max(0.0);
+                if ag.energy < 15.0 {
+                    r -= 0.006; // gentle metabolic exhaustion pressure
+                }
                 if ag.touch_ball_imp > 10.0 {
                     let imp_f = ag.touch_ball_imp.min(200.0) / 200.0;
                     let bv_to_g = bv.dot(to_g);
@@ -1098,23 +1103,33 @@ impl Team3DEnv {
         }
 
         // Goal check (+X Red goal -> Blue scores; -X Blue goal -> Red scores)
+        let mut scored_now = false;
         if bp.x > HALF_X + 6.0 {
             self.score_blue += 1;
             self.last_scorer_team = 0;
             self.goal_pause = 1.25;
             rews[0] += 15.0; rews[1] += 15.0;
             rews[2] -= 15.0; rews[3] -= 15.0;
+            scored_now = true;
         } else if bp.x < -HALF_X - 6.0 {
             self.score_red += 1;
             self.last_scorer_team = 1;
             self.goal_pause = 1.25;
             rews[2] += 15.0; rews[3] += 15.0;
             rews[0] -= 15.0; rews[1] -= 15.0;
+            scored_now = true;
         }
 
-        if self.t >= self.max_t {
+        // Golden Goal Sudden-Death Overtime!
+        // If regulation (self.max_t) ends tied, play continues up to +25s; first goal wins immediately!
+        let ot_cap = self.max_t + 25.0;
+        let in_ot = self.t >= self.max_t;
+        let end_now = (in_ot && self.score_blue != self.score_red)
+            || (in_ot && scored_now)
+            || (self.t >= ot_cap);
+        if end_now {
             self.done = true;
-            // Strict V4 Draws-as-Loss terminal outcome!
+            // Strict Draws-as-Loss terminal outcome if OT also expires tied!
             let b_win = self.score_blue > self.score_red;
             let r_win = self.score_red > self.score_blue;
             rews[0] += if b_win { 10.0 } else { -10.0 };

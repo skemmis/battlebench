@@ -191,7 +191,7 @@ def evaluate_vs_bot(
     touch_cd = np.zeros(n_matches, dtype=np.int32)
     shot_cd = np.zeros(n_matches, dtype=np.int32)
 
-    for _ in range(int(max_t * 20) + 80):
+    for _ in range(int((max_t + 26.0) * 20) + 80):
         cmds, lights = scripted_2v2_3d_cmds(obs, turn_mem)
         b_obs = obs[:, 0:2, :].reshape(-1, TEAM_OBS_DIM)
         _, act_t, _, _ = sample_policy(model, torch.from_numpy(b_obs).to(device), deterministic=True)
@@ -272,7 +272,7 @@ def record_trained_match(
     turn_mem = np.zeros((1, N_AGENTS), dtype=np.float32)
     frames = []
 
-    for _ in range(int(max_t * 20) + 120):
+    for _ in range(int((max_t + 26.0) * 20) + 120):
         frames.append([round(float(x), 2) for x in env.render_state(0)])
         cmds, lights = scripted_2v2_3d_cmds(obs, turn_mem)
         b_obs = obs[:, 0:2, :].reshape(-1, TEAM_OBS_DIM)

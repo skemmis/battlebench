@@ -27,18 +27,18 @@
   },
   "manta3d": {
     "cert": {
-      "sprint_px_s": 106.1,
-      "left_yaw_rad_s": 0.86,
-      "right_yaw_rad_s": 0.23,
-      "climb_px_s": 76.3,
-      "dive_px_s": 70.8,
-      "efficiency_px_per_E": 1.365,
-      "gates_passed": 4,
+      "sprint_px_s": 112.3,
+      "left_yaw_rad_s": 1.97,
+      "right_yaw_rad_s": 1.04,
+      "climb_px_s": 78.3,
+      "dive_px_s": 69.5,
+      "efficiency_px_per_E": 1.213,
+      "gates_passed": 5,
       "gates_total": 5,
       "gates": {
         "sprint": true,
         "left_yaw": true,
-        "right_yaw": false,
+        "right_yaw": true,
         "climb": true,
         "dive": true
       }
@@ -79,19 +79,19 @@
   },
   "plesio3d": {
     "cert": {
-      "sprint_px_s": 107.0,
-      "left_yaw_rad_s": 0.33,
-      "right_yaw_rad_s": -0.17,
-      "climb_px_s": 21.9,
-      "dive_px_s": 40.8,
-      "efficiency_px_per_E": 1.264,
-      "gates_passed": 2,
+      "sprint_px_s": 120.8,
+      "left_yaw_rad_s": 1.14,
+      "right_yaw_rad_s": 0.63,
+      "climb_px_s": 85.0,
+      "dive_px_s": 93.9,
+      "efficiency_px_per_E": 1.162,
+      "gates_passed": 4,
       "gates_total": 5,
       "gates": {
         "sprint": true,
-        "left_yaw": false,
+        "left_yaw": true,
         "right_yaw": false,
-        "climb": false,
+        "climb": true,
         "dive": true
       }
     },
