@@ -90,6 +90,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
   .cover-card.deep-ocean { background: linear-gradient(155deg, #061120 0%, #0b2d4d 50%, #0369a1 100%); }
   .cover-card.bioluminescent { background: linear-gradient(155deg, #061120 0%, #0d2b3e 45%, #0f766e 100%); }
   .cover-card.abyssal-gold { background: linear-gradient(155deg, #090d1a 0%, #172554 46%, #854d0e 100%); }
+  .cover-card.imperial-cyan { background: linear-gradient(155deg, #04101f 0%, #0c3558 45%, #0e7490 85%, #155e75 100%); }
   .cover-art { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0.44; pointer-events: none; }
   .cover-content { position: relative; z-index: 2; padding: 26px 24px; display: flex; flex-direction: column; justify-content: space-between; min-height: 525px; }
   .cover-kicker {
@@ -505,15 +506,78 @@ function svgFig4Paradox() {
   return `<div class="figure-box">${s}<div class="figure-caption"><strong>Fig. 4 | The Exhausted-Shark Paradox.</strong> Across 24 completely unseen matches, Blue outscores the upgraded role-splitting opponent 7–1 with 2.5× the shot volume—while ignoring 87% of floating nutrient pods (0.38 vs 2.96/match) and playing 44.6% of the match in torque-limited limp mode.</div></div>`;
 }
 
+function svgFig5Championship() {
+  const p4 = DATA.papers.find(p => p.id === "BB3D-R4-001");
+  if (!p4 || !p4.tournament) return "";
+  const st = p4.tournament.standings;
+  const cols = ["#0e7490", "#0284c7", "#2563eb", "#64748b", "#94a3b8"];
+  let s = `<svg viewBox="0 0 720 265" style="width:100%;max-width:720px;height:auto;display:block;margin:0 auto;">
+    <text x="360" y="20" text-anchor="middle" font-family="Georgia,serif" font-size="13.5" font-weight="700" fill="#0f172a">All-Species Championship Standings (240 Unseen Matches · Golden Goal OT)</text>`;
+  st.forEach((r, i) => {
+    const y = 44 + i * 42;
+    const eloW = Math.max(20, ((r.elo - 1300) / 460) * 265);
+    const wrW = (r.strict_win_pct / 100) * 145;
+    s += `<text x="190" y="${y+16}" text-anchor="end" font-family="sans-serif" font-size="11.5" font-weight="${i===0?'800':'600'}" fill="${i===0?'#0e7490':'#1e293b'}">#${i+1} ${r.label}</text>
+      <rect x="200" y="${y+3}" width="${eloW.toFixed(1)}" height="18" rx="3" fill="${cols[i]}"/>
+      <text x="${(206+eloW).toFixed(1)}" y="${y+16}" font-family="monospace" font-size="10.5" font-weight="700" fill="${cols[i]}">${r.elo.toFixed(1)} Elo</text>
+      <rect x="525" y="${y+3}" width="${wrW.toFixed(1)}" height="18" rx="3" fill="#10b981" opacity="${i===0?1:0.75}"/>
+      <text x="${(531+wrW).toFixed(1)}" y="${y+16}" font-family="monospace" font-size="10" font-weight="700" fill="#065f46">${r.strict_win_pct}% (${r.goals_for}-${r.goals_against})</text>`;
+  });
+  s += `<text x="330" y="254" text-anchor="middle" font-family="sans-serif" font-size="10.5" fill="#475569">Championship Elo Rating (Baseline = 1500)</text>
+        <text x="600" y="254" text-anchor="middle" font-family="sans-serif" font-size="10.5" fill="#065f46">Strict Win % &amp; Goals (F–A)</text></svg>`;
+  return `<div class="figure-box">${s}<div class="figure-caption"><strong>Fig. 5 | All-Species Championship Elo &amp; Scoring Dominance.</strong> Across 96 unseen matches per entrant (balanced Blue/Red sides), every trained squad defeated the role-splitting scripted reference. FalcoRay 3D swept the field at 1720.9 Elo (+196 over #2 Apex Hybrid) with 109 goals for and only 6 against.</div></div>`;
+}
+
+function svgFig6Coevolution() {
+  const p4 = DATA.papers.find(p => p.id === "BB3D-R4-001");
+  if (!p4 || !p4.coevolution) return "";
+  const cfg = [
+    ["falcoray_3d", "#0e7490", "FalcoRay 3D (172k)"],
+    ["apex_hybrid", "#d97706", "Apex Hybrid (Mako+Falco)"],
+    ["mako_dolphin", "#0284c7", "Mako3D + Dolphin3D"],
+    ["manta_plesio", "#9333ea", "Manta3D + Plesio3D"]
+  ];
+  const X = i => 58 + (i / 8) * 280;
+  const X2 = i => 420 + (i / 8) * 280;
+  const Yw = w => 205 - (w / 90) * 160;
+  const Ys = sh => 205 - (sh / 10.5) * 160;
+  let s = `<svg viewBox="0 0 725 268" style="width:100%;max-width:725px;height:auto;display:block;margin:0 auto;">
+    <rect x="58" y="40" width="280" height="165" fill="#faf9f6" stroke="#cbd5e1"/>
+    <rect x="420" y="40" width="280" height="165" fill="#faf9f6" stroke="#cbd5e1"/>`;
+  [0, 25, 50, 75].forEach(v => {
+    s += `<line x1="58" y1="${Yw(v)}" x2="338" y2="${Yw(v)}" stroke="#e2e8f0" stroke-dasharray="2 3"/><text x="52" y="${Yw(v)+3}" text-anchor="end" font-family="monospace" font-size="9.5" fill="#475569">${v}%</text>`;
+  });
+  [0, 3, 6, 9].forEach(v => {
+    s += `<line x1="420" y1="${Ys(v)}" x2="700" y2="${Ys(v)}" stroke="#e2e8f0" stroke-dasharray="2 3"/><text x="414" y="${Ys(v)+3}" text-anchor="end" font-family="monospace" font-size="9.5" fill="#475569">${v}</text>`;
+  });
+  cfg.forEach(([sid, col]) => {
+    const pts = (p4.coevolution[sid] || {}).pts || [];
+    if (!pts.length) return;
+    const p1 = pts.map((d, i) => (i===0?"M":"L")+` ${X(i).toFixed(1)} ${Yw(d.wr).toFixed(1)}`).join(" ");
+    const p2 = pts.map((d, i) => (i===0?"M":"L")+` ${X2(i).toFixed(1)} ${Ys(d.sht).toFixed(1)}`).join(" ");
+    s += `<path d="${p1}" fill="none" stroke="${col}" stroke-width="${sid==='falcoray_3d'?2.8:1.8}"/>
+          <path d="${p2}" fill="none" stroke="${col}" stroke-width="${sid==='falcoray_3d'?2.8:1.8}"/>`;
+  });
+  s += `<text x="198" y="24" text-anchor="middle" font-family="Georgia,serif" font-size="12.5" font-weight="700" fill="#0f172a">A. Strict Win Rate vs. Bot (Warmup → R8)</text>
+        <text x="560" y="24" text-anchor="middle" font-family="Georgia,serif" font-size="12.5" font-weight="700" fill="#0f172a">B. Shots on Goal / Match (Warmup → R8)</text>
+        <text x="198" y="226" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#475569">Co-Evolution Stage (Warmup, R1 … R8)</text>
+        <text x="560" y="226" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#475569">Co-Evolution Stage (Warmup, R1 … R8)</text>
+        <g font-family="sans-serif" font-size="10">
+          ${cfg.map(([_, col, lbl], i) => `<rect x="${48 + i*170}" y="244" width="10" height="10" fill="${col}"/><text x="${62 + i*170}" y="253" fill="${col}" font-weight="${i===0?'700':'500'}">${lbl}</text>`).join("")}
+        </g></svg>`;
+  return `<div class="figure-box">${s}<div class="figure-caption"><strong>Fig. 6 | 4-Squad Co-Evolution Trajectories Across 8 League Rounds.</strong> While all four squads improve against the role-splitting anchor, FalcoRay 3D's 172k Entity-Attention brain separates sharply after Round 1, climbing to 81.2% strict wins (13W–3D–0L, 24–0 goals) and 9.50 shots/match by Round 8.</div></div>`;
+}
+
 function paperFiguresHtml(pid) {
   if (pid === "BB3D-R1-001") return svgFig1Pareto();
   if (pid === "BB3D-R2-002") return svgFig2Agility() + svgFig1Pareto();
   if (pid === "BB3D-R3-001") return svgFig3LearningCurve() + svgFig4Paradox();
+  if (pid === "BB3D-R4-001") return svgFig5Championship() + svgFig6Coevolution();
   return "";
 }
 
 function coverSvg(theme) {
-  const map = { "deep-ocean":["#38bdf8","#7dd3fc"], "bioluminescent":["#2dd4bf","#a7f3d0"], "abyssal-gold":["#facc15","#fde68a"] };
+  const map = { "deep-ocean":["#38bdf8","#7dd3fc"], "bioluminescent":["#2dd4bf","#a7f3d0"], "abyssal-gold":["#facc15","#fde68a"], "imperial-cyan":["#22d3ee","#a5f3fc"] };
   const [s1, s2] = map[theme] || map["deep-ocean"];
   return `<svg class="cover-art" viewBox="0 0 360 525" preserveAspectRatio="xMidYMid slice">
     <defs><radialGradient id="g-${theme}" cx="72%" cy="34%" r="65%">
@@ -673,7 +737,7 @@ function renderReader() {
 
 function renderAtlas() {
   document.getElementById("atlas-content").innerHTML =
-    svgFig3LearningCurve() + svgFig4Paradox() + svgFig1Pareto() + svgFig2Agility();
+    svgFig5Championship() + svgFig6Coevolution() + svgFig3LearningCurve() + svgFig4Paradox() + svgFig1Pareto() + svgFig2Agility();
 }
 
 function renderGraph() {
@@ -681,16 +745,16 @@ function renderGraph() {
   const edges = DATA.report.citation_edges;
   const rounds = [...new Set(papers.map(p => p.round))].sort((a,b)=>a-b);
   const pos = {};
-  const colW = 300, rowH = 165, padX = 45, padY = 65;
+  const colW = 285, rowH = 165, padX = 40, padY = 65;
 
   rounds.forEach((r, ci) => {
     const rp = papers.filter(p => p.round === r);
     rp.forEach((p, ri) => {
-      pos[p.id] = { x: padX + ci * colW + 115, y: padY + ri * rowH + 45 };
+      pos[p.id] = { x: padX + ci * colW + 110, y: padY + ri * rowH + 45 };
     });
   });
 
-  const W = Math.max(940, padX * 2 + rounds.length * colW);
+  const W = Math.max(1180, padX * 2 + rounds.length * colW);
   const H = 390;
 
   let svg = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:${W}px;height:auto;background:#fcfbf8;border:1px solid var(--border);border-radius:6px;">

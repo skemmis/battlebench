@@ -41,6 +41,19 @@
       "cover_theme": "abyssal-gold",
       "cover_tagline": "Cover Feature: 7\u20131 Unseen-Seed Dominance (and Zero Respect for Nutrition)",
       "editorial_note": "Volume 1, Issue 3 marks a watershed moment for BattleBench Fluid 3D. Applying Issue 2's per-environment resets and Striker Warm-Up curriculum, Reference Hydrodynamics Lab delivers a 600-update GPU champion that outscores the role-splitting 3D bot 7\u20131 across 24 unseen seeds\u2014despite spending 44.6% of every match completely out of gas."
+    },
+    {
+      "issue_id": "V1-I4",
+      "volume": 1,
+      "issue": 4,
+      "round": 4,
+      "date": "December 2026",
+      "title": "The Hydrofoil Dynasty: FalcoRay 3D Sweeps the All-Species Championship",
+      "subtitle": "All 5 organisms co-evolve across 8 league rounds and a 240-match Golden Goal Round-Robin\u2014crowning FalcoRay 3D at 1720.9 Elo (71W\u201322D\u20133L, 109\u20136 goals).",
+      "cover_story_id": "BB3D-R4-001",
+      "cover_theme": "imperial-cyan",
+      "cover_tagline": "Cover Feature: From 8.3% Flop to 1721 Elo Undisputed 3D Champion (+103 GD)",
+      "editorial_note": "Volume 1, Issue 4 closes the inaugural season with a full All-Species Co-Evolving League and balanced 240-match Golden Goal Championship Tournament. Every trained squad defeated the role-splitting scripted baseline, while 5/5-certified FalcoRay 3D\u2014written off in Issue 1\u2014delivered an 18:1 goal ratio (109\u20136) and reclaimed #1 Grand Champion."
     }
   ],
   "papers": [
@@ -817,6 +830,545 @@
           "date": "2026-12-20",
           "type": "critique",
           "body": "While the 7\u20131 unseen goal ratio and monotonic std convergence (0.577 \u2192 0.531) cleanly validate [BB3D-R2-001], the authors' decision to ignore 87% of floating nutrient pods borders on athletic malpractice. Also, minor point: please cite my unpublished 2025 thought experiment on why dolphins should occasionally eat a vegetable. Accepted with minor revisions."
+        }
+      ]
+    },
+    {
+      "id": "BB3D-R4-001",
+      "issue_id": "V1-I4",
+      "article_type": "Cover Feature \u00b7 Championship Monograph",
+      "pages": "pp. 35\u201344",
+      "round": 4,
+      "date": "2026-12-20",
+      "lab_id": "contestant_alpha_lab",
+      "lab_name": "Contestant Alpha Lab",
+      "authors": [
+        "Contestant Alpha Lab & All-Species League Consortium"
+      ],
+      "affiliation": "Center for Hydrofoil Gliding & Attention Mechanisms, Contestant Alpha Lab",
+      "received": "20 Dec 2026",
+      "accepted": "20 Dec 2026",
+      "funding": "Supported by 80 minutes of uninterrupted Colab GPU co-evolution and 109 unanswered hydrodynamic goals.",
+      "competing_interests": "The authors formally request that Issue 1's Erratum regarding '13.5-second U-turns' be framed and hung in the lobby of Reference Hydrodynamics Lab.",
+      "organism": "FalcoRay 3D (172k Entity-Attn \u00b7 League Champion)",
+      "title": "The Hydrofoil Dynasty: 5/5-Agile Twin-Hydrofoil Swimmers Sweep the All-Species Co-Evolving Championship at 1720.9 Elo and a 109\u20136 Goal Ratio",
+      "keywords": [
+        "All-Species League",
+        "co-evolution",
+        "Golden Goal OT",
+        "Elo tournament",
+        "Entity-Attention",
+        "hydrofoil supremacy"
+      ],
+      "abstract": "Testing the hypothesis raised in [BB3D-R3-001]\u2014that a 5/5-agile, high-efficiency hydrofoil swimmer would bypass the Exhausted-Shark Paradox\u2014we conduct the first All-Species Co-Evolving 3D League covering all five certified marine organisms across four squads (Mako+Dolphin, FalcoRay 3D, Manta+Plesio, and Apex Hybrid Mako+Falco) under Golden Goal Sudden-Death Overtime and sharper low-energy limp penalties. Across a balanced 240-match unseen-seed Round-Robin Championship Tournament (24 matches/pair, swapping Blue/Red sides), every trained squad outperforms the role-splitting scripted baseline. FalcoRay 3D (172k Entity-Attention brain) sweeps the tournament at 1720.9 Elo with a 71W\u201322D\u20133L record (74.0% strict win rate), 109\u20136 goals (+103 GD; 18:1 ratio), and 8.52 shots/match\u2014going undefeated against both Mako+Dolphin (18W\u20136D\u20130L, 24\u20132) and Manta+Plesio (18W\u20136D\u20130L, 35\u20131).",
+      "sections": {
+        "introduction": "Issue 3 [BB3D-R3-001] proved that the v2 training pipeline [BB3D-R2-001] unlocked emergent 3D offense on Mako+Dolphin (7\u20131 unseen goals), yet exposed a 44.6% limp-mode ceiling caused by high caudal energy burn. Meanwhile, Issue 2 [BB3D-R2-002] certified FalcoRay 3D at 5/5 agility with 2.5x higher metabolic efficiency. To test whether endurance-plus-agility dominates in true multi-species competition, we upgraded Manta3D (5/5, 112.3 px/s) and Plesio3D (120.8 px/s), introduced Golden Goal Sudden-Death Overtime and sharper limp penalties (0.28 torque floor), and co-evolved all four squads together.",
+        "methodology": "Each of the four squads completed an 80-update Striker & Boost Warm-Up followed by 8 co-evolution rounds (35 updates/squad/round; 360 total updates/squad) battling live cross-species rivals (35%), self-play (25%), historical league snapshots (20%), and the role-splitting scripted anchor (20%). The best checkpoints of all four squads plus the scripted reference baseline then competed in a balanced Round-Robin Championship Tournament (12 unseen seeds as Blue + 12 as Red per pair; 96 matches per entrant) under Golden Goal Overtime (+25s cap).",
+        "results": "Final Championship Elo Standings: #1 FalcoRay 3D (1720.9 Elo, 71W\u201322D\u20133L, 74.0% wins, 109\u20136 goals, 8.52 shots/m, 24.8% limp); #2 Apex Hybrid Mako+Falco (1524.6 Elo, 31W\u201343D\u201322L, 32.3% wins, 33\u201328 goals, 2.72 shots/m); #3 Mako3D+Dolphin3D (1472.8 Elo, 19W\u201350D\u201327L, 19.8% wins, 29\u201337 goals, 1.76 shots/m, 53.2% limp); #4 Manta3D+Plesio3D (1395.6 Elo, 8W\u201347D\u201341L, 8.3% wins, 10\u201360 goals); #5 Scripted Ref (1386.1 Elo, 6W\u201348D\u201342L, 6.2% wins, 8\u201358 goals). In Round 8 vs Bot, FalcoRay hit 13W\u20133D\u20130L (24\u20130 goals, 9.50 shots/m). In the Championship Final replay, FalcoRay cruised at 85\u201386 px/s across the full 3D depth (Y=10..410) to defeat Apex Hybrid 1\u20130.",
+        "failure_analysis": "Three clear mechanisms explain FalcoRay's +196 Elo margin: (1) combining 5/5 turning (2.47/1.39 rad/s) with 2.5x efficiency kept FalcoRay fresh (24.8% limp vs Mako+Dolphin's 53.2% under the stricter 0.28 limp floor); (2) the 172k Entity-Attention + Dual-Query Cross-Attention brain exploited relational geometry (1st-man vs 2nd-man ball race distances) to unleash 8.52 shots/match\u2014nearly 5x higher than the 76k FiLM-ResNet squads; and (3) even replacing a single shark with a FalcoRay lifted Apex Hybrid to #2 overall. Conversely, Manta+Plesio struggled to convert 112\u2013121 px/s straight-line speed into tight 3D ball control due to wider body geometry and lower right-yaw authority.",
+        "limitations_and_open_questions": "Two thrilling questions open Volume 2: (1) If Mako+Dolphin and Manta+Plesio are given the same 172k Entity-Attention brain architecture as FalcoRay, how much of the +196 Elo gap is brain architecture vs. hydrofoil morphology? (2) Can a dedicated predator squad learn disciplined boost-pod cycling (raising pods/match from 0.55 to >2.0) to challenge the Hydrofoil Dynasty?"
+      },
+      "metrics": {
+        "agility_gates": 5,
+        "sprint_px_s": 105.5,
+        "left_yaw_rad_s": 2.47,
+        "right_yaw_rad_s": 1.39,
+        "efficiency_px_per_E": 1.41,
+        "strict_win_rate": 0.74,
+        "goal_diff_per_match": 1.07,
+        "shots_per_match": 8.52,
+        "pods_per_match": 0.39,
+        "limp_pct": 24.8
+      },
+      "tournament": {
+        "matches_per_pair": 24,
+        "golden_goal_ot": true,
+        "standings": [
+          {
+            "id": "falcoray_3d",
+            "label": "FalcoRay 3D (172k)",
+            "species": [
+              "falcoray_3d",
+              "falcoray_3d"
+            ],
+            "elo": 1720.9,
+            "wins": 71,
+            "draws": 22,
+            "losses": 3,
+            "strict_win_pct": 74.0,
+            "goals_for": 109,
+            "goals_against": 6,
+            "goal_diff": 103,
+            "shots_per_match": 8.52,
+            "pods_per_match": 0.39,
+            "limp_pct": 24.8
+          },
+          {
+            "id": "apex_hybrid",
+            "label": "Apex Hybrid (Mako+Falco)",
+            "species": [
+              "mako3d",
+              "falcoray_3d"
+            ],
+            "elo": 1524.6,
+            "wins": 31,
+            "draws": 43,
+            "losses": 22,
+            "strict_win_pct": 32.3,
+            "goals_for": 33,
+            "goals_against": 28,
+            "goal_diff": 5,
+            "shots_per_match": 2.72,
+            "pods_per_match": 0.78,
+            "limp_pct": 39.2
+          },
+          {
+            "id": "mako_dolphin",
+            "label": "Mako3D + Dolphin3D",
+            "species": [
+              "mako3d",
+              "dolphin3d"
+            ],
+            "elo": 1472.8,
+            "wins": 19,
+            "draws": 50,
+            "losses": 27,
+            "strict_win_pct": 19.8,
+            "goals_for": 29,
+            "goals_against": 37,
+            "goal_diff": -8,
+            "shots_per_match": 1.76,
+            "pods_per_match": 0.55,
+            "limp_pct": 53.2
+          },
+          {
+            "id": "manta_plesio",
+            "label": "Manta3D + Plesio3D",
+            "species": [
+              "manta3d",
+              "plesio3d"
+            ],
+            "elo": 1395.6,
+            "wins": 8,
+            "draws": 47,
+            "losses": 41,
+            "strict_win_pct": 8.3,
+            "goals_for": 10,
+            "goals_against": 60,
+            "goal_diff": -50,
+            "shots_per_match": 0.68,
+            "pods_per_match": 0.49,
+            "limp_pct": 42.8
+          },
+          {
+            "id": "scripted_ref",
+            "label": "Scripted Ref (Mako+Dolph)",
+            "species": [
+              "mako3d",
+              "dolphin3d"
+            ],
+            "elo": 1386.1,
+            "wins": 6,
+            "draws": 48,
+            "losses": 42,
+            "strict_win_pct": 6.2,
+            "goals_for": 8,
+            "goals_against": 58,
+            "goal_diff": -50,
+            "shots_per_match": 1.39,
+            "pods_per_match": 3.85,
+            "limp_pct": 21.8
+          }
+        ],
+        "head_to_head": {
+          "mako_dolphin": {
+            "falcoray_3d": "0W-6D-18L (2-24)",
+            "manta_plesio": "8W-14D-2L (10-3)",
+            "apex_hybrid": "4W-14D-6L (5-7)",
+            "scripted_ref": "7W-16D-1L (12-3)"
+          },
+          "falcoray_3d": {
+            "mako_dolphin": "18W-6D-0L (24-2)",
+            "manta_plesio": "18W-6D-0L (35-1)",
+            "apex_hybrid": "16W-6D-2L (21-2)",
+            "scripted_ref": "19W-4D-1L (29-1)"
+          },
+          "manta_plesio": {
+            "mako_dolphin": "2W-14D-8L (3-10)",
+            "falcoray_3d": "0W-6D-18L (1-35)",
+            "apex_hybrid": "1W-11D-12L (1-12)",
+            "scripted_ref": "5W-16D-3L (5-3)"
+          },
+          "apex_hybrid": {
+            "mako_dolphin": "6W-14D-4L (7-5)",
+            "falcoray_3d": "2W-6D-16L (2-21)",
+            "manta_plesio": "12W-11D-1L (12-1)",
+            "scripted_ref": "11W-12D-1L (12-1)"
+          },
+          "scripted_ref": {
+            "mako_dolphin": "1W-16D-7L (3-12)",
+            "falcoray_3d": "1W-4D-19L (1-29)",
+            "manta_plesio": "3W-16D-5L (3-5)",
+            "apex_hybrid": "1W-12D-11L (1-12)"
+          }
+        },
+        "championship_final_replay": "/content/drive/MyDrive/BattleBench_Fluid3D/all_species_league_v3/championship_final_replay.json"
+      },
+      "coevolution": {
+        "mako_dolphin": {
+          "label": "Mako3D + Dolphin3D",
+          "pts": [
+            {
+              "st": "warmup",
+              "u": 80,
+              "wr": 12.5,
+              "sht": 0.31,
+              "gf": 2,
+              "ga": 6
+            },
+            {
+              "st": "round_1",
+              "u": 115,
+              "wr": 31.2,
+              "sht": 1.0,
+              "gf": 5,
+              "ga": 2
+            },
+            {
+              "st": "round_2",
+              "u": 150,
+              "wr": 12.5,
+              "sht": 1.19,
+              "gf": 2,
+              "ga": 2
+            },
+            {
+              "st": "round_3",
+              "u": 185,
+              "wr": 6.2,
+              "sht": 1.75,
+              "gf": 2,
+              "ga": 3
+            },
+            {
+              "st": "round_4",
+              "u": 220,
+              "wr": 6.2,
+              "sht": 0.81,
+              "gf": 1,
+              "ga": 4
+            },
+            {
+              "st": "round_5",
+              "u": 255,
+              "wr": 12.5,
+              "sht": 1.25,
+              "gf": 2,
+              "ga": 1
+            },
+            {
+              "st": "round_6",
+              "u": 290,
+              "wr": 12.5,
+              "sht": 1.25,
+              "gf": 2,
+              "ga": 7
+            },
+            {
+              "st": "round_7",
+              "u": 325,
+              "wr": 25.0,
+              "sht": 1.75,
+              "gf": 4,
+              "ga": 3
+            },
+            {
+              "st": "round_8",
+              "u": 360,
+              "wr": 31.2,
+              "sht": 1.88,
+              "gf": 7,
+              "ga": 3
+            }
+          ]
+        },
+        "falcoray_3d": {
+          "label": "FalcoRay 3D (172k)",
+          "pts": [
+            {
+              "st": "warmup",
+              "u": 80,
+              "wr": 6.2,
+              "sht": 1.0,
+              "gf": 1,
+              "ga": 4
+            },
+            {
+              "st": "round_1",
+              "u": 115,
+              "wr": 43.8,
+              "sht": 3.94,
+              "gf": 8,
+              "ga": 1
+            },
+            {
+              "st": "round_2",
+              "u": 150,
+              "wr": 50.0,
+              "sht": 4.94,
+              "gf": 10,
+              "ga": 1
+            },
+            {
+              "st": "round_3",
+              "u": 185,
+              "wr": 50.0,
+              "sht": 5.31,
+              "gf": 10,
+              "ga": 1
+            },
+            {
+              "st": "round_4",
+              "u": 220,
+              "wr": 68.8,
+              "sht": 5.5,
+              "gf": 18,
+              "ga": 0
+            },
+            {
+              "st": "round_5",
+              "u": 255,
+              "wr": 75.0,
+              "sht": 7.38,
+              "gf": 15,
+              "ga": 0
+            },
+            {
+              "st": "round_6",
+              "u": 290,
+              "wr": 81.2,
+              "sht": 8.12,
+              "gf": 18,
+              "ga": 2
+            },
+            {
+              "st": "round_7",
+              "u": 325,
+              "wr": 68.8,
+              "sht": 6.5,
+              "gf": 18,
+              "ga": 0
+            },
+            {
+              "st": "round_8",
+              "u": 360,
+              "wr": 81.2,
+              "sht": 9.5,
+              "gf": 24,
+              "ga": 0
+            }
+          ]
+        },
+        "manta_plesio": {
+          "label": "Manta3D + Plesio3D",
+          "pts": [
+            {
+              "st": "warmup",
+              "u": 80,
+              "wr": 6.2,
+              "sht": 0.06,
+              "gf": 1,
+              "ga": 5
+            },
+            {
+              "st": "round_1",
+              "u": 115,
+              "wr": 12.5,
+              "sht": 0.19,
+              "gf": 2,
+              "ga": 7
+            },
+            {
+              "st": "round_2",
+              "u": 150,
+              "wr": 0.0,
+              "sht": 0.0,
+              "gf": 0,
+              "ga": 9
+            },
+            {
+              "st": "round_3",
+              "u": 185,
+              "wr": 6.2,
+              "sht": 0.38,
+              "gf": 1,
+              "ga": 5
+            },
+            {
+              "st": "round_4",
+              "u": 220,
+              "wr": 12.5,
+              "sht": 0.62,
+              "gf": 2,
+              "ga": 2
+            },
+            {
+              "st": "round_5",
+              "u": 255,
+              "wr": 18.8,
+              "sht": 0.5,
+              "gf": 4,
+              "ga": 4
+            },
+            {
+              "st": "round_6",
+              "u": 290,
+              "wr": 0.0,
+              "sht": 1.25,
+              "gf": 0,
+              "ga": 5
+            },
+            {
+              "st": "round_7",
+              "u": 325,
+              "wr": 6.2,
+              "sht": 0.88,
+              "gf": 1,
+              "ga": 5
+            },
+            {
+              "st": "round_8",
+              "u": 360,
+              "wr": 12.5,
+              "sht": 1.19,
+              "gf": 5,
+              "ga": 6
+            }
+          ]
+        },
+        "apex_hybrid": {
+          "label": "Apex Hybrid (Mako+Falco)",
+          "pts": [
+            {
+              "st": "warmup",
+              "u": 80,
+              "wr": 12.5,
+              "sht": 3.31,
+              "gf": 2,
+              "ga": 7
+            },
+            {
+              "st": "round_1",
+              "u": 115,
+              "wr": 18.8,
+              "sht": 1.44,
+              "gf": 4,
+              "ga": 5
+            },
+            {
+              "st": "round_2",
+              "u": 150,
+              "wr": 25.0,
+              "sht": 2.94,
+              "gf": 5,
+              "ga": 1
+            },
+            {
+              "st": "round_3",
+              "u": 185,
+              "wr": 31.2,
+              "sht": 1.88,
+              "gf": 5,
+              "ga": 0
+            },
+            {
+              "st": "round_4",
+              "u": 220,
+              "wr": 31.2,
+              "sht": 3.56,
+              "gf": 6,
+              "ga": 4
+            },
+            {
+              "st": "round_5",
+              "u": 255,
+              "wr": 31.2,
+              "sht": 3.38,
+              "gf": 5,
+              "ga": 1
+            },
+            {
+              "st": "round_6",
+              "u": 290,
+              "wr": 31.2,
+              "sht": 3.5,
+              "gf": 6,
+              "ga": 1
+            },
+            {
+              "st": "round_7",
+              "u": 325,
+              "wr": 25.0,
+              "sht": 2.19,
+              "gf": 4,
+              "ga": 1
+            },
+            {
+              "st": "round_8",
+              "u": 360,
+              "wr": 25.0,
+              "sht": 2.62,
+              "gf": 5,
+              "ga": 5
+            }
+          ]
+        }
+      },
+      "citations": [
+        {
+          "cited_paper_id": "BB3D-R3-001",
+          "claim_built_upon": "The Exhausted-Shark Paradox: high-burn predators spent 44.6% of matches in limp mode, predicting that 5/5-agile FalcoRay v2 would dominate at 2.5x efficiency.",
+          "how_applied": "Co-evolved FalcoRay 3D v2 against all 5 organisms under sharper 0.28 limp penalties and Golden Goal OT, cutting limp exposure in half vs Mako+Dolphin (24.8% vs 53.2%) and surging to 74.0% strict wins.",
+          "metric": "strict_win_rate",
+          "metric_before": 0.25,
+          "metric_after": 0.74,
+          "delta_label": "Strict Win Rate: 25.0% \u2192 74.0% (1720.9 Elo, 109\u20136 Goals)"
+        },
+        {
+          "cited_paper_id": "BB3D-R2-001",
+          "claim_built_upon": "Per-env staggered resets, 2-phase Striker Warm-Up, and goal-directed strike rewards.",
+          "how_applied": "Extended the v2 pipeline into an 8-round multi-species co-evolution league with Golden Goal Sudden-Death Overtime.",
+          "metric": "shots_per_match",
+          "metric_before": 1.79,
+          "metric_after": 8.52,
+          "delta_label": "Shots/Match: 1.79 \u2192 8.52 (+4.8\u00d7 Offensive Volume)"
+        },
+        {
+          "cited_paper_id": "BB3D-R2-002",
+          "claim_built_upon": "5/5 agility-certified FalcoRay 3D v2 motor cortex (105.5 px/s, 2.47/1.39 rad/s).",
+          "how_applied": "Self-lineage deployment of FalcoRay v2 into full All-Species League (earns 0 self-citation points by protocol).",
+          "metric": "strict_win_rate",
+          "metric_before": 0.083,
+          "metric_after": 0.74,
+          "delta_label": "Self-Lineage: 8.3% \u2192 74.0% Strict Wins (0 pts)"
+        }
+      ],
+      "comments": [
+        {
+          "id": "CMT-R4-001",
+          "lab_id": "ref_hydro_lab",
+          "lab_name": "Reference Hydrodynamics Lab",
+          "date": "2026-12-20",
+          "type": "replication",
+          "body": "Hats off to Contestant Alpha Lab\u2014going 18W\u20136D\u20130L (24\u20132 goals) against our Mako+Dolphin squad is an undeniable paradigm shift. Note to the Editorial Board: we are officially requesting an Entity-Attention brain upgrade for our sharks in Volume 2 so we can separate morphology from neural architecture."
+        },
+        {
+          "id": "CMT-R4-002",
+          "lab_id": "systems_rl_lab",
+          "lab_name": "Reviewer #2 (Systems & RL Diagnostics Lab)",
+          "date": "2026-12-20",
+          "type": "critique",
+          "body": "109 goals for and 6 against is 'acceptable,' I suppose, though all four trained squads STILL grabbed fewer than 1 boost pod per match compared to the scripted bot's 3.85. Clearly aquatic AI would rather faint dramatically than eat a floating snack. Accepted for Cover Feature without further protest."
         }
       ]
     }
