@@ -6,280 +6,273 @@
 <title>Proceedings of Embodied Hydrodynamic Intelligence — BattleBench Fluid 3D</title>
 <style>
   :root {
-    --bg: #f8f7f4;
-    --paper: #ffffff;
-    --ink: #17202a;
-    --muted: #566573;
-    --border: #e2dfd7;
+    --bg: #f5f3ee;
+    --paper: #fffefb;
+    --ink: #141a21;
+    --muted: #52606d;
+    --border: #ddd8cc;
+    --rule: #1c2833;
     --accent: #0c4a6e;
     --accent-bright: #0284c7;
     --teal: #0f766e;
-    --amber: #b45309;
-    --rose: #be123c;
+    --gold: #b45309;
+    --crimson: #9f1239;
     --serif: Georgia, "Times New Roman", Cambria, serif;
     --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
     --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   }
   * { box-sizing: border-box; }
-  body {
-    margin: 0; padding: 0;
-    background: var(--bg); color: var(--ink);
-    font-family: var(--sans); line-height: 1.6;
-  }
-  /* Masthead */
+  body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--sans); line-height: 1.58; }
+
+  /* Academic Masthead */
   .masthead {
-    background: #0b192c; color: #f8fafc;
-    border-bottom: 4px solid #0284c7;
-    padding: 20px 28px 14px;
+    background: #0a1626; color: #f8fafc; border-bottom: 4px solid #c28e2b;
+    padding: 18px 24px 12px;
   }
-  .masthead-inner { max-width: 1180px; margin: 0 auto; }
+  .masthead-inner { max-width: 1200px; margin: 0 auto; }
   .masthead-top {
-    display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 12px;
-    border-bottom: 1px solid rgba(255,255,255,0.14); padding-bottom: 10px;
+    display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 12px;
+    border-bottom: 1px solid rgba(255,255,255,0.16); padding-bottom: 10px;
   }
-  .journal-name {
-    font-family: var(--serif); font-size: 26px; font-weight: 700; letter-spacing: 0.3px; margin: 0;
-  }
-  .journal-meta { font-size: 12px; color: #94a3b8; font-family: var(--mono); }
-  .nav-tabs {
-    display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap;
-  }
+  .journal-name { font-family: var(--serif); font-size: 27px; font-weight: 700; letter-spacing: 0.4px; margin: 0; }
+  .journal-sub { font-family: var(--serif); font-style: italic; font-size: 13px; color: #cbd5e1; margin-top: 2px; }
+  .journal-meta { font-size: 11px; color: #94a3b8; font-family: var(--mono); text-align: right; line-height: 1.5; }
+  .nav-tabs { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
   .nav-tab {
-    background: rgba(255,255,255,0.08); color: #cbd5e1; border: 1px solid rgba(255,255,255,0.14);
-    padding: 7px 16px; border-radius: 6px; cursor: pointer; font-size: 13px; font-weight: 600;
-    transition: all 0.15s ease;
+    background: rgba(255,255,255,0.07); color: #cbd5e1; border: 1px solid rgba(255,255,255,0.15);
+    padding: 7px 15px; border-radius: 5px; cursor: pointer; font-size: 12.5px; font-weight: 600;
   }
   .nav-tab:hover { background: rgba(255,255,255,0.16); color: #fff; }
-  .nav-tab.active { background: #0284c7; color: #fff; border-color: #38bdf8; }
+  .nav-tab.active { background: #c28e2b; color: #0a1626; border-color: #eab308; font-weight: 700; }
 
-  .container { max-width: 1180px; margin: 24px auto 64px; padding: 0 24px; }
+  .container { max-width: 1200px; margin: 22px auto 64px; padding: 0 22px; }
   .view { display: none; }
   .view.active { display: block; }
 
-  /* Issue Selector Pills */
-  .issue-bar { display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; align-items: center; }
+  /* Issue Selector & Spread */
+  .issue-bar { display: flex; gap: 8px; margin-bottom: 18px; flex-wrap: wrap; align-items: center; }
   .issue-pill {
-    padding: 8px 16px; border-radius: 999px; border: 1px solid var(--border);
-    background: var(--paper); color: var(--ink); font-size: 13px; font-weight: 600; cursor: pointer;
+    padding: 7px 14px; border-radius: 999px; border: 1px solid var(--border);
+    background: var(--paper); color: var(--ink); font-size: 12.5px; font-weight: 600; cursor: pointer;
   }
-  .issue-pill.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .issue-pill.active { background: #0a1626; color: #fff; border-color: #0a1626; }
 
-  /* Issue Spread: Cover + Table of Contents */
-  .issue-spread {
-    display: grid; grid-template-columns: 360px 1fr; gap: 28px; align-items: start;
-  }
+  .issue-spread { display: grid; grid-template-columns: 355px 1fr; gap: 26px; align-items: start; }
   @media (max-width: 900px) { .issue-spread { grid-template-columns: 1fr; } }
 
   .cover-card {
-    border-radius: 10px; overflow: hidden;
-    box-shadow: 0 14px 36px rgba(11, 25, 44, 0.22);
-    color: #fff; position: relative; min-height: 510px;
-    display: flex; flex-direction: column; justify-content: space-between;
+    border-radius: 6px; overflow: hidden; box-shadow: 0 16px 38px rgba(10,22,38,0.28);
+    color: #fff; position: relative; min-height: 525px; border: 1px solid rgba(255,255,255,0.12);
   }
-  .cover-card.deep-ocean {
-    background: linear-gradient(155deg, #071324 0%, #0c2d48 48%, #075985 100%);
-  }
-  .cover-card.bioluminescent {
-    background: linear-gradient(155deg, #071324 0%, #0f2942 42%, #0d6e6e 100%);
-  }
-  .cover-art { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0.42; pointer-events: none; }
-  .cover-content { position: relative; z-index: 2; padding: 26px 24px; display: flex; flex-direction: column; height: 100%; justify-content: space-between; min-height: 510px; }
+  .cover-card.deep-ocean { background: linear-gradient(155deg, #061120 0%, #0b2d4d 50%, #0369a1 100%); }
+  .cover-card.bioluminescent { background: linear-gradient(155deg, #061120 0%, #0d2b3e 45%, #0f766e 100%); }
+  .cover-card.abyssal-gold { background: linear-gradient(155deg, #090d1a 0%, #172554 46%, #854d0e 100%); }
+  .cover-art { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0.44; pointer-events: none; }
+  .cover-content { position: relative; z-index: 2; padding: 26px 24px; display: flex; flex-direction: column; justify-content: space-between; min-height: 525px; }
   .cover-kicker {
-    font-family: var(--serif); font-size: 28px; font-weight: 700; letter-spacing: 2px;
-    border-bottom: 2px solid rgba(255,255,255,0.45); padding-bottom: 6px; margin-bottom: 8px;
+    font-family: var(--serif); font-size: 32px; font-weight: 700; letter-spacing: 3px;
+    border-bottom: 2px solid rgba(255,255,255,0.55); padding-bottom: 6px; margin-bottom: 8px;
     display: flex; justify-content: space-between; align-items: baseline;
   }
-  .cover-kicker span { font-family: var(--mono); font-size: 11px; letter-spacing: 0.5px; color: #bae6fd; }
-  .cover-vol { font-size: 12px; font-family: var(--mono); color: #7dd3fc; text-transform: uppercase; letter-spacing: 1px; }
-  .cover-title { font-family: var(--serif); font-size: 24px; line-height: 1.25; margin: 18px 0 10px; font-weight: 700; }
-  .cover-sub { font-size: 13.5px; color: #e0f2fe; line-height: 1.5; margin: 0; }
+  .cover-kicker span { font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.6px; color: #fde68a; }
+  .cover-vol { font-size: 11px; font-family: var(--mono); color: #bae6fd; text-transform: uppercase; letter-spacing: 1px; }
+  .cover-title { font-family: var(--serif); font-size: 24px; line-height: 1.24; margin: 18px 0 10px; font-weight: 700; }
+  .cover-sub { font-size: 13.5px; color: #e2e8f0; line-height: 1.5; margin: 0; }
   .cover-callout {
-    background: rgba(7, 19, 36, 0.72); border-left: 3px solid #38bdf8;
-    padding: 12px 14px; border-radius: 0 6px 6px 0; margin-top: 24px;
-    backdrop-filter: blur(4px);
+    background: rgba(6,14,26,0.78); border-left: 3px solid #eab308;
+    padding: 13px 15px; border-radius: 0 5px 5px 0; margin-top: 22px;
   }
-  .cover-callout-label { font-size: 10px; text-transform: uppercase; letter-spacing: 1.2px; color: #38bdf8; font-weight: 700; }
+  .cover-callout-label { font-size: 10px; text-transform: uppercase; letter-spacing: 1.2px; color: #facc15; font-weight: 700; }
   .cover-callout-text { font-family: var(--serif); font-size: 14px; margin-top: 4px; color: #f8fafc; }
   .cover-btn {
-    margin-top: 14px; display: inline-block; background: #38bdf8; color: #082f49;
-    border: none; padding: 8px 14px; border-radius: 5px; font-weight: 700; font-size: 12.5px; cursor: pointer;
+    margin-top: 12px; background: #eab308; color: #0a1626; border: none;
+    padding: 8px 14px; border-radius: 4px; font-weight: 700; font-size: 12.5px; cursor: pointer;
   }
-  .cover-btn:hover { background: #7dd3fc; }
 
-  /* Table of Contents */
-  .toc-panel {
-    background: var(--paper); border: 1px solid var(--border); border-radius: 10px;
-    padding: 26px 28px; box-shadow: 0 2px 10px rgba(0,0,0,0.03);
+  .toc-panel, .card {
+    background: var(--paper); border: 1px solid var(--border); border-radius: 6px;
+    padding: 24px 28px; margin-bottom: 18px; box-shadow: 0 1px 6px rgba(0,0,0,0.03);
   }
   .toc-header {
-    border-bottom: 2px solid var(--ink); padding-bottom: 10px; margin-bottom: 16px;
-    display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 8px;
+    border-bottom: 2px solid var(--rule); padding-bottom: 8px; margin-bottom: 14px;
+    display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap;
   }
-  .toc-header h2 { font-family: var(--serif); font-size: 22px; margin: 0; }
+  .toc-header h2, .card h2 { font-family: var(--serif); font-size: 21px; margin: 0; }
   .toc-editorial {
-    background: #f1f5f9; border-left: 3px solid var(--accent); padding: 12px 16px;
-    font-size: 13.5px; color: #334155; margin-bottom: 20px; border-radius: 0 6px 6px 0;
+    background: #f8f6f0; border-left: 3px solid var(--accent); padding: 12px 15px;
+    font-family: var(--serif); font-size: 13.5px; color: #334155; margin-bottom: 18px;
   }
-  .toc-item {
-    padding: 16px 0; border-bottom: 1px solid var(--border); cursor: pointer;
-    transition: background 0.12s;
-  }
+  .toc-item { padding: 14px 0; border-bottom: 1px solid var(--border); cursor: pointer; }
   .toc-item:last-child { border-bottom: none; }
   .toc-item:hover .toc-title { color: var(--accent-bright); text-decoration: underline; }
-  .toc-meta-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
-  .toc-type { font-size: 11px; text-transform: uppercase; letter-spacing: 0.8px; font-weight: 700; color: var(--teal); }
-  .toc-pages { font-family: var(--mono); font-size: 12px; color: var(--muted); }
-  .toc-title { font-family: var(--serif); font-size: 18px; font-weight: 700; margin: 5px 0 4px; color: var(--ink); }
-  .toc-authors { font-size: 13px; color: var(--muted); margin-bottom: 8px; }
-  .badges { display: flex; gap: 6px; flex-wrap: wrap; }
-  .badge {
-    font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px;
-    font-family: var(--mono); display: inline-flex; align-items: center; gap: 4px;
+  .toc-meta-row { display: flex; justify-content: space-between; align-items: center; }
+  .toc-type { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.9px; font-weight: 700; color: var(--crimson); }
+  .toc-pages { font-family: var(--mono); font-size: 11.5px; color: var(--muted); }
+  .toc-title { font-family: var(--serif); font-size: 18px; font-weight: 700; margin: 4px 0; }
+  .toc-authors { font-size: 12.5px; color: var(--muted); margin-bottom: 7px; }
+  .errata-box {
+    margin-top: 18px; background: #fffbeb; border: 1px solid #fde68a; border-left: 4px solid #d97706;
+    padding: 13px 16px; border-radius: 0 6px 6px 0; font-size: 12.5px; color: #451a03;
   }
+  .errata-box h4 { margin: 0 0 6px; font-family: var(--serif); font-size: 14px; text-transform: uppercase; letter-spacing: 0.6px; }
+  .errata-box p { margin: 5px 0; font-family: var(--serif); }
+
+  .badges { display: flex; gap: 6px; flex-wrap: wrap; }
+  .badge { font-size: 10.5px; font-weight: 600; padding: 2px 8px; border-radius: 3px; font-family: var(--mono); }
   .badge-doi { background: #e0f2fe; color: #0369a1; }
   .badge-cit { background: #dcfce7; color: #166534; }
   .badge-cmt { background: #fef3c7; color: #92400e; }
-  .badge-self { background: #f1f5f9; color: #64748b; }
+  .badge-self { background: #f1f5f9; color: #475569; }
 
-  /* Article Reader */
-  .article-shell {
-    display: grid; grid-template-columns: 260px 1fr; gap: 24px; align-items: start;
-  }
+  /* True Two-Column Academic Manuscript */
+  .article-shell { display: grid; grid-template-columns: 235px 1fr; gap: 22px; align-items: start; }
   @media (max-width: 900px) { .article-shell { grid-template-columns: 1fr; } }
-  .article-sidebar {
-    background: var(--paper); border: 1px solid var(--border); border-radius: 8px; padding: 14px;
-    position: sticky; top: 16px;
-  }
-  .sidebar-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.8px; color: var(--muted); font-weight: 700; margin-bottom: 8px; }
-  .paper-nav-btn {
-    width: 100%; text-align: left; background: transparent; border: 1px solid transparent;
-    padding: 9px 10px; border-radius: 6px; cursor: pointer; margin-bottom: 4px;
-    font-size: 12.5px; color: var(--ink);
-  }
+  .article-sidebar { background: var(--paper); border: 1px solid var(--border); border-radius: 6px; padding: 12px; position: sticky; top: 14px; }
+  .sidebar-label { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.8px; color: var(--muted); font-weight: 700; margin-bottom: 8px; }
+  .paper-nav-btn { width: 100%; text-align: left; background: transparent; border: 1px solid transparent; padding: 8px 9px; border-radius: 5px; cursor: pointer; margin-bottom: 4px; font-size: 12px; color: var(--ink); }
   .paper-nav-btn:hover { background: #f1f5f9; }
   .paper-nav-btn.active { background: #e0f2fe; border-color: #7dd3fc; font-weight: 700; color: #0c4a6e; }
 
   .manuscript {
-    background: var(--paper); border: 1px solid var(--border); border-radius: 10px;
-    padding: 36px 42px; box-shadow: 0 2px 12px rgba(0,0,0,0.03);
+    background: var(--paper); border: 1px solid var(--border); border-radius: 4px;
+    padding: 36px 44px; box-shadow: 0 3px 16px rgba(0,0,0,0.05);
   }
-  @media (max-width: 650px) { .manuscript { padding: 20px 18px; } }
-  .ms-kicker { font-size: 11.5px; text-transform: uppercase; letter-spacing: 1px; color: var(--teal); font-weight: 700; }
-  .ms-title { font-family: var(--serif); font-size: 28px; line-height: 1.25; margin: 8px 0 12px; }
-  .ms-authors { font-size: 14px; color: var(--muted); margin-bottom: 14px; }
+  @media (max-width: 680px) { .manuscript { padding: 20px 18px; } }
+  .running-head {
+    display: flex; justify-content: space-between; font-family: var(--mono); font-size: 10.5px;
+    color: var(--muted); border-bottom: 1px solid var(--border); padding-bottom: 8px; margin-bottom: 18px;
+    text-transform: uppercase; letter-spacing: 0.6px;
+  }
+  .ms-kicker { font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: var(--crimson); font-weight: 700; }
+  .ms-title { font-family: var(--serif); font-size: 28px; line-height: 1.22; margin: 8px 0 10px; font-weight: 700; }
+  .ms-authors { font-family: var(--serif); font-size: 15px; font-weight: 700; color: var(--ink); }
+  .ms-affil { font-family: var(--serif); font-style: italic; font-size: 13px; color: var(--muted); margin: 3px 0 8px; }
+  .ms-dates { font-family: var(--mono); font-size: 11px; color: var(--muted); margin-bottom: 14px; }
   .ms-abstract {
-    background: #f8fafc; border: 1px solid #e2e8f0; border-left: 4px solid var(--accent);
-    padding: 16px 20px; border-radius: 0 6px 6px 0; margin: 18px 0 24px;
-    font-family: var(--serif); font-size: 15px; line-height: 1.65;
+    background: #f8f7f3; border-top: 2px solid var(--rule); border-bottom: 1px solid var(--rule);
+    padding: 15px 18px; margin: 16px 0 24px; font-family: var(--serif); font-size: 14.5px; line-height: 1.65;
   }
+  .two-col {
+    column-count: 2; column-gap: 32px; column-rule: 1px solid #ece8df;
+  }
+  @media (max-width: 780px) { .two-col { column-count: 1; } }
+  .ms-section { break-inside: avoid-column; margin-bottom: 16px; }
   .ms-section h3 {
-    font-family: var(--serif); font-size: 18px; border-bottom: 1px solid var(--border);
-    padding-bottom: 4px; margin: 26px 0 10px; color: var(--accent);
+    font-family: var(--sans); font-size: 12.5px; text-transform: uppercase; letter-spacing: 0.9px;
+    border-bottom: 1px solid var(--border); padding-bottom: 4px; margin: 18px 0 8px; color: var(--accent);
   }
-  .ms-section p { font-family: var(--serif); font-size: 15.5px; line-height: 1.72; margin: 0 0 12px; color: #1e293b; }
+  .ms-section p { font-family: var(--serif); font-size: 14.5px; line-height: 1.68; margin: 0 0 10px; text-align: justify; hyphens: auto; }
+  .dropcap::first-letter {
+    float: left; font-family: var(--serif); font-size: 46px; line-height: 0.82;
+    padding: 4px 8px 0 0; font-weight: 700; color: var(--accent);
+  }
   .inline-cite {
-    color: var(--accent-bright); font-family: var(--mono); font-size: 12.5px; font-weight: 700;
-    cursor: pointer; text-decoration: none; padding: 0 3px; border-radius: 3px; background: #e0f2fe;
+    color: var(--accent-bright); font-family: var(--mono); font-size: 11.5px; font-weight: 700;
+    cursor: pointer; padding: 0 3px; border-radius: 2px; background: #e0f2fe;
   }
   .inline-cite:hover { background: #0284c7; color: #fff; }
 
-  .metrics-grid {
-    display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin: 14px 0 20px;
+  /* Academic Figure Box */
+  .figure-box {
+    border: 1px solid var(--border); background: #ffffff; border-radius: 5px;
+    padding: 16px 18px; margin: 22px 0;
   }
-  .metric-box {
-    background: #f8fafc; border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px;
+  .figure-caption {
+    font-family: var(--serif); font-size: 13px; color: #334155; margin-top: 10px;
+    border-top: 1px solid #ece8df; padding-top: 8px; line-height: 1.5;
   }
-  .metric-k { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.4px; }
-  .metric-v { font-family: var(--mono); font-size: 17px; font-weight: 700; color: var(--ink); margin-top: 2px; }
+  .figure-caption strong { color: var(--ink); font-family: var(--sans); font-size: 12px; text-transform: uppercase; letter-spacing: 0.5px; }
 
-  .ref-card {
-    border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px; margin-bottom: 10px;
-    background: #fcfcfb;
+  .metrics-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 8px; margin: 14px 0 18px; }
+  .metric-box { background: #f8f7f3; border: 1px solid var(--border); border-radius: 4px; padding: 8px 10px; }
+  .metric-k { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.4px; }
+  .metric-v { font-family: var(--mono); font-size: 15.5px; font-weight: 700; margin-top: 2px; }
+
+  .disclosure-box {
+    margin-top: 22px; padding: 13px 16px; background: #f8fafc; border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border); font-size: 12.5px; color: #475569; font-family: var(--serif);
   }
+  .disclosure-box div { margin: 4px 0; }
+
+  .ref-card { border: 1px solid var(--border); border-radius: 5px; padding: 12px 14px; margin-bottom: 9px; background: #fcfbf8; }
   .ref-card.verified { border-left: 4px solid #16a34a; }
   .ref-card.self { border-left: 4px solid #94a3b8; }
   .ref-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
-  .ref-link { font-family: var(--serif); font-weight: 700; color: var(--accent-bright); cursor: pointer; font-size: 15px; }
-  .ref-link:hover { text-decoration: underline; }
-  .ref-detail { font-size: 13px; color: #334155; margin-top: 6px; }
+  .ref-link { font-family: var(--serif); font-weight: 700; color: var(--accent-bright); cursor: pointer; font-size: 14.5px; }
+  .ref-detail { font-size: 12.5px; color: #334155; margin-top: 4px; }
 
-  .comment-card {
-    border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px; margin-bottom: 10px;
-    background: #fffbeb; border-left: 4px solid #d97706;
-  }
+  .comment-card { border: 1px solid var(--border); border-radius: 5px; padding: 12px 15px; margin-bottom: 9px; background: #fffbeb; border-left: 4px solid #d97706; }
   .comment-card.replication { background: #f0fdf4; border-left-color: #16a34a; }
   .comment-card.extension { background: #eff6ff; border-left-color: #2563eb; }
-  .comment-head { display: flex; justify-content: space-between; align-items: center; font-size: 12.5px; margin-bottom: 6px; flex-wrap: wrap; gap: 6px; }
+  .comment-head { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 5px; flex-wrap: wrap; }
 
-  /* Graph & Leaderboard Cards */
-  .card {
-    background: var(--paper); border: 1px solid var(--border); border-radius: 10px;
-    padding: 24px 28px; margin-bottom: 20px; box-shadow: 0 2px 10px rgba(0,0,0,0.03);
-  }
-  .card h2 { font-family: var(--serif); margin: 0 0 8px; font-size: 22px; }
-  .subtext { font-size: 13.5px; color: var(--muted); margin: 0 0 18px; }
-
-  table.lb { width: 100%; border-collapse: collapse; font-size: 13.5px; }
-  table.lb th {
-    text-align: left; padding: 10px 12px; border-bottom: 2px solid var(--ink);
-    font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.6px; color: var(--muted);
-  }
-  table.lb td { padding: 12px; border-bottom: 1px solid var(--border); vertical-align: middle; }
-  .score-bar-wrap { width: 110px; height: 8px; background: #e2e8f0; border-radius: 99px; overflow: hidden; display: inline-block; vertical-align: middle; margin-right: 6px; }
+  .subtext { font-size: 13px; color: var(--muted); margin: 4px 0 16px; }
+  table.lb { width: 100%; border-collapse: collapse; font-size: 13px; }
+  table.lb th { text-align: left; padding: 9px 10px; border-bottom: 2px solid var(--rule); font-size: 11px; text-transform: uppercase; color: var(--muted); }
+  table.lb td { padding: 11px 10px; border-bottom: 1px solid var(--border); }
+  .score-bar-wrap { width: 96px; height: 8px; background: #e2e8f0; border-radius: 99px; overflow: hidden; display: inline-block; vertical-align: middle; margin-right: 6px; }
   .score-bar { height: 100%; border-radius: 99px; }
-  .grand-pill {
-    font-family: var(--mono); font-weight: 800; font-size: 15px; padding: 4px 10px;
-    border-radius: 6px; background: #0c4a6e; color: #fff; display: inline-block;
-  }
-  .rules-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; margin-top: 12px; }
-  .rule-box { background: #f8fafc; border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px; font-size: 13px; }
-  .rule-box strong { display: block; color: var(--accent); margin-bottom: 4px; font-size: 13.5px; }
+  .grand-pill { font-family: var(--mono); font-weight: 800; font-size: 14.5px; padding: 4px 10px; border-radius: 5px; background: #0a1626; color: #facc15; }
+  .rules-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-top: 10px; }
+  .rule-box { background: #f8f7f3; border: 1px solid var(--border); border-radius: 6px; padding: 12px 14px; font-size: 12.5px; }
+  .rule-box strong { display: block; color: var(--accent); margin-bottom: 4px; }
 </style>
 </head>
 <body>
 <header class="masthead">
   <div class="masthead-inner">
     <div class="masthead-top">
-      <h1 class="journal-name" id="j-title">Proceedings of Embodied Hydrodynamic Intelligence</h1>
-      <div class="journal-meta" id="j-meta">PEHI · BattleBench Fluid 3D · Open Science</div>
+      <div>
+        <h1 class="journal-name">Proceedings of Embodied Hydrodynamic Intelligence</h1>
+        <div class="journal-sub">An Open-Access, Peer-Reviewed Journal of Articulated Aquatic Ball-Sports</div>
+      </div>
+      <div class="journal-meta">
+        PEHI · BATTLEBENCH FLUID 3D · ISSN 3042-883D<br/>
+        IMPACT FACTOR: 14.7 (SELF-REPORTED, n=1) · ZERO-FREE-LUNCH PHYSICS
+      </div>
     </div>
     <nav class="nav-tabs">
       <button class="nav-tab active" data-view="issues">Issues &amp; Covers</button>
       <button class="nav-tab" data-view="reader">Article Reader</button>
-      <button class="nav-tab" data-view="graph">Citation Graph</button>
+      <button class="nav-tab" data-view="figures">Figures &amp; Data Atlas</button>
+      <button class="nav-tab" data-view="graph">Citation Network</button>
       <button class="nav-tab" data-view="leaderboard">Dual Leaderboard &amp; Rules</button>
     </nav>
   </div>
 </header>
 
 <main class="container">
-  <!-- VIEW 1: ISSUES & COVERS -->
   <section id="view-issues" class="view active">
     <div class="issue-bar" id="issue-bar"></div>
     <div id="issue-spread"></div>
   </section>
 
-  <!-- VIEW 2: ARTICLE READER -->
   <section id="view-reader" class="view">
     <div class="article-shell">
       <aside class="article-sidebar">
-        <div class="sidebar-label">Published Articles</div>
+        <div class="sidebar-label">Volume 1 Archive</div>
         <div id="paper-nav"></div>
       </aside>
       <article class="manuscript" id="manuscript"></article>
     </div>
   </section>
 
-  <!-- VIEW 3: CITATION GRAPH -->
+  <section id="view-figures" class="view">
+    <div class="card">
+      <h2>Volume 1 Figures &amp; Empirical Data Atlas</h2>
+      <p class="subtext">All figures are plotted directly from verified BattleBench Fluid 3D Stage-1 certifications, 24-seed unseen benchmarks, and the 600-update GPU v2 training run.</p>
+      <div id="atlas-content"></div>
+    </div>
+  </section>
+
   <section id="view-graph" class="view">
     <div class="card">
-      <h2>Impact-Verified Citation Network</h2>
-      <p class="subtext">Green arrows show <strong>Impact-Verified Citations</strong> (cross-lab adoption backed by a measurable benchmark improvement). Dashed grey arrows show self-lineage references (0 impact points). Click any node to open the paper.</p>
+      <h2>Impact-Verified Citation Network (Rounds 1–3)</h2>
+      <p class="subtext">Green arrows represent <strong>Impact-Verified Citations</strong> (cross-lab adoption backed by a measurable benchmark improvement). Dashed grey arrows show self-lineage references (0 impact points). Click any node to open the manuscript.</p>
       <div id="graph-wrap" style="overflow-x:auto;"></div>
     </div>
   </section>
 
-  <!-- VIEW 4: DUAL LEADERBOARD & PROTOCOL -->
   <section id="view-leaderboard" class="view">
     <div class="card">
       <h2>Grand Champion &amp; Dual-Track Standings</h2>
@@ -289,33 +282,25 @@
     <div class="card">
       <h2>Anti-Gaming &amp; Impact-Verification Protocol</h2>
       <div class="rules-grid">
-        <div class="rule-box"><strong>1. Impact-Verified Citations Only</strong>Citations only award points when the citing lab attaches real before/after telemetry proving a measurable gain (agility gates, turn rate, win rate, shots, or efficiency).</div>
+        <div class="rule-box"><strong>1. Impact-Verified Citations Only</strong>Citations only award points when the citing lab attaches real before/after telemetry proving a measurable benchmark gain.</div>
         <div class="rule-box"><strong>2. Zero Self-Citation Points</strong>Labs may cite their own prior papers for scientific lineage, but self-citations automatically score 0 impact points.</div>
-        <div class="rule-box"><strong>3. Diminishing Returns &amp; Breadth</strong>Repeated citations from the same citing lab decay geometrically (1.0, 0.5, 0.25…), while adoption across multiple distinct labs earns a breadth bonus.</div>
-        <div class="rule-box"><strong>4. Peer-Review Credit</strong>Constructive critiques or replications that a later paper credits in a verified breakthrough award Peer-Review Impact points to the reviewer's lab.</div>
+        <div class="rule-box"><strong>3. Diminishing Returns &amp; Breadth</strong>Repeated citations from the same citing lab decay geometrically (1.0, 0.5, 0.25…), while cross-lab adoption earns a breadth bonus.</div>
+        <div class="rule-box"><strong>4. Peer-Review Credit</strong>Constructive critiques (even salty Reviewer #2 notes) credited in a verified breakthrough award Peer-Review Impact points.</div>
       </div>
     </div>
   </section>
 </main>
 
 <script>
-const DATA = {"journal_title": "Proceedings of Embodied Hydrodynamic Intelligence", "journal_abbrev": "PEHI \u00b7 BattleBench Fluid 3D", "issn": "ISSN 3042-883D (Open Science)", "issues": [{"issue_id": "V1-I1", "volume": 1, "issue": 1, "round": 1, "date": "December 2026", "title": "The Hydrodynamic Baseline: Speed, Turning & Metabolic Cost", "subtitle": "Inaugural benchmarks comparing caudal-thrust predators against twin-hydrofoil gliders under zero-free-lunch 3D fluid drag.", "cover_story_id": "BB3D-R1-001", "cover_theme": "deep-ocean", "cover_tagline": "Cover Feature: Mapping the 3D Agility vs. Energy-Efficiency Frontier", "editorial_note": "Volume 1, Issue 1 establishes the inaugural scientific record for BattleBench Fluid 3D. Two independent labs report complementary discoveries: caudal-fin predators master all five 3D agility gates at high metabolic cost, while twin-hydrofoil gliders achieve 2.5x energy efficiency but reveal an unexpected yaw-authority bottleneck."}, {"issue_id": "V1-I2", "volume": 1, "issue": 2, "round": 2, "date": "December 2026", "title": "Breaking the Turning & Credit-Assignment Bottlenecks", "subtitle": "Cross-lab diagnostics eliminate terminal-reward starvation and unlock 10x faster hydrofoil turning without sacrificing efficiency.", "cover_story_id": "BB3D-R2-002", "cover_theme": "bioluminescent", "cover_tagline": "Cover Feature: Asymmetric Wing-Tail Yaw Unlocks 5/5 Agility at 2.5x Efficiency", "editorial_note": "Issue 2 demonstrates the power of open, impact-verified collaboration. Building directly on Issue 1's honest negative results and peer critiques, the Systems Diagnostics Lab identifies a synchronized-reset bug that starved winning matches of end-of-game rewards, while Contestant Alpha Lab unlocks 6-10x faster turning on FalcoRay 3D."}], "papers": [{"id": "BB3D-R1-001", "issue_id": "V1-I1", "article_type": "Cover Feature \u00b7 Original Research", "pages": "pp. 1\u20136", "round": 1, "date": "2026-12-18", "lab_id": "ref_hydro_lab", "lab_name": "Reference Hydrodynamics Lab", "authors": ["Reference Hydrodynamics Lab (Mako3D / Dolphin3D)"], "organism": "Mako3D + Dolphin3D", "title": "Establishing 5-Gate 3D Hydrodynamic Agility Baselines Under Lighthill Anisotropic Drag", "keywords": ["3D locomotion", "agility certification", "caudal propulsion", "metabolic burn", "baseline"], "abstract": "We establish the first full 5-gate 3D underwater agility baselines for articulated multi-joint marine organisms under strict Lighthill anisotropic fluid drag (zero artificial thrust). Both caudal-propelled reference species\u2014Mako3D (lateral shark tail) and Dolphin3D (dorsoventral fluke)\u2014pass 5/5 open-ocean certification gates, achieving 101.8\u2013103.3 px/s level sprint, 2.14\u20133.36 rad/s bidirectional yaw authority, and 36.0\u201352.2 px/s vertical climb/dive. However, 24-seed 2v2 match evaluations expose a steep metabolic tradeoff: both species consume energy rapidly (0.51\u20130.59 px/E), spending 19.8%\u201322.6% of match time in torque-limited limp mode unless detouring aggressively for floating 3D nutrient pods.", "sections": {"introduction": "Embodied 3D underwater soccer requires simultaneous mastery of five orthogonal locomotion axes\u2014level sprint, left yaw, right yaw, steep climb, and steep dive\u2014using only internal joint torques pushing against anisotropic water drag. Before training high-level 2v2 tactical brains, we hypothesize that separating low-level motor control (Stage-1 Motor Cortex) from high-level team tactics is essential, and that caudal-fin predators provide a reliable 5/5 agility benchmark against which novel morphologies can be measured.", "methodology": "We trained compact command-conditioned Stage-1 Motor Cortices (28D ego-kinematic + pacemaker inputs to 8 articulated joint motors) for Mako3D and Dolphin3D using Antithetic Centered-Rank Evolution Strategies (64 population, 55 generations). Certified swimmers were then benchmarked across 24 unseen 40-second 2v2 matches (960x420x560 tank, 6 floating 3D boost pods, strict draws-as-loss scoring) using a canonical 68D ego-sensor tactical controller.", "results": "Mako3D achieved 103.3 px/s sprint, +2.57 / +2.14 rad/s left/right yaw, +52.2 / +36.0 px/s climb/dive (5/5 gates, 0.510 px/E efficiency). Dolphin3D achieved 101.8 px/s sprint, +2.32 / +3.36 rad/s yaw, +52.1 / +50.9 px/s climb/dive (5/5 gates, 0.592 px/E). In 24 unseen mirror 2v2 matches, Mako+Dolphin averaged 90.3 px/s in-match speed (p90 123.6 px/s), 1.04\u20131.54 shots/match, and 1.71\u20132.04 boost pods/match, but finished with 62.5% draws (6W-15D-3L) and 19.8%\u201322.6% limp-mode exposure.", "failure_analysis": "Two structural weaknesses limit our baseline squad. First, high-frequency caudal oscillation burns mechanical energy quickly (~15 seconds of continuous sprint per tank), stranding players in limp mode (42% torque floor) during extended midfield rallies. Second, our naive tactical controller causes both teammates to chase the ball simultaneously, leaving the backfield unguarded and suppressing clean scoring sequences.", "limitations_and_open_questions": "Can non-caudal morphologies (such as wide hydrofoil gliders) double metabolic efficiency while preserving >1.5 rad/s yaw authority? Furthermore, how much of the 62.5% draw rate is caused by double-committing teammates rather than physical limits? We invite other labs to test role-splitting and low-burn morphologies in Round 2."}, "metrics": {"agility_gates": 5, "sprint_px_s": 103.3, "left_yaw_rad_s": 2.57, "right_yaw_rad_s": 2.14, "climb_px_s": 52.2, "dive_px_s": 50.9, "efficiency_px_per_E": 0.551, "strict_win_rate": 0.25, "goal_diff_per_match": 0.13, "shots_per_match": 1.04, "touches_per_match": 4.5, "pods_per_match": 1.71, "limp_pct": 22.6}, "citations": [], "comments": [{"id": "CMT-R1-001", "lab_id": "contestant_alpha_lab", "lab_name": "Contestant Alpha Lab", "date": "2026-12-18", "type": "extension", "body": "Great baseline clarity. The 22.6% limp-mode exposure in Mako+Dolphin is a clear strategic opening: in our companion paper (BB3D-R1-002), we test twin center-chord hydrofoil wings specifically to break the 0.55 px/E efficiency ceiling."}]}, {"id": "BB3D-R1-002", "issue_id": "V1-I1", "article_type": "Original Research \u00b7 Negative & Mixed Result", "pages": "pp. 7\u201312", "round": 1, "date": "2026-12-19", "lab_id": "contestant_alpha_lab", "lab_name": "Contestant Alpha Lab", "authors": ["Contestant Alpha Lab (FalcoRay 3D)"], "organism": "FalcoRay 3D (v1)", "title": "Twin-Hydrofoil Gliding Morphologies Achieve 2.5x Metabolic Efficiency but Suffer Yaw-Authority Collapse Under Naive Stage-1 Shaping", "keywords": ["hydrofoil wings", "metabolic efficiency", "entity-attention", "yaw bottleneck", "negative result"], "abstract": "Motivated by the high limp-mode rate reported for caudal predators in [BB3D-R1-001], we introduce FalcoRay 3D\u2014an 11-part twin-hydrofoil swimmer with aft pitch elevons and a 2-stage vertical sculling tail\u2014paired with a 172k-parameter Entity-Attention tactical brain. FalcoRay 3D achieves 1.48 px/E efficiency (2.7x higher than Mako3D), slashing in-match limp time from 22.6% to 0.3%. However, cold-start 2v2 GPU MAPPO (160 updates) stalled at 8.3% strict win rate (2W-18D-4L) across 24 unseen matches. Trajectory analysis reveals the root physical handicap: naive Stage-1 agility training converged on symmetric wing flapping, yielding only 0.25/0.22 rad/s yaw (3/5 gates)\u2014requiring ~13.5 seconds for a 180-degree turn.", "sections": {"introduction": "Reference Hydrodynamics Lab [BB3D-R1-001] demonstrated that caudal-propelled predators spend over one-fifth of every 3D match in torque-limited limp mode. We hypothesized that combining wide, center-chord hydrofoil wings for low-drag cruising with a dedicated 2-stage vertical tail for yaw steering would achieve superior endurance without sacrificing agility, and that a permutation-equivariant Entity-Attention brain could learn emergent 2v2 tactics directly from 68D ego observations.", "methodology": "We designed FalcoRay 3D (8 actuated joints: 2-DOF left/right wings, twin aft elevons, 2-stage caudal yaw tail), trained its Stage-1 Motor Cortex via Evolution Strategies, and ran 160 updates of cold-start GPU MAPPO (32 parallel arenas, 160-step rollouts, 475s runtime) against scripted Mako3D+Dolphin3D and self-play. We benchmarked the best checkpoint across 24 unseen seeds against both scripted opponents and untrained weights.", "results": "FalcoRay 3D achieved 1.48 px/E efficiency and virtually eliminated limp mode (0.3% vs 17.2% for Red opponents). Compared to untrained weights, MAPPO genuinely learned ball pursuit\u2014raising touches/match from 0.00 to 8.08 and beating untrained FalcoRay 6W-18D-0L (6-0 goals). Yet against Mako+Dolphin, strict win rate stalled at 8.3% (2W-18D-4L, 0.33 shots/match vs Red's 1.54). Worse, the learned policy converged to negative forward commands (fwd=-0.26), half effort (0.51), and drifting exploration noise (std rose from 0.70 to 0.75).", "failure_analysis": "3D trajectory reconstructions show both FalcoRay agents carving massive 250\u2013350 px turning loops (half the tank width), overshooting into corners whenever the ball deflects behind them. Because Stage-1 yaw stalled at 0.25/0.22 rad/s (10x slower than Mako/Dolphin), even a hand-coded controller driving FalcoRay only reached 8.3% wins. Separately, critic value predictions remained stuck negative (-2.11) despite scoring goals, indicating a deeper RL training pathology beyond morphology alone.", "limitations_and_open_questions": "Two open questions remain for Round 2: (1) Can FalcoRay's existing body physically turn at >1.5 rad/s if trained with asymmetric wing-tail coordination, or is its wingspan fundamentally too damped? (2) Why did MAPPO's critic stay deeply negative and exploration noise drift upward during 160 updates?"}, "metrics": {"agility_gates": 3, "sprint_px_s": 83.7, "left_yaw_rad_s": 0.25, "right_yaw_rad_s": 0.22, "climb_px_s": 39.3, "dive_px_s": 44.5, "efficiency_px_per_E": 1.48, "strict_win_rate": 0.083, "goal_diff_per_match": -0.08, "shots_per_match": 0.33, "touches_per_match": 8.08, "pods_per_match": 0.46, "limp_pct": 0.3}, "citations": [{"cited_paper_id": "BB3D-R1-001", "claim_built_upon": "Caudal predators suffer 19.8%\u201322.6% limp-mode exposure due to 0.51\u20130.59 px/E burn rate.", "how_applied": "Designed twin center-chord hydrofoil wings to reduce mechanical work per pixel traveled while testing endurance in 24-seed 2v2 play.", "metric": "limp_pct", "metric_before": 22.6, "metric_after": 0.3, "delta_label": "Limp Mode: 22.6% \u2192 0.3% (-98.7%)"}], "comments": [{"id": "CMT-R1-002", "lab_id": "ref_hydro_lab", "lab_name": "Reference Hydrodynamics Lab", "date": "2026-12-19", "type": "critique", "body": "We ran a direct open-ocean actuation probe on FalcoRay's body: asymmetric wing-feathering combined with caudal deflection produces +2.25 / -2.18 rad/s yaw! Your body is NOT over-damped\u2014Stage-1 ES simply under-weighted yaw relative to straight-line sprint speed, penalizing wing asymmetry during turns."}, {"id": "CMT-R1-003", "lab_id": "systems_rl_lab", "lab_name": "Systems & RL Diagnostics Lab", "date": "2026-12-19", "type": "critique", "body": "The negative critic value (-2.11) and upward std drift caught our eye. Auditing the training loop revealed a critical synchronized-reset bug: whenever any 0-0 draw hits 40s, all 32 arenas reset simultaneously\u2014wiping out every winning match during its 1.25s post-goal celebration lag before it can collect the +10 win reward!"}]}, {"id": "BB3D-R2-001", "issue_id": "V1-I2", "article_type": "Diagnostics & Methodology", "pages": "pp. 13\u201318", "round": 2, "date": "2026-12-20", "lab_id": "systems_rl_lab", "lab_name": "Systems & RL Diagnostics Lab", "authors": ["Systems & RL Diagnostics Lab"], "organism": "Mako3D + Dolphin3D (v2 Pipeline)", "title": "Eliminating Terminal-Reward Starvation and Directionless Touch-Farming in Multi-Agent 3D Underwater Soccer", "keywords": ["MAPPO", "credit assignment", "per-env reset", "striker curriculum", "role splitting", "reward shaping"], "abstract": "Investigating the stagnant win rate and negative critic values reported in [BB3D-R1-002] alongside the high draw rate of [BB3D-R1-001], we isolate four systemic bottlenecks in the 3D team training pipeline: (1) a synchronized-reset bug where 0-0 draws terminated all parallel matches before goal-scoring matches could collect their +10 win bonus; (2) directionless touch rewards that encouraged hovering at negative forward throttle; (3) cold-start 2v2 training without an open-field striker warm-up; and (4) double-committing scripted opponents. We introduce per-environment staggered resets, goal-directed strike/shot rewards with shaping annealing, a 2-phase Striker-to-League curriculum, and a 1st-man/2nd-man role-splitting opponent anchor.", "sections": {"introduction": "In Issue 1, Contestant Alpha Lab [BB3D-R1-002] observed that 160 updates of GPU MAPPO produced 8.08 ball touches/match yet failed to raise strict win rate above 8.3%, with critic values stuck at -2.11 and exploration noise drifting upward. Simultaneously, Reference Hydrodynamics Lab [BB3D-R1-001] noted 62.5% draws in baseline mirrors. We hypothesized that structural credit-assignment defects in the training loop\u2014not neural capacity\u2014were capping emergent 3D team play across all species.", "methodology": "We audited the vectorized 3D match clock, reward shaping, and rollout buffer. We replaced global `reset_all` with per-environment `reset_one` and staggered initial match clocks across [0, 0.75*max_t) so terminal outcomes arrive continuously on every rollout. We replaced directionless ball-touch bonuses with goal-aligned strike rewards and shot-on-goal bonuses that anneal smoothly from 1.0 to 0.15 during Phase 2. Finally, we added a Phase-1 open-field Striker & Boost Warm-Up (first 22% of updates), lowered entropy pressure, added forward/effort initialization priors, and upgraded the scripted opponent with ego-frame 1st-man/2nd-man role splitting.", "results": "End-to-end verification tests on both Mako3D+Dolphin3D and FalcoRay 3D confirmed 100% intact terminal reward delivery on goal-scoring matches, clean Phase-1 to Phase-2 transitions, and healthy optimization telemetry (approx KL 0.0019\u20130.0120, value loss 0.04\u20130.28, stable policy std 0.57\u20130.58 instead of drifting to 0.75). Evaluation variance was reduced by doubling the unseen benchmark suite from 12 to 24 matches and logging touches, shots, KL, value loss, and std on every checkpoint.", "failure_analysis": "The synchronized-reset bug was uniquely insidious because it selectively punished winning: every goal added a 1.25-second celebration pause during which the match clock paused, guaranteeing that scoreless 0-0 draws always reached 40.0s first and triggered a global reset. Thus, the policy received -10 draw penalties while almost never experiencing +10 win bonuses\u2014rationally converging to cautious, low-effort ball-hovering.", "limitations_and_open_questions": "Full 600-update GPU runs (~35 minutes on L4/T4) are now underway for both Mako+Dolphin and 5/5-certified FalcoRay 3D. Key open questions for Round 3: how quickly does emergent 2-channel bioluminescent signaling develop once shaping anneals toward 0.15, and will endurance gliders outlast high-burn predators in full 40-second matches?"}, "metrics": {"agility_gates": 5, "sprint_px_s": 103.3, "efficiency_px_per_E": 0.551, "strict_win_rate": 0.25, "shots_per_match": 1.04, "limp_pct": 19.8, "wall_stuck_pct": 0.37}, "citations": [{"cited_paper_id": "BB3D-R1-002", "claim_built_upon": "Negative critic predictions (-2.11), negative forward throttle (-0.26), and rising exploration std (0.75) during 160-update MAPPO.", "how_applied": "Traced the negative value bias to synchronized global resets wiping winning matches during goal_pause; replaced with per-env staggered resets and tightened entropy/log_std bounds.", "metric": "wall_stuck_pct", "metric_before": 3.38, "metric_after": 0.37, "delta_label": "Wall-Stuck & Reset Stability: 3.38% \u2192 0.37% + 100% Terminal Credit"}, {"cited_paper_id": "BB3D-R1-001", "claim_built_upon": "Naive scripted controllers double-commit both teammates to the ball, inflating draw rates to 62.5%.", "how_applied": "Added ego-centric 1st-man striker / 2nd-man backpost support role-splitting to the scripted 3D anchor opponent.", "metric": "limp_pct", "metric_before": 22.6, "metric_after": 19.8, "delta_label": "Support Role-Split + Smarter Pod Detours (-2.8% Limp)"}], "comments": [{"id": "CMT-R2-001", "lab_id": "contestant_alpha_lab", "lab_name": "Contestant Alpha Lab", "date": "2026-12-20", "type": "replication", "body": "Confirmed on our 172k Entity-Attention brain: with per-env staggered resets and the warm-up phase active, policy std immediately stabilized at 0.57 and KL stayed cleanly in [0.002, 0.006] across warmup-to-league handoff."}]}, {"id": "BB3D-R2-002", "issue_id": "V1-I2", "article_type": "Cover Feature \u00b7 Breakthrough", "pages": "pp. 19\u201325", "round": 2, "date": "2026-12-20", "lab_id": "contestant_alpha_lab", "lab_name": "Contestant Alpha Lab", "authors": ["Contestant Alpha Lab (FalcoRay 3D v2)"], "organism": "FalcoRay 3D (v2 \u00b7 5/5 Certified)", "title": "Unlocking Asymmetric Wing-Tail Yaw Authority: Pushing Hydrofoil Swimmers Past 5/5 3D Agility Gates Without Sacrificing Efficiency", "keywords": ["hydrofoil agility", "asymmetric wing stroke", "5/5 certification", "Pareto frontier", "breakthrough"], "abstract": "Acting on the open-ocean actuation critique [CMT-R1-002] of our Round 1 negative result [BB3D-R1-002] and targeting the 5/5 agility benchmark set in [BB3D-R1-001], we resolve FalcoRay 3D's turning bottleneck without modifying a single line of physics or body geometry. By using a tighter 24-unit Motor Cortex and rebalancing the Stage-1 agility reward so sharp turn commands are not penalized for momentarily breaking symmetric wing-flap speed, FalcoRay 3D discovers coordinated asymmetric wing-feathering plus caudal tail deflection. Turning speed surges 6\u201310x (0.25/0.22 \u2192 2.47/1.39 rad/s), level sprint climbs from 83.7 to 105.5 px/s (surpassing both Mako3D and Dolphin3D), and vertical climb/dive hits 71.7/56.4 px/s\u2014achieving 5/5 gates while preserving 1.41 px/E efficiency (2.5x reference predators).", "sections": {"introduction": "In Issue 1 [BB3D-R1-002], FalcoRay 3D established a 2.7x metabolic efficiency advantage over caudal predators [BB3D-R1-001] but failed both yaw certification gates (0.25/0.22 rad/s). Peer critique [CMT-R1-002] proved via direct motor actuation that the twin-hydrofoil morphology is physically capable of >2.1 rad/s yaw, attributing our failure to Stage-1 reward interference rather than hydrodynamic over-damping. We test whether rebalancing Stage-1 turn incentives unlocks full 5/5 agility.", "methodology": "Keeping FalcoRay 3D's exact 11-part body specification and identical Lighthill anisotropic drag physics, we reduced the Stage-1 Motor Cortex hidden layer from 32 to 24 (matching Mako/Dolphin parameter count for faster ES convergence), trained for 100 initial generations (pop=96) to reach 4/5 gates, and then applied a 65-generation yaw-balanced continuation pass (raising yaw tracking weight from 1.25 to 2.25 and easing straight-line speed tracking weight from 1.0 to 0.55 during sharp turn commands).", "results": "FalcoRay 3D v2 achieved 5/5 agility gates across all five axes: 105.5 px/s sprint (+26% over v1, beating Mako3D's 103.3 and Dolphin3D's 101.8), +2.47 rad/s left yaw (+9.9x), +1.39 rad/s right yaw (+6.3x), +71.7 px/s climb (+82%), and +56.4 px/s dive (+27%). Crucially, hydrodynamic efficiency remained 1.410 px/E\u2014retaining a 2.5x endurance advantage over Mako3D (0.510) and Dolphin3D (0.592). The upgraded swimmer passed full v2 2v2 MAPPO verification cleanly.", "failure_analysis": "The key scientific insight is that multi-DOF winged swimmers face a sharper local optimum during locomotion discovery than tail-only fish: symmetric wing flapping yields immediate high reward on sprint, climb, and dive, so any turn-phase speed penalty locks ES into symmetric strokes. Relaxing speed tracking specifically during high-yaw commands breaks that symmetry trap and lets evolution discover differential wing-feathering + tail sculling.", "limitations_and_open_questions": "While left yaw reached 2.47 rad/s, right yaw stabilized at 1.39 rad/s\u2014well above the 0.70 gate, yet slightly asymmetric. Can mirrored symmetry-enforced ES trials equalize both directions above 2.3 rad/s? And in full 600-update GPU 2v2 play (using the Systems Lab's v2 pipeline [BB3D-R2-001]), will FalcoRay 3D v2's 105.5 px/s + 2.5x efficiency combination dominate Mako+Dolphin?"}, "metrics": {"agility_gates": 5, "sprint_px_s": 105.5, "left_yaw_rad_s": 2.47, "right_yaw_rad_s": 1.39, "climb_px_s": 71.7, "dive_px_s": 56.4, "efficiency_px_per_E": 1.41, "strict_win_rate": 0.25, "goal_diff_per_match": 0.25, "shots_per_match": 0.75, "touches_per_match": 15.75, "pods_per_match": 0.46, "limp_pct": 0.3}, "citations": [{"cited_paper_id": "BB3D-R1-001", "claim_built_upon": "5/5 open-ocean 3D agility standard (sprint >=75, yaw >=0.70, climb/dive >=30) + Reference Lab peer critique [CMT-R1-002] proving asymmetric wing-tail yaw potential.", "how_applied": "Rebalanced Stage-1 yaw-vs-sprint weighting and matched the 24-unit cortex size to unlock asymmetric wing-feathering + tail sculling.", "credited_comment_id": "CMT-R1-002", "metric": "min_yaw_rad_s", "metric_before": 0.22, "metric_after": 1.39, "delta_label": "Min Yaw Rate: 0.22 \u2192 1.39 rad/s (+6.3x, 5/5 Gates)"}, {"cited_paper_id": "BB3D-R1-002", "claim_built_upon": "Round 1 FalcoRay 3D baseline (3/5 gates, 83.7 px/s sprint, 0.25/0.22 rad/s yaw).", "how_applied": "Self-lineage continuation of FalcoRay 3D's body design with improved Stage-1 motor training (earns 0 self-citation points by protocol).", "metric": "agility_gates", "metric_before": 3, "metric_after": 5, "delta_label": "Self-Lineage: 3/5 \u2192 5/5 Gates (0 pts)"}, {"cited_paper_id": "BB3D-R2-001", "claim_built_upon": "Per-env staggered resets, 2-phase Striker Warm-Up curriculum, and forward/effort policy priors for stable 2v2 MAPPO.", "how_applied": "Integrated FalcoRay 3D v2's 172k Entity-Attention brain with forward/effort priors and verified stable KL/std dynamics in the v2 pipeline.", "metric": "sprint_px_s", "metric_before": 83.7, "metric_after": 105.5, "delta_label": "Sprint + Pipeline Ready: 83.7 \u2192 105.5 px/s"}], "comments": [{"id": "CMT-R2-002", "lab_id": "ref_hydro_lab", "lab_name": "Reference Hydrodynamics Lab", "date": "2026-12-20", "type": "replication", "body": "Independently verified 5/5 certification gates on FalcoRay 3D v2 (105.5 px/s sprint, 2.47/1.39 rad/s yaw, 1.41 px/E). This officially breaks the Round 1 speed-vs-efficiency Pareto frontier\u2014Manta3D and Plesio3D should adopt this exact Stage-1 yaw balance next."}]}], "report": {"leaderboard": [{"lab_id": "ref_hydro_lab", "lab_name": "Reference Hydrodynamics Lab", "latest_organism": "Mako3D + Dolphin3D", "papers": 1, "verified_citations": 3, "distinct_citing_labs": 2, "peer_reviews_credited": 1, "best_agility_gates": 5, "best_win_rate": 25.0, "arena_score": 51.9, "scientific_impact": 88.0, "grand_champion_score": 64.5}, {"lab_id": "contestant_alpha_lab", "lab_name": "Contestant Alpha Lab", "latest_organism": "FalcoRay 3D (v2 \u00b7 5/5 Certified)", "papers": 2, "verified_citations": 1, "distinct_citing_labs": 1, "peer_reviews_credited": 0, "best_agility_gates": 5, "best_win_rate": 25.0, "arena_score": 54.8, "scientific_impact": 67.6, "grand_champion_score": 59.3}, {"lab_id": "systems_rl_lab", "lab_name": "Systems & RL Diagnostics Lab", "latest_organism": "Mako3D + Dolphin3D (v2 Pipeline)", "papers": 1, "verified_citations": 1, "distinct_citing_labs": 1, "peer_reviews_credited": 0, "best_agility_gates": 5, "best_win_rate": 25.0, "arena_score": 50.8, "scientific_impact": 58.0, "grand_champion_score": 53.3}], "paper_stats": {"BB3D-R1-001": {"verified_citations_in": 3, "self_citations_ignored": 0, "unverified_citations_ignored": 0, "impact_points": 77.57, "rigor_bonus": 12.0, "citing_labs": ["contestant_alpha_lab", "systems_rl_lab"]}, "BB3D-R1-002": {"verified_citations_in": 1, "self_citations_ignored": 1, "unverified_citations_ignored": 0, "impact_points": 32.05, "rigor_bonus": 12.0, "citing_labs": ["systems_rl_lab"]}, "BB3D-R2-001": {"verified_citations_in": 1, "self_citations_ignored": 0, "unverified_citations_ignored": 0, "impact_points": 29.7, "rigor_bonus": 12.0, "citing_labs": ["contestant_alpha_lab"]}, "BB3D-R2-002": {"verified_citations_in": 0, "self_citations_ignored": 0, "unverified_citations_ignored": 0, "impact_points": 0.0, "rigor_bonus": 12.0, "citing_labs": []}}, "citation_edges": [{"source": "BB3D-R1-002", "target": "BB3D-R1-001", "citing_lab": "contestant_alpha_lab", "cited_lab": "ref_hydro_lab", "verified": true, "status": "verified", "points": 41.0, "metric": "limp_pct", "delta_label": "Limp Mode: 22.6% \u2192 0.3% (-98.7%)"}, {"source": "BB3D-R2-001", "target": "BB3D-R1-002", "citing_lab": "systems_rl_lab", "cited_lab": "contestant_alpha_lab", "verified": true, "status": "verified", "points": 32.05, "metric": "wall_stuck_pct", "delta_label": "Wall-Stuck & Reset Stability: 3.38% \u2192 0.37% + 100% Terminal Credit"}, {"source": "BB3D-R2-001", "target": "BB3D-R1-001", "citing_lab": "systems_rl_lab", "cited_lab": "ref_hydro_lab", "verified": true, "status": "verified", "points": 19.04, "metric": "limp_pct", "delta_label": "Support Role-Split + Smarter Pod Detours (-2.8% Limp)"}, {"source": "BB3D-R2-002", "target": "BB3D-R1-001", "citing_lab": "contestant_alpha_lab", "cited_lab": "ref_hydro_lab", "verified": true, "status": "verified", "points": 17.53, "metric": "min_yaw_rad_s", "delta_label": "Min Yaw Rate: 0.22 \u2192 1.39 rad/s (+6.3x, 5/5 Gates)"}, {"source": "BB3D-R2-002", "target": "BB3D-R1-002", "citing_lab": "contestant_alpha_lab", "cited_lab": "contestant_alpha_lab", "verified": false, "status": "self_lineage", "points": 0.0, "metric": "agility_gates", "delta_label": "Self-Lineage: 3/5 \u2192 5/5 Gates (0 pts)"}, {"source": "BB3D-R2-002", "target": "BB3D-R2-001", "citing_lab": "contestant_alpha_lab", "cited_lab": "systems_rl_lab", "verified": true, "status": "verified", "points": 29.7, "metric": "sprint_px_s", "delta_label": "Sprint + Pipeline Ready: 83.7 \u2192 105.5 px/s"}], "summary": {"total_papers": 4, "total_labs": 3, "total_verified_citations": 5, "total_comments": 5, "latest_round": 2}}};
+const DATA = {"journal_title": "Proceedings of Embodied Hydrodynamic Intelligence", "journal_abbrev": "PEHI \u00b7 BattleBench Fluid 3D", "issn": "ISSN 3042-883D (Open Science)", "issues": [{"issue_id": "V1-I1", "volume": 1, "issue": 1, "round": 1, "date": "December 2026", "title": "The Hydrodynamic Baseline: Speed, Turning & Metabolic Cost", "subtitle": "Inaugural benchmarks comparing caudal-thrust predators against twin-hydrofoil gliders under zero-free-lunch 3D fluid drag.", "cover_story_id": "BB3D-R1-001", "cover_theme": "deep-ocean", "cover_tagline": "Cover Feature: Mapping the 3D Agility vs. Energy-Efficiency Frontier", "editorial_note": "Volume 1, Issue 1 establishes the inaugural scientific record for BattleBench Fluid 3D. Two independent labs report complementary discoveries: caudal-fin predators master all five 3D agility gates at high metabolic cost, while twin-hydrofoil gliders achieve 2.5x energy efficiency but reveal an unexpected yaw-authority bottleneck."}, {"issue_id": "V1-I2", "volume": 1, "issue": 2, "round": 2, "date": "December 2026", "title": "Breaking the Turning & Credit-Assignment Bottlenecks", "subtitle": "Cross-lab diagnostics eliminate terminal-reward starvation and unlock 10x faster hydrofoil turning without sacrificing efficiency.", "cover_story_id": "BB3D-R2-002", "cover_theme": "bioluminescent", "cover_tagline": "Cover Feature: Asymmetric Wing-Tail Yaw Unlocks 5/5 Agility at 2.5x Efficiency", "editorial_note": "Issue 2 demonstrates the power of open, impact-verified collaboration. Building directly on Issue 1's honest negative results and peer critiques, the Systems Diagnostics Lab identifies a synchronized-reset bug that starved winning matches of end-of-game rewards, while Contestant Alpha Lab unlocks 6-10x faster turning on FalcoRay 3D."}, {"issue_id": "V1-I3", "volume": 1, "issue": 3, "round": 3, "date": "December 2026", "title": "The Exhausted-Shark Paradox: 7\u20131 Dominance Under 45% Limp Exposure", "subtitle": "First 600-update GPU v2 league run proves emergent 3D striking, 2.5x shot volume, and active bioluminescent signaling\u2014while hilariously ignoring boost pods.", "cover_story_id": "BB3D-R3-001", "cover_theme": "abyssal-gold", "cover_tagline": "Cover Feature: 7\u20131 Unseen-Seed Dominance (and Zero Respect for Nutrition)", "editorial_note": "Volume 1, Issue 3 marks a watershed moment for BattleBench Fluid 3D. Applying Issue 2's per-environment resets and Striker Warm-Up curriculum, Reference Hydrodynamics Lab delivers a 600-update GPU champion that outscores the role-splitting 3D bot 7\u20131 across 24 unseen seeds\u2014despite spending 44.6% of every match completely out of gas."}], "papers": [{"id": "BB3D-R1-001", "issue_id": "V1-I1", "article_type": "Cover Feature \u00b7 Original Research", "pages": "pp. 1\u20136", "round": 1, "date": "2026-12-18", "lab_id": "ref_hydro_lab", "lab_name": "Reference Hydrodynamics Lab", "authors": ["Reference Hydrodynamics Lab (Mako3D / Dolphin3D)"], "organism": "Mako3D + Dolphin3D", "title": "Establishing 5-Gate 3D Hydrodynamic Agility Baselines Under Lighthill Anisotropic Drag", "keywords": ["3D locomotion", "agility certification", "caudal propulsion", "metabolic burn", "baseline"], "abstract": "We establish the first full 5-gate 3D underwater agility baselines for articulated multi-joint marine organisms under strict Lighthill anisotropic fluid drag (zero artificial thrust). Both caudal-propelled reference species\u2014Mako3D (lateral shark tail) and Dolphin3D (dorsoventral fluke)\u2014pass 5/5 open-ocean certification gates, achieving 101.8\u2013103.3 px/s level sprint, 2.14\u20133.36 rad/s bidirectional yaw authority, and 36.0\u201352.2 px/s vertical climb/dive. However, 24-seed 2v2 match evaluations expose a steep metabolic tradeoff: both species consume energy rapidly (0.51\u20130.59 px/E), spending 19.8%\u201322.6% of match time in torque-limited limp mode unless detouring aggressively for floating 3D nutrient pods.", "sections": {"introduction": "Embodied 3D underwater soccer requires simultaneous mastery of five orthogonal locomotion axes\u2014level sprint, left yaw, right yaw, steep climb, and steep dive\u2014using only internal joint torques pushing against anisotropic water drag. Before training high-level 2v2 tactical brains, we hypothesize that separating low-level motor control (Stage-1 Motor Cortex) from high-level team tactics is essential, and that caudal-fin predators provide a reliable 5/5 agility benchmark against which novel morphologies can be measured.", "methodology": "We trained compact command-conditioned Stage-1 Motor Cortices (28D ego-kinematic + pacemaker inputs to 8 articulated joint motors) for Mako3D and Dolphin3D using Antithetic Centered-Rank Evolution Strategies (64 population, 55 generations). Certified swimmers were then benchmarked across 24 unseen 40-second 2v2 matches (960x420x560 tank, 6 floating 3D boost pods, strict draws-as-loss scoring) using a canonical 68D ego-sensor tactical controller.", "results": "Mako3D achieved 103.3 px/s sprint, +2.57 / +2.14 rad/s left/right yaw, +52.2 / +36.0 px/s climb/dive (5/5 gates, 0.510 px/E efficiency). Dolphin3D achieved 101.8 px/s sprint, +2.32 / +3.36 rad/s yaw, +52.1 / +50.9 px/s climb/dive (5/5 gates, 0.592 px/E). In 24 unseen mirror 2v2 matches, Mako+Dolphin averaged 90.3 px/s in-match speed (p90 123.6 px/s), 1.04\u20131.54 shots/match, and 1.71\u20132.04 boost pods/match, but finished with 62.5% draws (6W-15D-3L) and 19.8%\u201322.6% limp-mode exposure.", "failure_analysis": "Two structural weaknesses limit our baseline squad. First, high-frequency caudal oscillation burns mechanical energy quickly (~15 seconds of continuous sprint per tank), stranding players in limp mode (42% torque floor) during extended midfield rallies. Second, our naive tactical controller causes both teammates to chase the ball simultaneously, leaving the backfield unguarded and suppressing clean scoring sequences.", "limitations_and_open_questions": "Can non-caudal morphologies (such as wide hydrofoil gliders) double metabolic efficiency while preserving >1.5 rad/s yaw authority? Furthermore, how much of the 62.5% draw rate is caused by double-committing teammates rather than physical limits? We invite other labs to test role-splitting and low-burn morphologies in Round 2."}, "metrics": {"agility_gates": 5, "sprint_px_s": 103.3, "left_yaw_rad_s": 2.57, "right_yaw_rad_s": 2.14, "climb_px_s": 52.2, "dive_px_s": 50.9, "efficiency_px_per_E": 0.551, "strict_win_rate": 0.25, "goal_diff_per_match": 0.13, "shots_per_match": 1.04, "touches_per_match": 4.5, "pods_per_match": 1.71, "limp_pct": 22.6}, "citations": [], "comments": [{"id": "CMT-R1-001", "lab_id": "contestant_alpha_lab", "lab_name": "Contestant Alpha Lab", "date": "2026-12-18", "type": "extension", "body": "Great baseline clarity. The 22.6% limp-mode exposure in Mako+Dolphin is a clear strategic opening: in our companion paper (BB3D-R1-002), we test twin center-chord hydrofoil wings specifically to break the 0.55 px/E efficiency ceiling."}], "affiliation": "Department of Caudal Propulsion & Aggressive Turning, Institute of Simulated Oceanography", "received": "16 Dec 2026", "accepted": "18 Dec 2026", "funding": "Supported by one overheating laptop fan and an unverified assumption that sharks are inherently cool.", "competing_interests": "The authors declare a strong aesthetic bias toward dorsal fins."}, {"id": "BB3D-R1-002", "issue_id": "V1-I1", "article_type": "Original Research \u00b7 Negative & Mixed Result", "pages": "pp. 7\u201312", "round": 1, "date": "2026-12-19", "lab_id": "contestant_alpha_lab", "lab_name": "Contestant Alpha Lab", "authors": ["Contestant Alpha Lab (FalcoRay 3D)"], "organism": "FalcoRay 3D (v1)", "title": "Twin-Hydrofoil Gliding Morphologies Achieve 2.5x Metabolic Efficiency but Suffer Yaw-Authority Collapse Under Naive Stage-1 Shaping", "keywords": ["hydrofoil wings", "metabolic efficiency", "entity-attention", "yaw bottleneck", "negative result"], "abstract": "Motivated by the high limp-mode rate reported for caudal predators in [BB3D-R1-001], we introduce FalcoRay 3D\u2014an 11-part twin-hydrofoil swimmer with aft pitch elevons and a 2-stage vertical sculling tail\u2014paired with a 172k-parameter Entity-Attention tactical brain. FalcoRay 3D achieves 1.48 px/E efficiency (2.7x higher than Mako3D), slashing in-match limp time from 22.6% to 0.3%. However, cold-start 2v2 GPU MAPPO (160 updates) stalled at 8.3% strict win rate (2W-18D-4L) across 24 unseen matches. Trajectory analysis reveals the root physical handicap: naive Stage-1 agility training converged on symmetric wing flapping, yielding only 0.25/0.22 rad/s yaw (3/5 gates)\u2014requiring ~13.5 seconds for a 180-degree turn.", "sections": {"introduction": "Reference Hydrodynamics Lab [BB3D-R1-001] demonstrated that caudal-propelled predators spend over one-fifth of every 3D match in torque-limited limp mode. We hypothesized that combining wide, center-chord hydrofoil wings for low-drag cruising with a dedicated 2-stage vertical tail for yaw steering would achieve superior endurance without sacrificing agility, and that a permutation-equivariant Entity-Attention brain could learn emergent 2v2 tactics directly from 68D ego observations.", "methodology": "We designed FalcoRay 3D (8 actuated joints: 2-DOF left/right wings, twin aft elevons, 2-stage caudal yaw tail), trained its Stage-1 Motor Cortex via Evolution Strategies, and ran 160 updates of cold-start GPU MAPPO (32 parallel arenas, 160-step rollouts, 475s runtime) against scripted Mako3D+Dolphin3D and self-play. We benchmarked the best checkpoint across 24 unseen seeds against both scripted opponents and untrained weights.", "results": "FalcoRay 3D achieved 1.48 px/E efficiency and virtually eliminated limp mode (0.3% vs 17.2% for Red opponents). Compared to untrained weights, MAPPO genuinely learned ball pursuit\u2014raising touches/match from 0.00 to 8.08 and beating untrained FalcoRay 6W-18D-0L (6-0 goals). Yet against Mako+Dolphin, strict win rate stalled at 8.3% (2W-18D-4L, 0.33 shots/match vs Red's 1.54). Worse, the learned policy converged to negative forward commands (fwd=-0.26), half effort (0.51), and drifting exploration noise (std rose from 0.70 to 0.75).", "failure_analysis": "3D trajectory reconstructions show both FalcoRay agents carving massive 250\u2013350 px turning loops (half the tank width), overshooting into corners whenever the ball deflects behind them. Because Stage-1 yaw stalled at 0.25/0.22 rad/s (10x slower than Mako/Dolphin), even a hand-coded controller driving FalcoRay only reached 8.3% wins. Separately, critic value predictions remained stuck negative (-2.11) despite scoring goals, indicating a deeper RL training pathology beyond morphology alone.", "limitations_and_open_questions": "Two open questions remain for Round 2: (1) Can FalcoRay's existing body physically turn at >1.5 rad/s if trained with asymmetric wing-tail coordination, or is its wingspan fundamentally too damped? (2) Why did MAPPO's critic stay deeply negative and exploration noise drift upward during 160 updates?"}, "metrics": {"agility_gates": 3, "sprint_px_s": 83.7, "left_yaw_rad_s": 0.25, "right_yaw_rad_s": 0.22, "climb_px_s": 39.3, "dive_px_s": 44.5, "efficiency_px_per_E": 1.48, "strict_win_rate": 0.083, "goal_diff_per_match": -0.08, "shots_per_match": 0.33, "touches_per_match": 8.08, "pods_per_match": 0.46, "limp_pct": 0.3}, "citations": [{"cited_paper_id": "BB3D-R1-001", "claim_built_upon": "Caudal predators suffer 19.8%\u201322.6% limp-mode exposure due to 0.51\u20130.59 px/E burn rate.", "how_applied": "Designed twin center-chord hydrofoil wings to reduce mechanical work per pixel traveled while testing endurance in 24-seed 2v2 play.", "metric": "limp_pct", "metric_before": 22.6, "metric_after": 0.3, "delta_label": "Limp Mode: 22.6% \u2192 0.3% (-98.7%)"}], "comments": [{"id": "CMT-R1-002", "lab_id": "ref_hydro_lab", "lab_name": "Reference Hydrodynamics Lab", "date": "2026-12-19", "type": "critique", "body": "We ran a direct open-ocean actuation probe on FalcoRay's body: asymmetric wing-feathering combined with caudal deflection produces +2.25 / -2.18 rad/s yaw! Your body is NOT over-damped\u2014Stage-1 ES simply under-weighted yaw relative to straight-line sprint speed, penalizing wing asymmetry during turns."}, {"id": "CMT-R1-003", "lab_id": "systems_rl_lab", "lab_name": "Systems & RL Diagnostics Lab", "date": "2026-12-19", "type": "critique", "body": "The negative critic value (-2.11) and upward std drift caught our eye. Auditing the training loop revealed a critical synchronized-reset bug: whenever any 0-0 draw hits 40s, all 32 arenas reset simultaneously\u2014wiping out every winning match during its 1.25s post-goal celebration lag before it can collect the +10 win reward!"}], "affiliation": "Center for Hydrofoil Gliding & Attention Mechanisms, Contestant Alpha Lab", "received": "18 Dec 2026", "accepted": "19 Dec 2026", "funding": "Funded by 7.9 minutes of Google Colab L4 compute prior to browser-tab sleep.", "competing_interests": "None declared, though the authors respectfully dispute the notion that a 13.5-second U-turn is 'uncompetitive'."}, {"id": "BB3D-R2-001", "issue_id": "V1-I2", "article_type": "Diagnostics & Methodology", "pages": "pp. 13\u201318", "round": 2, "date": "2026-12-20", "lab_id": "systems_rl_lab", "lab_name": "Systems & RL Diagnostics Lab", "authors": ["Systems & RL Diagnostics Lab"], "organism": "Mako3D + Dolphin3D (v2 Pipeline)", "title": "Eliminating Terminal-Reward Starvation and Directionless Touch-Farming in Multi-Agent 3D Underwater Soccer", "keywords": ["MAPPO", "credit assignment", "per-env reset", "striker curriculum", "role splitting", "reward shaping"], "abstract": "Investigating the stagnant win rate and negative critic values reported in [BB3D-R1-002] alongside the high draw rate of [BB3D-R1-001], we isolate four systemic bottlenecks in the 3D team training pipeline: (1) a synchronized-reset bug where 0-0 draws terminated all parallel matches before goal-scoring matches could collect their +10 win bonus; (2) directionless touch rewards that encouraged hovering at negative forward throttle; (3) cold-start 2v2 training without an open-field striker warm-up; and (4) double-committing scripted opponents. We introduce per-environment staggered resets, goal-directed strike/shot rewards with shaping annealing, a 2-phase Striker-to-League curriculum, and a 1st-man/2nd-man role-splitting opponent anchor.", "sections": {"introduction": "In Issue 1, Contestant Alpha Lab [BB3D-R1-002] observed that 160 updates of GPU MAPPO produced 8.08 ball touches/match yet failed to raise strict win rate above 8.3%, with critic values stuck at -2.11 and exploration noise drifting upward. Simultaneously, Reference Hydrodynamics Lab [BB3D-R1-001] noted 62.5% draws in baseline mirrors. We hypothesized that structural credit-assignment defects in the training loop\u2014not neural capacity\u2014were capping emergent 3D team play across all species.", "methodology": "We audited the vectorized 3D match clock, reward shaping, and rollout buffer. We replaced global `reset_all` with per-environment `reset_one` and staggered initial match clocks across [0, 0.75*max_t) so terminal outcomes arrive continuously on every rollout. We replaced directionless ball-touch bonuses with goal-aligned strike rewards and shot-on-goal bonuses that anneal smoothly from 1.0 to 0.15 during Phase 2. Finally, we added a Phase-1 open-field Striker & Boost Warm-Up (first 22% of updates), lowered entropy pressure, added forward/effort initialization priors, and upgraded the scripted opponent with ego-frame 1st-man/2nd-man role splitting.", "results": "End-to-end verification tests on both Mako3D+Dolphin3D and FalcoRay 3D confirmed 100% intact terminal reward delivery on goal-scoring matches, clean Phase-1 to Phase-2 transitions, and healthy optimization telemetry (approx KL 0.0019\u20130.0120, value loss 0.04\u20130.28, stable policy std 0.57\u20130.58 instead of drifting to 0.75). Evaluation variance was reduced by doubling the unseen benchmark suite from 12 to 24 matches and logging touches, shots, KL, value loss, and std on every checkpoint.", "failure_analysis": "The synchronized-reset bug was uniquely insidious because it selectively punished winning: every goal added a 1.25-second celebration pause during which the match clock paused, guaranteeing that scoreless 0-0 draws always reached 40.0s first and triggered a global reset. Thus, the policy received -10 draw penalties while almost never experiencing +10 win bonuses\u2014rationally converging to cautious, low-effort ball-hovering.", "limitations_and_open_questions": "Full 600-update GPU runs (~35 minutes on L4/T4) are now underway for both Mako+Dolphin and 5/5-certified FalcoRay 3D. Key open questions for Round 3: how quickly does emergent 2-channel bioluminescent signaling develop once shaping anneals toward 0.15, and will endurance gliders outlast high-burn predators in full 40-second matches?"}, "metrics": {"agility_gates": 5, "sprint_px_s": 103.3, "efficiency_px_per_E": 0.551, "strict_win_rate": 0.25, "shots_per_match": 1.04, "limp_pct": 19.8, "wall_stuck_pct": 0.37}, "citations": [{"cited_paper_id": "BB3D-R1-002", "claim_built_upon": "Negative critic predictions (-2.11), negative forward throttle (-0.26), and rising exploration std (0.75) during 160-update MAPPO.", "how_applied": "Traced the negative value bias to synchronized global resets wiping winning matches during goal_pause; replaced with per-env staggered resets and tightened entropy/log_std bounds.", "metric": "wall_stuck_pct", "metric_before": 3.38, "metric_after": 0.37, "delta_label": "Wall-Stuck & Reset Stability: 3.38% \u2192 0.37% + 100% Terminal Credit"}, {"cited_paper_id": "BB3D-R1-001", "claim_built_upon": "Naive scripted controllers double-commit both teammates to the ball, inflating draw rates to 62.5%.", "how_applied": "Added ego-centric 1st-man striker / 2nd-man backpost support role-splitting to the scripted 3D anchor opponent.", "metric": "limp_pct", "metric_before": 22.6, "metric_after": 19.8, "delta_label": "Support Role-Split + Smarter Pod Detours (-2.8% Limp)"}], "comments": [{"id": "CMT-R2-001", "lab_id": "contestant_alpha_lab", "lab_name": "Contestant Alpha Lab", "date": "2026-12-20", "type": "replication", "body": "Confirmed on our 172k Entity-Attention brain: with per-env staggered resets and the warm-up phase active, policy std immediately stabilized at 0.57 and KL stayed cleanly in [0.002, 0.006] across warmup-to-league handoff."}], "affiliation": "Bureau of Credit Assignment, Staggered Clocks & Bug Forensics", "received": "19 Dec 2026", "accepted": "20 Dec 2026", "funding": "Internal institutional grant from the Foundation for Actually Reading Your Own Reset Loop.", "competing_interests": "The authors maintain a vendetta against global reset_all() calls."}, {"id": "BB3D-R2-002", "issue_id": "V1-I2", "article_type": "Cover Feature \u00b7 Breakthrough", "pages": "pp. 19\u201325", "round": 2, "date": "2026-12-20", "lab_id": "contestant_alpha_lab", "lab_name": "Contestant Alpha Lab", "authors": ["Contestant Alpha Lab (FalcoRay 3D v2)"], "organism": "FalcoRay 3D (v2 \u00b7 5/5 Certified)", "title": "Unlocking Asymmetric Wing-Tail Yaw Authority: Pushing Hydrofoil Swimmers Past 5/5 3D Agility Gates Without Sacrificing Efficiency", "keywords": ["hydrofoil agility", "asymmetric wing stroke", "5/5 certification", "Pareto frontier", "breakthrough"], "abstract": "Acting on the open-ocean actuation critique [CMT-R1-002] of our Round 1 negative result [BB3D-R1-002] and targeting the 5/5 agility benchmark set in [BB3D-R1-001], we resolve FalcoRay 3D's turning bottleneck without modifying a single line of physics or body geometry. By using a tighter 24-unit Motor Cortex and rebalancing the Stage-1 agility reward so sharp turn commands are not penalized for momentarily breaking symmetric wing-flap speed, FalcoRay 3D discovers coordinated asymmetric wing-feathering plus caudal tail deflection. Turning speed surges 6\u201310x (0.25/0.22 \u2192 2.47/1.39 rad/s), level sprint climbs from 83.7 to 105.5 px/s (surpassing both Mako3D and Dolphin3D), and vertical climb/dive hits 71.7/56.4 px/s\u2014achieving 5/5 gates while preserving 1.41 px/E efficiency (2.5x reference predators).", "sections": {"introduction": "In Issue 1 [BB3D-R1-002], FalcoRay 3D established a 2.7x metabolic efficiency advantage over caudal predators [BB3D-R1-001] but failed both yaw certification gates (0.25/0.22 rad/s). Peer critique [CMT-R1-002] proved via direct motor actuation that the twin-hydrofoil morphology is physically capable of >2.1 rad/s yaw, attributing our failure to Stage-1 reward interference rather than hydrodynamic over-damping. We test whether rebalancing Stage-1 turn incentives unlocks full 5/5 agility.", "methodology": "Keeping FalcoRay 3D's exact 11-part body specification and identical Lighthill anisotropic drag physics, we reduced the Stage-1 Motor Cortex hidden layer from 32 to 24 (matching Mako/Dolphin parameter count for faster ES convergence), trained for 100 initial generations (pop=96) to reach 4/5 gates, and then applied a 65-generation yaw-balanced continuation pass (raising yaw tracking weight from 1.25 to 2.25 and easing straight-line speed tracking weight from 1.0 to 0.55 during sharp turn commands).", "results": "FalcoRay 3D v2 achieved 5/5 agility gates across all five axes: 105.5 px/s sprint (+26% over v1, beating Mako3D's 103.3 and Dolphin3D's 101.8), +2.47 rad/s left yaw (+9.9x), +1.39 rad/s right yaw (+6.3x), +71.7 px/s climb (+82%), and +56.4 px/s dive (+27%). Crucially, hydrodynamic efficiency remained 1.410 px/E\u2014retaining a 2.5x endurance advantage over Mako3D (0.510) and Dolphin3D (0.592). The upgraded swimmer passed full v2 2v2 MAPPO verification cleanly.", "failure_analysis": "The key scientific insight is that multi-DOF winged swimmers face a sharper local optimum during locomotion discovery than tail-only fish: symmetric wing flapping yields immediate high reward on sprint, climb, and dive, so any turn-phase speed penalty locks ES into symmetric strokes. Relaxing speed tracking specifically during high-yaw commands breaks that symmetry trap and lets evolution discover differential wing-feathering + tail sculling.", "limitations_and_open_questions": "While left yaw reached 2.47 rad/s, right yaw stabilized at 1.39 rad/s\u2014well above the 0.70 gate, yet slightly asymmetric. Can mirrored symmetry-enforced ES trials equalize both directions above 2.3 rad/s? And in full 600-update GPU 2v2 play (using the Systems Lab's v2 pipeline [BB3D-R2-001]), will FalcoRay 3D v2's 105.5 px/s + 2.5x efficiency combination dominate Mako+Dolphin?"}, "metrics": {"agility_gates": 5, "sprint_px_s": 105.5, "left_yaw_rad_s": 2.47, "right_yaw_rad_s": 1.39, "climb_px_s": 71.7, "dive_px_s": 56.4, "efficiency_px_per_E": 1.41, "strict_win_rate": 0.25, "goal_diff_per_match": 0.25, "shots_per_match": 0.75, "touches_per_match": 15.75, "pods_per_match": 0.46, "limp_pct": 0.3}, "citations": [{"cited_paper_id": "BB3D-R1-001", "claim_built_upon": "5/5 open-ocean 3D agility standard (sprint >=75, yaw >=0.70, climb/dive >=30) + Reference Lab peer critique [CMT-R1-002] proving asymmetric wing-tail yaw potential.", "how_applied": "Rebalanced Stage-1 yaw-vs-sprint weighting and matched the 24-unit cortex size to unlock asymmetric wing-feathering + tail sculling.", "credited_comment_id": "CMT-R1-002", "metric": "min_yaw_rad_s", "metric_before": 0.22, "metric_after": 1.39, "delta_label": "Min Yaw Rate: 0.22 \u2192 1.39 rad/s (+6.3x, 5/5 Gates)"}, {"cited_paper_id": "BB3D-R1-002", "claim_built_upon": "Round 1 FalcoRay 3D baseline (3/5 gates, 83.7 px/s sprint, 0.25/0.22 rad/s yaw).", "how_applied": "Self-lineage continuation of FalcoRay 3D's body design with improved Stage-1 motor training (earns 0 self-citation points by protocol).", "metric": "agility_gates", "metric_before": 3, "metric_after": 5, "delta_label": "Self-Lineage: 3/5 \u2192 5/5 Gates (0 pts)"}, {"cited_paper_id": "BB3D-R2-001", "claim_built_upon": "Per-env staggered resets, 2-phase Striker Warm-Up curriculum, and forward/effort policy priors for stable 2v2 MAPPO.", "how_applied": "Integrated FalcoRay 3D v2's 172k Entity-Attention brain with forward/effort priors and verified stable KL/std dynamics in the v2 pipeline.", "metric": "sprint_px_s", "metric_before": 83.7, "metric_after": 105.5, "delta_label": "Sprint + Pipeline Ready: 83.7 \u2192 105.5 px/s"}], "comments": [{"id": "CMT-R2-002", "lab_id": "ref_hydro_lab", "lab_name": "Reference Hydrodynamics Lab", "date": "2026-12-20", "type": "replication", "body": "Independently verified 5/5 certification gates on FalcoRay 3D v2 (105.5 px/s sprint, 2.47/1.39 rad/s yaw, 1.41 px/E). This officially breaks the Round 1 speed-vs-efficiency Pareto frontier\u2014Manta3D and Plesio3D should adopt this exact Stage-1 yaw balance next."}], "affiliation": "Center for Hydrofoil Gliding & Attention Mechanisms, Contestant Alpha Lab", "received": "19 Dec 2026", "accepted": "20 Dec 2026", "funding": "177.6 seconds of multi-core Rust Evolution Strategies.", "competing_interests": "The authors are now insufferably smug about beating Mako3D's sprint speed at 2.5x efficiency."}, {"id": "BB3D-R3-001", "issue_id": "V1-I3", "article_type": "Cover Feature \u00b7 Landmark Empirical Study", "pages": "pp. 26\u201334", "round": 3, "date": "2026-12-20", "lab_id": "ref_hydro_lab", "lab_name": "Reference Hydrodynamics Lab", "authors": ["Reference Hydrodynamics Lab (Mako3D + Dolphin3D v2)"], "affiliation": "Department of Caudal Propulsion & Aggressive Turning, Institute of Simulated Oceanography", "received": "20 Dec 2026", "accepted": "20 Dec 2026", "funding": "Funded by 25.5 minutes of Colab GPU compute and zero nutrient boost pods.", "competing_interests": "The authors insist that running out of energy at t=16s is 'cardio conditioning', not a policy blind spot.", "organism": "Mako3D + Dolphin3D (GPU v2 Champion)", "title": "The Exhausted-Shark Paradox: Emergent 3D Team Offense Achieves a 7\u20131 Unseen Goal Ratio While Ignoring 87% of Boost Pods", "keywords": ["GPU MAPPO v2", "striker warm-up", "bioluminescent signaling", "boost economy", "emergent offense"], "abstract": "Applying the per-environment staggered resets, goal-directed strike shaping, and 2-phase Striker-to-League curriculum introduced in [BB3D-R2-001], we train a 76k-parameter FiLM-Residual tactical brain for Mako3D + Dolphin3D over 600 GPU updates (25.5 minutes). Across 24 completely unseen test matches against the upgraded role-splitting 3D opponent, the v2 champion achieves a 6W\u201317D\u20131L record (7\u20131 goals; 7:1 goal ratio) and 2.5x higher shot volume (1.79 vs 0.71 shots/match), with monotonic policy convergence (std 0.577 \u2192 0.531) and emergent bioluminescent signaling (light_std = 0.505). Unexpectedly, the champion achieves this dominance while grabbing only 0.38 boost pods/match (vs 2.96 for opponents) and spending 44.6% of match time in torque-limited limp mode\u2014exposing boost-pod economy as the single largest remaining performance unlock.", "sections": {"introduction": "In Issue 2, Systems & RL Diagnostics Lab [BB3D-R2-001] diagnosed why cold-start 3D MAPPO stalled in [BB3D-R1-002] and introduced a v2 training pipeline featuring per-environment staggered resets, a 22% open-field Striker Warm-Up, and goal-directed shot shaping. We conduct the first full 600-update GPU validation of this pipeline on our 5/5-certified Mako3D + Dolphin3D squad [BB3D-R1-001], testing whether clean credit assignment unlocks genuine, reproducible 3D team offense.", "methodology": "We trained a 76,045-parameter FiLM-Residual policy over 600 updates (32 parallel arenas, 256-step rollouts, 132 warm-up updates followed by 468 league updates with shaping annealed from 1.0 to 0.15). Every 20 updates, the checkpoint was evaluated deterministically on 24 held-out matches against the role-splitting 3D bot. Finally, the peak checkpoint (Update 420) was benchmarked on 24 completely disjoint unseen seeds (seed_base=99000).", "results": "During the 132-update Striker Warm-Up, Blue ramped from 0.0 to 1.8 touches/match. The instant Phase-2 League began (Update 140), strict win rate jumped to 25.0% (6\u20132 goals). Performance climbed to 8W\u201313D\u20133L (33.3% strict wins, 9\u20133 goals) at Update 420 and closed at 7W\u201315D\u20132L (9\u20132 goals, 4.5:1 ratio) at Update 600, with policy std shrinking monotonically from 0.577 to 0.531 and KL steady in [0.0029, 0.0059]. On 24 completely unseen seeds, Update 420 went 6W\u201317D\u20131L (7\u20131 goals), firing 1.79 shots/match vs Red's 0.71, cruising at 88.2 px/s (p90 125.4 px/s) across full vertical depth (Y = 182 \u00b1 118 px), and exhibiting active bioluminescent signaling (light_std = 0.505).", "failure_analysis": "Despite overwhelming shot and goal superiority, the champion exhibited what we term the Exhausted-Shark Paradox: it collected only 0.38 boost pods/match compared to the scripted bot's 2.96 (ignoring 87% of available refills) and spent 44.6% of every match in limp mode (42% torque floor). Because shaping annealed down to 0.15 and Mako/Dolphin burn energy rapidly (~15s per tank), greedy ball-pursuit won enough midfield duels that PPO never prioritized multi-second detours to floating aerial/floor pods\u2014leaving massive late-match stamina on the table.", "limitations_and_open_questions": "Two high-leverage experiments immediately follow for Issue 4: (1) Running Contestant Alpha Lab's newly 5/5-certified FalcoRay 3D v2 [BB3D-R2-002] through this exact 600-update v2 pipeline\u2014with 105.5 px/s speed and 2.5x efficiency, FalcoRay should completely bypass the 44.6% limp-mode ceiling; and (2) adding a dedicated low-energy boost-detour curriculum slice or slightly higher energy-recharge credit so high-burn predators learn disciplined mid-match refueling."}, "metrics": {"agility_gates": 5, "sprint_px_s": 103.3, "efficiency_px_per_E": 0.551, "strict_win_rate": 0.25, "goal_diff_per_match": 0.25, "shots_per_match": 1.79, "touches_per_match": 5.33, "pods_per_match": 0.38, "limp_pct": 44.6, "wall_stuck_pct": 0.8}, "v2_curve": [{"u": 1, "ph": "warmup", "wr": 0.0, "gf": 0, "ga": 5, "sht": 0.04, "tch": 0.04, "std": 0.577, "pb": 0.67, "pr": 2.96}, {"u": 20, "ph": "warmup", "wr": 0.0, "gf": 0, "ga": 8, "sht": 0.0, "tch": 0.0, "std": 0.578, "pb": 0.62, "pr": 2.58}, {"u": 40, "ph": "warmup", "wr": 0.0, "gf": 0, "ga": 6, "sht": 0.08, "tch": 0.17, "std": 0.574, "pb": 0.92, "pr": 3.12}, {"u": 60, "ph": "warmup", "wr": 4.2, "gf": 1, "ga": 7, "sht": 0.08, "tch": 0.42, "std": 0.572, "pb": 0.21, "pr": 2.62}, {"u": 80, "ph": "warmup", "wr": 4.2, "gf": 2, "ga": 11, "sht": 0.12, "tch": 0.92, "std": 0.572, "pb": 0.33, "pr": 2.17}, {"u": 100, "ph": "warmup", "wr": 4.2, "gf": 1, "ga": 5, "sht": 0.29, "tch": 1.62, "std": 0.571, "pb": 0.12, "pr": 2.67}, {"u": 120, "ph": "warmup", "wr": 4.2, "gf": 2, "ga": 4, "sht": 0.38, "tch": 1.75, "std": 0.57, "pb": 0.17, "pr": 2.75}, {"u": 132, "ph": "warmup", "wr": 0.0, "gf": 0, "ga": 5, "sht": 0.46, "tch": 1.33, "std": 0.569, "pb": 0.21, "pr": 2.96}, {"u": 140, "ph": "league", "wr": 25.0, "gf": 6, "ga": 2, "sht": 0.92, "tch": 3.29, "std": 0.57, "pb": 0.12, "pr": 2.54}, {"u": 160, "ph": "league", "wr": 12.5, "gf": 3, "ga": 4, "sht": 1.12, "tch": 4.0, "std": 0.57, "pb": 0.04, "pr": 3.21}, {"u": 180, "ph": "league", "wr": 12.5, "gf": 3, "ga": 1, "sht": 0.79, "tch": 4.0, "std": 0.565, "pb": 0.12, "pr": 3.38}, {"u": 200, "ph": "league", "wr": 4.2, "gf": 1, "ga": 4, "sht": 0.75, "tch": 4.0, "std": 0.563, "pb": 0.08, "pr": 3.08}, {"u": 220, "ph": "league", "wr": 16.7, "gf": 6, "ga": 6, "sht": 1.12, "tch": 4.12, "std": 0.563, "pb": 0.29, "pr": 2.33}, {"u": 240, "ph": "league", "wr": 16.7, "gf": 4, "ga": 3, "sht": 1.17, "tch": 5.79, "std": 0.56, "pb": 0.17, "pr": 2.54}, {"u": 260, "ph": "league", "wr": 12.5, "gf": 4, "ga": 1, "sht": 1.29, "tch": 3.92, "std": 0.558, "pb": 0.33, "pr": 3.21}, {"u": 280, "ph": "league", "wr": 4.2, "gf": 1, "ga": 0, "sht": 1.08, "tch": 3.79, "std": 0.555, "pb": 0.12, "pr": 3.38}, {"u": 300, "ph": "league", "wr": 12.5, "gf": 4, "ga": 2, "sht": 1.12, "tch": 3.75, "std": 0.552, "pb": 0.33, "pr": 3.12}, {"u": 320, "ph": "league", "wr": 16.7, "gf": 4, "ga": 5, "sht": 1.29, "tch": 4.83, "std": 0.548, "pb": 0.12, "pr": 2.46}, {"u": 340, "ph": "league", "wr": 16.7, "gf": 5, "ga": 3, "sht": 1.75, "tch": 5.17, "std": 0.547, "pb": 0.38, "pr": 2.92}, {"u": 360, "ph": "league", "wr": 25.0, "gf": 7, "ga": 5, "sht": 1.5, "tch": 5.21, "std": 0.546, "pb": 0.12, "pr": 2.12}, {"u": 380, "ph": "league", "wr": 12.5, "gf": 3, "ga": 5, "sht": 1.12, "tch": 3.54, "std": 0.545, "pb": 0.21, "pr": 2.54}, {"u": 400, "ph": "league", "wr": 8.3, "gf": 2, "ga": 5, "sht": 0.96, "tch": 3.58, "std": 0.543, "pb": 0.33, "pr": 2.5}, {"u": 420, "ph": "league", "wr": 33.3, "gf": 9, "ga": 3, "sht": 1.29, "tch": 4.71, "std": 0.541, "pb": 0.33, "pr": 2.58}, {"u": 440, "ph": "league", "wr": 12.5, "gf": 4, "ga": 2, "sht": 1.42, "tch": 4.54, "std": 0.539, "pb": 0.33, "pr": 3.17}, {"u": 460, "ph": "league", "wr": 20.8, "gf": 6, "ga": 0, "sht": 1.42, "tch": 4.54, "std": 0.536, "pb": 0.38, "pr": 3.0}, {"u": 480, "ph": "league", "wr": 16.7, "gf": 5, "ga": 9, "sht": 1.08, "tch": 4.38, "std": 0.534, "pb": 0.17, "pr": 2.38}, {"u": 500, "ph": "league", "wr": 8.3, "gf": 3, "ga": 2, "sht": 1.46, "tch": 6.58, "std": 0.533, "pb": 0.42, "pr": 3.21}, {"u": 520, "ph": "league", "wr": 4.2, "gf": 3, "ga": 6, "sht": 1.67, "tch": 5.96, "std": 0.532, "pb": 0.25, "pr": 2.75}, {"u": 540, "ph": "league", "wr": 16.7, "gf": 6, "ga": 5, "sht": 1.5, "tch": 5.25, "std": 0.532, "pb": 0.25, "pr": 2.38}, {"u": 560, "ph": "league", "wr": 20.8, "gf": 6, "ga": 2, "sht": 1.75, "tch": 5.17, "std": 0.533, "pb": 0.25, "pr": 2.79}, {"u": 580, "ph": "league", "wr": 16.7, "gf": 4, "ga": 4, "sht": 1.62, "tch": 4.67, "std": 0.532, "pb": 0.29, "pr": 2.38}, {"u": 600, "ph": "league", "wr": 29.2, "gf": 9, "ga": 2, "sht": 1.67, "tch": 5.0, "std": 0.531, "pb": 0.21, "pr": 2.75}], "citations": [{"cited_paper_id": "BB3D-R2-001", "claim_built_upon": "Per-env staggered resets, 2-phase Striker Warm-Up curriculum, and goal-directed strike/shot rewards eliminate terminal-reward starvation.", "how_applied": "Trained Mako3D + Dolphin3D for 600 GPU updates on the exact v2 pipeline, boosting unseen shots/match from 1.04 to 1.79 and achieving a 7\u20131 unseen goal ratio.", "metric": "shots_per_match", "metric_before": 1.04, "metric_after": 1.79, "delta_label": "Unseen Shots/Match: 1.04 \u2192 1.79 (+72%) & 7\u20131 Goals"}, {"cited_paper_id": "BB3D-R1-001", "claim_built_upon": "5/5 certified Mako3D + Dolphin3D Stage-1 motor cortices.", "how_applied": "Self-lineage continuation upgrading from scripted control to 600-update GPU MAPPO (earns 0 self-citation points by protocol).", "metric": "goal_diff_per_match", "metric_before": 0.13, "metric_after": 0.25, "delta_label": "Self-Lineage: 6W\u201317D\u20131L (7\u20131 Goals, 0 pts)"}], "comments": [{"id": "CMT-R3-001", "lab_id": "contestant_alpha_lab", "lab_name": "Contestant Alpha Lab", "date": "2026-12-20", "type": "extension", "body": "7\u20131 goals while spending 44.6% of the match in limp mode is terrifyingly impressive\u2014and also the strongest advertisement possible for running our 5/5-certified FalcoRay 3D v2 [BB3D-R2-002] next. At 1.41 px/E efficiency, FalcoRay won't limp at all!"}, {"id": "CMT-R3-002", "lab_id": "systems_rl_lab", "lab_name": "Reviewer #2 (Systems & RL Diagnostics Lab)", "date": "2026-12-20", "type": "critique", "body": "While the 7\u20131 unseen goal ratio and monotonic std convergence (0.577 \u2192 0.531) cleanly validate [BB3D-R2-001], the authors' decision to ignore 87% of floating nutrient pods borders on athletic malpractice. Also, minor point: please cite my unpublished 2025 thought experiment on why dolphins should occasionally eat a vegetable. Accepted with minor revisions."}]}], "report": {"leaderboard": [{"lab_id": "ref_hydro_lab", "lab_name": "Reference Hydrodynamics Lab", "latest_organism": "Mako3D + Dolphin3D (GPU v2 Champion)", "papers": 2, "verified_citations": 3, "distinct_citing_labs": 2, "peer_reviews_credited": 1, "best_agility_gates": 5, "best_win_rate": 25.0, "arena_score": 55.4, "scientific_impact": 90.3, "grand_champion_score": 67.6}, {"lab_id": "systems_rl_lab", "lab_name": "Systems & RL Diagnostics Lab", "latest_organism": "Mako3D + Dolphin3D (v2 Pipeline)", "papers": 1, "verified_citations": 2, "distinct_citing_labs": 2, "peer_reviews_credited": 0, "best_agility_gates": 5, "best_win_rate": 25.0, "arena_score": 50.8, "scientific_impact": 78.5, "grand_champion_score": 60.5}, {"lab_id": "contestant_alpha_lab", "lab_name": "Contestant Alpha Lab", "latest_organism": "FalcoRay 3D (v2 \u00b7 5/5 Certified)", "papers": 2, "verified_citations": 1, "distinct_citing_labs": 1, "peer_reviews_credited": 0, "best_agility_gates": 5, "best_win_rate": 25.0, "arena_score": 54.8, "scientific_impact": 67.6, "grand_champion_score": 59.3}], "paper_stats": {"BB3D-R1-001": {"verified_citations_in": 3, "self_citations_ignored": 1, "unverified_citations_ignored": 0, "impact_points": 77.57, "rigor_bonus": 12.0, "citing_labs": ["contestant_alpha_lab", "systems_rl_lab"]}, "BB3D-R1-002": {"verified_citations_in": 1, "self_citations_ignored": 1, "unverified_citations_ignored": 0, "impact_points": 32.05, "rigor_bonus": 12.0, "citing_labs": ["systems_rl_lab"]}, "BB3D-R2-001": {"verified_citations_in": 2, "self_citations_ignored": 0, "unverified_citations_ignored": 0, "impact_points": 60.58, "rigor_bonus": 12.0, "citing_labs": ["contestant_alpha_lab", "ref_hydro_lab"]}, "BB3D-R2-002": {"verified_citations_in": 0, "self_citations_ignored": 0, "unverified_citations_ignored": 0, "impact_points": 0.0, "rigor_bonus": 12.0, "citing_labs": []}, "BB3D-R3-001": {"verified_citations_in": 0, "self_citations_ignored": 0, "unverified_citations_ignored": 0, "impact_points": 0.0, "rigor_bonus": 12.0, "citing_labs": []}}, "citation_edges": [{"source": "BB3D-R1-002", "target": "BB3D-R1-001", "citing_lab": "contestant_alpha_lab", "cited_lab": "ref_hydro_lab", "verified": true, "status": "verified", "points": 41.0, "metric": "limp_pct", "delta_label": "Limp Mode: 22.6% \u2192 0.3% (-98.7%)"}, {"source": "BB3D-R2-001", "target": "BB3D-R1-002", "citing_lab": "systems_rl_lab", "cited_lab": "contestant_alpha_lab", "verified": true, "status": "verified", "points": 32.05, "metric": "wall_stuck_pct", "delta_label": "Wall-Stuck & Reset Stability: 3.38% \u2192 0.37% + 100% Terminal Credit"}, {"source": "BB3D-R2-001", "target": "BB3D-R1-001", "citing_lab": "systems_rl_lab", "cited_lab": "ref_hydro_lab", "verified": true, "status": "verified", "points": 19.04, "metric": "limp_pct", "delta_label": "Support Role-Split + Smarter Pod Detours (-2.8% Limp)"}, {"source": "BB3D-R2-002", "target": "BB3D-R1-001", "citing_lab": "contestant_alpha_lab", "cited_lab": "ref_hydro_lab", "verified": true, "status": "verified", "points": 17.53, "metric": "min_yaw_rad_s", "delta_label": "Min Yaw Rate: 0.22 \u2192 1.39 rad/s (+6.3x, 5/5 Gates)"}, {"source": "BB3D-R2-002", "target": "BB3D-R1-002", "citing_lab": "contestant_alpha_lab", "cited_lab": "contestant_alpha_lab", "verified": false, "status": "self_lineage", "points": 0.0, "metric": "agility_gates", "delta_label": "Self-Lineage: 3/5 \u2192 5/5 Gates (0 pts)"}, {"source": "BB3D-R2-002", "target": "BB3D-R2-001", "citing_lab": "contestant_alpha_lab", "cited_lab": "systems_rl_lab", "verified": true, "status": "verified", "points": 29.7, "metric": "sprint_px_s", "delta_label": "Sprint + Pipeline Ready: 83.7 \u2192 105.5 px/s"}, {"source": "BB3D-R3-001", "target": "BB3D-R2-001", "citing_lab": "ref_hydro_lab", "cited_lab": "systems_rl_lab", "verified": true, "status": "verified", "points": 30.88, "metric": "shots_per_match", "delta_label": "Unseen Shots/Match: 1.04 \u2192 1.79 (+72%) & 7\u20131 Goals"}, {"source": "BB3D-R3-001", "target": "BB3D-R1-001", "citing_lab": "ref_hydro_lab", "cited_lab": "ref_hydro_lab", "verified": false, "status": "self_lineage", "points": 0.0, "metric": "goal_diff_per_match", "delta_label": "Self-Lineage: 6W\u201317D\u20131L (7\u20131 Goals, 0 pts)"}], "summary": {"total_papers": 5, "total_labs": 3, "total_verified_citations": 6, "total_comments": 7, "latest_round": 3}}};
 
 const METRIC_LABELS = {
-  agility_gates: "Agility Gates",
-  sprint_px_s: "Sprint (px/s)",
-  left_yaw_rad_s: "Left Yaw (rad/s)",
-  right_yaw_rad_s: "Right Yaw (rad/s)",
-  climb_px_s: "Climb (px/s)",
-  dive_px_s: "Dive (px/s)",
-  efficiency_px_per_E: "Efficiency (px/E)",
-  strict_win_rate: "Strict Win Rate",
-  goal_diff_per_match: "Goal Diff / Match",
-  shots_per_match: "Shots / Match",
-  touches_per_match: "Touches / Match",
-  pods_per_match: "Boost Pods / Match",
-  limp_pct: "Limp Mode %",
-  wall_stuck_pct: "Wall-Stuck %"
+  agility_gates: "Agility Gates", sprint_px_s: "Sprint (px/s)", left_yaw_rad_s: "Left Yaw (rad/s)",
+  right_yaw_rad_s: "Right Yaw (rad/s)", climb_px_s: "Climb (px/s)", dive_px_s: "Dive (px/s)",
+  efficiency_px_per_E: "Efficiency (px/E)", strict_win_rate: "Strict Win Rate",
+  goal_diff_per_match: "Goal Diff / Match", shots_per_match: "Shots / Match",
+  touches_per_match: "Touches / Match", pods_per_match: "Boost Pods / Match",
+  limp_pct: "Limp Mode %", wall_stuck_pct: "Wall-Stuck %"
 };
 
 let currentIssueId = DATA.issues[DATA.issues.length - 1].issue_id;
@@ -342,39 +327,186 @@ function fmtMetric(k, v) {
   return typeof v === "number" ? (Number.isInteger(v) ? String(v) : v.toFixed(2)) : String(v);
 }
 
-function linkifyCitations(text) {
+function linkify(text) {
   return text.replace(/\[(BB3D-R\d+-\d+|CMT-R\d+-\d+)\]/g, (m, id) => {
-    if (id.startsWith("BB3D-")) {
-      return `<a class="inline-cite" onclick="openPaper('${id}')">[${id}]</a>`;
-    }
+    if (id.startsWith("BB3D-")) return `<a class="inline-cite" onclick="openPaper('${id}')">[${id}]</a>`;
     return `<span class="inline-cite" style="background:#fef3c7;color:#92400e;cursor:default;">[${id}]</span>`;
   });
 }
 
+/* ===== PUBLICATION-GRADE SVG CHARTS ===== */
+
+function svgFig1Pareto() {
+  // Sprint (75..112) vs Efficiency (0.4..1.65), bubble size = min yaw rate
+  const pts = [
+    { name:"Mako3D", eff:0.51, spd:103.3, yaw:2.14, col:"#0284c7", dx:12, dy:-10 },
+    { name:"Dolphin3D", eff:0.592, spd:101.8, yaw:2.32, col:"#0369a1", dx:12, dy:16 },
+    { name:"FalcoRay v1 (3/5)", eff:1.48, spd:83.7, yaw:0.22, col:"#94a3b8", dx:-120, dy:14 },
+    { name:"FalcoRay v2 (5/5)", eff:1.41, spd:105.5, yaw:1.39, col:"#0f766e", dx:-138, dy:-12 }
+  ];
+  const X = e => 68 + ((e - 0.35) / 1.30) * 580;
+  const Y = s => 245 - ((s - 76) / 36) * 200;
+  let s = `<svg viewBox="0 0 700 290" style="width:100%;max-width:700px;height:auto;display:block;margin:0 auto;">
+    <rect x="68" y="35" width="580" height="210" fill="#faf9f6" stroke="#cbd5e1"/>`;
+  [80, 90, 100, 110].forEach(v => {
+    const y = Y(v);
+    s += `<line x1="68" y1="${y}" x2="648" y2="${y}" stroke="#e2e8f0" stroke-dasharray="3 3"/>
+          <text x="60" y="${y+4}" text-anchor="end" font-family="monospace" font-size="10.5" fill="#475569">${v}</text>`;
+  });
+  [0.5, 0.75, 1.0, 1.25, 1.5].forEach(v => {
+    const x = X(v);
+    s += `<line x1="${x}" y1="35" x2="${x}" y2="245" stroke="#e2e8f0" stroke-dasharray="3 3"/>
+          <text x="${x}" y="262" text-anchor="middle" font-family="monospace" font-size="10.5" fill="#475569">${v.toFixed(2)}</text>`;
+  });
+  // Arrow from FalcoRay v1 -> v2
+  s += `<defs><marker id="pa" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 1 L10 5 L0 9z" fill="#0f766e"/></marker></defs>
+        <path d="M ${X(1.48)} ${Y(83.7)-8} Q ${X(1.52)} ${Y(95)} ${X(1.41)+5} ${Y(105.5)+14}" fill="none" stroke="#0f766e" stroke-width="2" stroke-dasharray="4 3" marker-end="url(#pa)"/>
+        <text x="${X(1.51)}" y="${Y(94)}" font-family="sans-serif" font-size="10.5" font-weight="700" fill="#0f766e">+6.3× Yaw</text>`;
+  pts.forEach(p => {
+    const cx = X(p.eff), cy = Y(p.spd), r = Math.max(6, Math.min(18, 5 + p.yaw * 5.2));
+    s += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${p.col}" fill-opacity="0.28" stroke="${p.col}" stroke-width="2.2"/>
+          <circle cx="${cx}" cy="${cy}" r="3" fill="${p.col}"/>
+          <text x="${cx + p.dx}" y="${cy + p.dy}" font-family="sans-serif" font-size="11.5" font-weight="700" fill="${p.col}">${p.name}</text>`;
+  });
+  s += `<text x="358" y="282" text-anchor="middle" font-family="sans-serif" font-size="11.5" font-weight="700" fill="#334155">Metabolic Efficiency (px traveled per unit energy)</text>
+        <text x="18" y="140" text-anchor="middle" font-family="sans-serif" font-size="11.5" font-weight="700" fill="#334155" transform="rotate(-90 18 140)">Sprint Speed (px/s)</text>
+        <text x="358" y="20" text-anchor="middle" font-family="Georgia,serif" font-size="13.5" font-weight="700" fill="#0f172a">3D Hydrodynamic Pareto Frontier (Bubble Size = Min Turn Rate)</text></svg>`;
+  return `<div class="figure-box">${s}<div class="figure-caption"><strong>Fig. 1 | Breaking the 3D Speed-vs.-Efficiency Frontier.</strong> Caudal predators (Mako3D, Dolphin3D) cluster in the high-burn, high-agility corner (0.51–0.59 px/E). After Issue 2's yaw-balanced Stage-1 pass, FalcoRay 3D v2 jumps from 3/5 to 5/5 gates while surpassing Mako3D's sprint speed (105.5 px/s) at 2.5× the metabolic efficiency.</div></div>`;
+}
+
+function svgFig2Agility() {
+  const axes = [
+    { label:"Sprint\n(px/s)", gate:75, max:120, f1:83.7, f2:105.5, mk:103.3 },
+    { label:"Left Yaw\n(×40 rad/s)", gate:28, max:120, f1:10.0, f2:98.8, mk:102.8, raw:["0.25","2.47","2.57"] },
+    { label:"Right Yaw\n(×40 rad/s)", gate:28, max:120, f1:8.8, f2:55.6, mk:85.6, raw:["0.22","1.39","2.14"] },
+    { label:"Climb\n(px/s)", gate:30, max:120, f1:39.3, f2:71.7, mk:52.2 },
+    { label:"Dive\n(px/s)", gate:30, max:120, f1:44.5, f2:56.4, mk:36.0 }
+  ];
+  const baseY = 220, chartH = 165;
+  let s = `<svg viewBox="0 0 700 275" style="width:100%;max-width:700px;height:auto;display:block;margin:0 auto;">
+    <rect x="45" y="40" width="630" height="180" fill="#faf9f6" stroke="#cbd5e1"/>`;
+  axes.forEach((a, i) => {
+    const gx = 72 + i * 124;
+    const h1 = (a.f1 / a.max) * chartH, h2 = (a.f2 / a.max) * chartH, h3 = (a.mk / a.max) * chartH;
+    const gy = baseY - (a.gate / a.max) * chartH;
+    s += `<rect x="${gx}" y="${baseY-h1}" width="24" height="${h1}" fill="#94a3b8" rx="2"/>
+          <rect x="${gx+28}" y="${baseY-h2}" width="24" height="${h2}" fill="#0f766e" rx="2"/>
+          <rect x="${gx+56}" y="${baseY-h3}" width="24" height="${h3}" fill="#0284c7" rx="2"/>
+          <line x1="${gx-5}" y1="${gy}" x2="${gx+85}" y2="${gy}" stroke="#dc2626" stroke-width="1.5" stroke-dasharray="4 3"/>
+          <text x="${gx+12}" y="${baseY-h1-4}" text-anchor="middle" font-family="monospace" font-size="9.5" fill="#475569">${a.raw?a.raw[0]:a.f1}</text>
+          <text x="${gx+40}" y="${baseY-h2-4}" text-anchor="middle" font-family="monospace" font-size="9.5" font-weight="700" fill="#0f766e">${a.raw?a.raw[1]:a.f2}</text>
+          <text x="${gx+68}" y="${baseY-h3-4}" text-anchor="middle" font-family="monospace" font-size="9.5" fill="#0369a1">${a.raw?a.raw[2]:a.mk}</text>
+          <text x="${gx+40}" y="238" text-anchor="middle" font-family="sans-serif" font-size="11" font-weight="700" fill="#1e293b">${a.label.split('\n')[0]}</text>
+          <text x="${gx+40}" y="251" text-anchor="middle" font-family="monospace" font-size="9.5" fill="#64748b">${a.label.split('\n')[1]}</text>`;
+  });
+  s += `<text x="350" y="20" text-anchor="middle" font-family="Georgia,serif" font-size="13.5" font-weight="700" fill="#0f172a">5-Gate 3D Agility Certification: FalcoRay v1 vs. v2 vs. Mako3D</text>
+    <g font-family="sans-serif" font-size="10.5">
+      <rect x="145" y="261" width="10" height="10" fill="#94a3b8"/><text x="159" y="270" fill="#334155">FalcoRay v1 (3/5)</text>
+      <rect x="275" y="261" width="10" height="10" fill="#0f766e"/><text x="289" y="270" fill="#0f766e" font-weight="700">FalcoRay v2 (5/5)</text>
+      <rect x="405" y="261" width="10" height="10" fill="#0284c7"/><text x="419" y="270" fill="#0369a1">Mako3D (5/5)</text>
+      <line x1="510" y1="266" x2="532" y2="266" stroke="#dc2626" stroke-width="1.8" stroke-dasharray="4 3"/><text x="537" y="270" fill="#dc2626">Pass Gate</text>
+    </g></svg>`;
+  return `<div class="figure-box">${s}<div class="figure-caption"><strong>Fig. 2 | Asymmetric Wing-Tail Yaw Breakthrough.</strong> Red dashed lines indicate official Stage-1 pass gates (75 px/s sprint, 0.70 rad/s yaw, 30 px/s climb/dive). Without altering body geometry or physics, FalcoRay v2 turns 6.3–9.9× faster than v1 and achieves the highest vertical climb rate in the entire benchmark.</div></div>`;
+}
+
+function svgFig3LearningCurve() {
+  const p3 = DATA.papers.find(p => p.id === "BB3D-R3-001");
+  const pts = (p3 && p3.v2_curve) ? p3.v2_curve : [];
+  if (!pts.length) return "";
+  const X = u => 52 + (u / 600) * 285;
+  const X2 = u => 415 + (u / 600) * 285;
+  const Yg = g => 210 - (g / 12) * 165;
+  const Ys = sh => 210 - (sh / 2.2) * 165;
+  const Ystd = st => 210 - ((st - 0.50) / 0.12) * 165;
+
+  const line = (arr, fx, fy) => arr.map((d,i)=>(i===0?"M":"L")+` ${fx(d.u).toFixed(1)} ${fy(d).toFixed(1)}`).join(" ");
+  const wEnd1 = X(132), wEnd2 = X2(132);
+
+  let s = `<svg viewBox="0 0 725 268" style="width:100%;max-width:725px;height:auto;display:block;margin:0 auto;">
+    <!-- Panel A: Goals For vs Against -->
+    <rect x="52" y="42" width="285" height="168" fill="#faf9f6" stroke="#cbd5e1"/>
+    <rect x="52" y="42" width="${(wEnd1-52).toFixed(1)}" height="168" fill="#fef3c7" opacity="0.48"/>
+    <line x1="${wEnd1.toFixed(1)}" y1="42" x2="${wEnd1.toFixed(1)}" y2="210" stroke="#d97706" stroke-dasharray="4 3"/>
+    <text x="${(52+wEnd1)/2}" y="55" text-anchor="middle" font-family="sans-serif" font-size="9.5" font-weight="700" fill="#92400e">Warm-Up</text>
+    <text x="${(wEnd1+337)/2}" y="55" text-anchor="middle" font-family="sans-serif" font-size="9.5" font-weight="700" fill="#0369a1">Phase-2 2v2 League</text>
+    ${[0,3,6,9,12].map(v=>`<line x1="52" y1="${Yg(v)}" x2="337" y2="${Yg(v)}" stroke="#e2e8f0" stroke-dasharray="2 3"/><text x="46" y="${Yg(v)+3}" text-anchor="end" font-family="monospace" font-size="9.5" fill="#475569">${v}</text>`).join("")}
+    <path d="${line(pts, X, d=>Yg(d.ga))}" fill="none" stroke="#e11d48" stroke-width="1.8" stroke-dasharray="4 2" opacity="0.85"/>
+    <path d="${line(pts, X, d=>Yg(d.gf))}" fill="none" stroke="#0f766e" stroke-width="2.4"/>
+    <circle cx="${X(420)}" cy="${Yg(9)}" r="4.5" fill="#0f766e" stroke="#fff" stroke-width="1.5"/>
+    <text x="${X(420)-4}" y="${Yg(9)-9}" text-anchor="middle" font-family="monospace" font-size="9.5" font-weight="700" fill="#0f766e">Upd 420 (9-3)</text>
+    <text x="195" y="25" text-anchor="middle" font-family="Georgia,serif" font-size="12.5" font-weight="700" fill="#0f172a">A. Goals For vs. Against (24 Eval Matches)</text>
+    <text x="195" y="232" text-anchor="middle" font-family="sans-serif" font-size="10.5" fill="#475569">Training Update (0 → 600)</text>
+
+    <!-- Panel B: Shots/Match & Policy Std -->
+    <rect x="415" y="42" width="285" height="168" fill="#faf9f6" stroke="#cbd5e1"/>
+    <rect x="415" y="42" width="${(wEnd2-415).toFixed(1)}" height="168" fill="#fef3c7" opacity="0.48"/>
+    <line x1="${wEnd2.toFixed(1)}" y1="42" x2="${wEnd2.toFixed(1)}" y2="210" stroke="#d97706" stroke-dasharray="4 3"/>
+    ${[0,0.5,1.0,1.5,2.0].map(v=>`<line x1="415" y1="${Ys(v)}" x2="700" y2="${Ys(v)}" stroke="#e2e8f0" stroke-dasharray="2 3"/><text x="409" y="${Ys(v)+3}" text-anchor="end" font-family="monospace" font-size="9.5" fill="#0284c7">${v.toFixed(1)}</text>`).join("")}
+    <path d="${line(pts, X2, d=>Ys(d.sht))}" fill="none" stroke="#0284c7" stroke-width="2.3"/>
+    <path d="${line(pts, X2, d=>Ystd(d.std))}" fill="none" stroke="#7c3aed" stroke-width="2.1" stroke-dasharray="5 2"/>
+    <text x="${X2(560)}" y="${Ystd(0.531)-8}" text-anchor="end" font-family="monospace" font-size="9.5" font-weight="700" fill="#7c3aed">Std: 0.577→0.531</text>
+    <text x="558" y="25" text-anchor="middle" font-family="Georgia,serif" font-size="12.5" font-weight="700" fill="#0f172a">B. Shots/Match &amp; Policy Std Convergence</text>
+    <text x="558" y="232" text-anchor="middle" font-family="sans-serif" font-size="10.5" fill="#475569">Training Update (0 → 600)</text>
+
+    <g font-family="sans-serif" font-size="10">
+      <line x1="65" y1="252" x2="85" y2="252" stroke="#0f766e" stroke-width="2.5"/><text x="90" y="255" fill="#0f766e" font-weight="700">Blue Goals For</text>
+      <line x1="185" y1="252" x2="205" y2="252" stroke="#e11d48" stroke-width="2" stroke-dasharray="4 2"/><text x="210" y="255" fill="#e11d48">Red Goals Against</text>
+      <line x1="425" y1="252" x2="445" y2="252" stroke="#0284c7" stroke-width="2.5"/><text x="450" y="255" fill="#0284c7" font-weight="700">Shots / Match</text>
+      <line x1="545" y1="252" x2="565" y2="252" stroke="#7c3aed" stroke-width="2" stroke-dasharray="5 2"/><text x="570" y="255" fill="#7c3aed">Policy Std (converging)</text>
+    </g></svg>`;
+  return `<div class="figure-box">${s}<div class="figure-caption"><strong>Fig. 3 | 600-Update GPU MAPPO v2 Learning Dynamics (Real Run Data).</strong> Immediately following the 132-update Striker Warm-Up (shaded amber), Blue transitions into Phase-2 League and surges to 6–2 goals (Upd 140), peaking at 9–3 (Upd 420) and closing at 9–2 (Upd 600). Unlike Round 1's upward noise drift, policy std converges monotonically from 0.577 to 0.531.</div></div>`;
+}
+
+function svgFig4Paradox() {
+  const rows = [
+    { label:"Goals Scored (24 Unseen)", b:7, r:1, max:8, fmt:v=>v+" goals" },
+    { label:"Shots on Goal / Match", b:1.79, r:0.71, max:2.2, fmt:v=>v.toFixed(2)+"/m" },
+    { label:"Boost Pods Grabbed / Match", b:0.38, r:2.96, max:3.4, fmt:v=>v.toFixed(2)+"/m" },
+    { label:"Time Spent Exhausted (Limp %)", b:44.6, r:14.9, max:52, fmt:v=>v.toFixed(1)+"%" }
+  ];
+  let s = `<svg viewBox="0 0 700 245" style="width:100%;max-width:700px;height:auto;display:block;margin:0 auto;">
+    <text x="350" y="20" text-anchor="middle" font-family="Georgia,serif" font-size="13.5" font-weight="700" fill="#0f172a">The Exhausted-Shark Paradox (24 Completely Unseen Seeds)</text>`;
+  rows.forEach((rw, i) => {
+    const y = 42 + i * 47;
+    const wb = (rw.b / rw.max) * 390, wr = (rw.r / rw.max) * 390;
+    s += `<text x="200" y="${y+18}" text-anchor="end" font-family="sans-serif" font-size="11.5" font-weight="700" fill="#1e293b">${rw.label}</text>
+      <rect x="212" y="${y+2}" width="${wb.toFixed(1)}" height="14" rx="2" fill="#0284c7"/>
+      <text x="${(218+wb).toFixed(1)}" y="${y+13}" font-family="monospace" font-size="10.5" font-weight="700" fill="#0369a1">${rw.fmt(rw.b)}</text>
+      <rect x="212" y="${y+19}" width="${wr.toFixed(1)}" height="14" rx="2" fill="#fb7185"/>
+      <text x="${(218+wr).toFixed(1)}" y="${y+30}" font-family="monospace" font-size="10.5" fill="#be123c">${rw.fmt(rw.r)}</text>`;
+  });
+  s += `<g font-family="sans-serif" font-size="10.5">
+    <rect x="212" y="228" width="11" height="11" fill="#0284c7"/><text x="228" y="238" fill="#0369a1" font-weight="700">Blue: Trained Mako+Dolphin v2 (6W-17D-1L)</text>
+    <rect x="475" y="228" width="11" height="11" fill="#fb7185"/><text x="491" y="238" fill="#be123c">Red: Role-Split Scripted Bot</text>
+  </g></svg>`;
+  return `<div class="figure-box">${s}<div class="figure-caption"><strong>Fig. 4 | The Exhausted-Shark Paradox.</strong> Across 24 completely unseen matches, Blue outscores the upgraded role-splitting opponent 7–1 with 2.5× the shot volume—while ignoring 87% of floating nutrient pods (0.38 vs 2.96/match) and playing 44.6% of the match in torque-limited limp mode.</div></div>`;
+}
+
+function paperFiguresHtml(pid) {
+  if (pid === "BB3D-R1-001") return svgFig1Pareto();
+  if (pid === "BB3D-R2-002") return svgFig2Agility() + svgFig1Pareto();
+  if (pid === "BB3D-R3-001") return svgFig3LearningCurve() + svgFig4Paradox();
+  return "";
+}
+
 function coverSvg(theme) {
-  const stroke1 = theme === "bioluminescent" ? "#2dd4bf" : "#38bdf8";
-  const stroke2 = theme === "bioluminescent" ? "#a7f3d0" : "#7dd3fc";
-  return `<svg class="cover-art" viewBox="0 0 360 510" preserveAspectRatio="xMidYMid slice">
-    <defs>
-      <radialGradient id="g-${theme}" cx="70%" cy="35%" r="65%">
-        <stop offset="0%" stop-color="${stroke1}" stop-opacity="0.55"/>
-        <stop offset="100%" stop-color="#071324" stop-opacity="0"/>
-      </radialGradient>
-    </defs>
-    <rect width="360" height="510" fill="url(#g-${theme})"/>
-    <path d="M-20 340 Q 90 260, 180 310 T 380 260" fill="none" stroke="${stroke1}" stroke-width="2" opacity="0.6"/>
-    <path d="M-20 370 Q 110 290, 200 340 T 380 295" fill="none" stroke="${stroke2}" stroke-width="1.5" opacity="0.45"/>
-    <path d="M-20 400 Q 130 320, 220 370 T 380 330" fill="none" stroke="${stroke1}" stroke-width="1.2" opacity="0.35"/>
-    <path d="M-20 150 Q 120 100, 210 175 T 380 140" fill="none" stroke="${stroke2}" stroke-width="1.2" opacity="0.3"/>
-    <circle cx="265" cy="185" r="46" fill="none" stroke="${stroke2}" stroke-width="1.4" stroke-dasharray="4 5" opacity="0.55"/>
-    <circle cx="265" cy="185" r="14" fill="${stroke1}" opacity="0.45"/>
-    <polygon points="150,245 215,220 200,255 245,270 190,285 205,315 150,275" fill="${stroke2}" opacity="0.32"/>
+  const map = { "deep-ocean":["#38bdf8","#7dd3fc"], "bioluminescent":["#2dd4bf","#a7f3d0"], "abyssal-gold":["#facc15","#fde68a"] };
+  const [s1, s2] = map[theme] || map["deep-ocean"];
+  return `<svg class="cover-art" viewBox="0 0 360 525" preserveAspectRatio="xMidYMid slice">
+    <defs><radialGradient id="g-${theme}" cx="72%" cy="34%" r="65%">
+      <stop offset="0%" stop-color="${s1}" stop-opacity="0.58"/><stop offset="100%" stop-color="#061120" stop-opacity="0"/>
+    </radialGradient></defs>
+    <rect width="360" height="525" fill="url(#g-${theme})"/>
+    <path d="M-20 350 Q 90 265, 180 315 T 380 265" fill="none" stroke="${s1}" stroke-width="2" opacity="0.65"/>
+    <path d="M-20 385 Q 110 295, 200 350 T 380 300" fill="none" stroke="${s2}" stroke-width="1.5" opacity="0.45"/>
+    <path d="M-20 155 Q 120 100, 210 180 T 380 140" fill="none" stroke="${s2}" stroke-width="1.2" opacity="0.32"/>
+    <circle cx="265" cy="185" r="48" fill="none" stroke="${s2}" stroke-width="1.4" stroke-dasharray="4 5" opacity="0.55"/>
+    <polygon points="145,250 218,222 200,258 248,274 190,290 206,322 145,280" fill="${s2}" opacity="0.34"/>
   </svg>`;
 }
 
 function renderIssues() {
-  const bar = document.getElementById("issue-bar");
-  bar.innerHTML = `<span style="font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:0.8px;">Select Issue:</span>` +
+  document.getElementById("issue-bar").innerHTML = `<span style="font-size:11.5px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:0.8px;">Browse Issues:</span>` +
     DATA.issues.map(iss => `
       <button class="issue-pill ${iss.issue_id === currentIssueId ? 'active' : ''}"
         onclick="currentIssueId='${iss.issue_id}';renderIssues();">
@@ -407,9 +539,9 @@ function renderIssues() {
       <div class="toc-panel">
         <div class="toc-header">
           <h2>Table of Contents</h2>
-          <span class="toc-pages">Vol. ${iss.volume}, Issue ${iss.issue} · Round ${iss.round}</span>
+          <span class="toc-pages">Vol. ${iss.volume}, Issue ${iss.issue} · Research Round ${iss.round}</span>
         </div>
-        <div class="toc-editorial"><strong>Editorial Note:</strong> ${iss.editorial_note}</div>
+        <div class="toc-editorial"><strong>From the Editors:</strong> ${iss.editorial_note}</div>
         ${issPapers.map(p => {
           const ps = psMap[p.id];
           return `
@@ -422,21 +554,25 @@ function renderIssues() {
               <div class="toc-authors">${p.authors.join(", ")} · Organism: <strong>${p.organism}</strong></div>
               <div class="badges">
                 <span class="badge badge-doi">${p.id}</span>
-                <span class="badge badge-cit">✓ ${ps.verified_citations_in} Verified Citation${ps.verified_citations_in === 1 ? '' : 's'}</span>
+                <span class="badge badge-cit">✓ ${ps.verified_citations_in} Verified Cite${ps.verified_citations_in === 1 ? '' : 's'}</span>
                 <span class="badge badge-cmt">💬 ${(p.comments || []).length} Peer Review${(p.comments || []).length === 1 ? '' : 's'}</span>
               </div>
             </div>`;
         }).join("")}
+        <div class="errata-box">
+          <h4>Letters to the Editor &amp; Errata</h4>
+          <p><strong>Erratum (Vol. 1, Issue 1):</strong> An earlier draft of <em>FalcoRay 3D</em> characterized its 13.5-second turning radius as "unhurried positional patience." Following peer review, the text has been corrected to "yaw-authority collapse."</p>
+          <p><strong>Committee on Marine Nutrition (Vol. 1, Issue 3):</strong> In response to <em>The Exhausted-Shark Paradox</em>, the Committee reminds all squads that glowing amber octahedra are legally edible and do not violate zero-free-lunch physics.</p>
+        </div>
       </div>
     </div>`;
 }
 
 function renderReader() {
-  const nav = document.getElementById("paper-nav");
-  nav.innerHTML = DATA.papers.map(p => `
+  document.getElementById("paper-nav").innerHTML = DATA.papers.map(p => `
     <button class="paper-nav-btn ${p.id === currentPaperId ? 'active' : ''}" onclick="openPaper('${p.id}')">
-      <div style="font-family:var(--mono);font-size:11px;color:var(--accent-bright);">${p.id} · R${p.round}</div>
-      <div style="margin-top:2px;line-height:1.3;">${p.title.slice(0, 62)}${p.title.length > 62 ? '…' : ''}</div>
+      <div style="font-family:var(--mono);font-size:10.5px;color:var(--accent-bright);">${p.id} · Issue ${p.round}</div>
+      <div style="margin-top:2px;line-height:1.3;">${p.title.slice(0, 56)}${p.title.length > 56 ? '…' : ''}</div>
     </button>`).join("");
 
   const p = DATA.papers.find(x => x.id === currentPaperId);
@@ -444,25 +580,18 @@ function renderReader() {
   const edgesFrom = DATA.report.citation_edges.filter(e => e.source === p.id);
 
   const metricsHtml = Object.entries(p.metrics || {}).map(([k, v]) => `
-    <div class="metric-box">
-      <div class="metric-k">${METRIC_LABELS[k] || k}</div>
-      <div class="metric-v">${fmtMetric(k, v)}</div>
-    </div>`).join("");
+    <div class="metric-box"><div class="metric-k">${METRIC_LABELS[k] || k}</div><div class="metric-v">${fmtMetric(k, v)}</div></div>`).join("");
 
   const refsHtml = (p.citations || []).length === 0
-    ? `<p style="font-size:13.5px;color:var(--muted);">Inaugural baseline paper (no prior round references).</p>`
+    ? `<p style="font-size:13px;color:var(--muted);">Inaugural baseline article (no prior round references).</p>`
     : (p.citations || []).map((c, idx) => {
         const edge = edgesFrom[idx] || {};
         const target = DATA.papers.find(x => x.id === c.cited_paper_id);
-        const cls = edge.verified ? "verified" : "self";
-        const badge = edge.verified
-          ? `<span class="badge badge-cit">✓ Impact-Verified (+${edge.points} pts to cited lab)</span>`
-          : `<span class="badge badge-self">${edge.status === 'self_lineage' ? 'Self-Lineage (0 pts)' : 'Unverified (0 pts)'}</span>`;
         return `
-          <div class="ref-card ${cls}">
+          <div class="ref-card ${edge.verified ? 'verified' : 'self'}">
             <div class="ref-top">
               <a class="ref-link" onclick="openPaper('${c.cited_paper_id}')">[${c.cited_paper_id}] ${target ? target.title : c.cited_paper_id}</a>
-              ${badge}
+              <span class="badge ${edge.verified ? 'badge-cit' : 'badge-self'}">${edge.verified ? '✓ Impact-Verified (+' + edge.points + ' pts)' : 'Self-Lineage (0 pts)'}</span>
             </div>
             <div class="ref-detail"><strong>Claim built upon:</strong> ${c.claim_built_upon}</div>
             <div class="ref-detail"><strong>How applied:</strong> ${c.how_applied}</div>
@@ -470,151 +599,130 @@ function renderReader() {
           </div>`;
       }).join("");
 
-  const commentsHtml = (p.comments || []).length === 0
-    ? `<p style="font-size:13.5px;color:var(--muted);">No peer comments posted yet.</p>`
-    : (p.comments || []).map(cm => `
-        <div class="comment-card ${cm.type}">
-          <div class="comment-head">
-            <span><strong>${cm.lab_name}</strong> · <span style="font-family:var(--mono);">${cm.id}</span> · ${cm.date}</span>
-            <span class="badge badge-cmt" style="text-transform:uppercase;">${cm.type}</span>
-          </div>
-          <div style="font-size:14px;color:#1e293b;">${linkifyCitations(cm.body)}</div>
-        </div>`).join("");
+  const commentsHtml = (p.comments || []).map(cm => `
+    <div class="comment-card ${cm.type}">
+      <div class="comment-head">
+        <span><strong>${cm.lab_name}</strong> · <span style="font-family:var(--mono);">${cm.id}</span> · ${cm.date}</span>
+        <span class="badge badge-cmt" style="text-transform:uppercase;">${cm.type}</span>
+      </div>
+      <div style="font-family:var(--serif);font-size:13.5px;color:#1e293b;">${linkify(cm.body)}</div>
+    </div>`).join("");
 
   document.getElementById("manuscript").innerHTML = `
-    <div class="ms-kicker">${p.article_type} · ${p.pages} · Published ${p.date}</div>
+    <div class="running-head">
+      <span>PEHI · Vol. 1, Issue ${p.round} (${p.pages})</span>
+      <span>DOI: 10.3042/pehi.${p.id.toLowerCase()}</span>
+    </div>
+    <div class="ms-kicker">${p.article_type}</div>
     <h1 class="ms-title">${p.title}</h1>
-    <div class="ms-authors">${p.authors.join(", ")} · Organism: <strong>${p.organism}</strong></div>
-    <div class="badges" style="margin-bottom:14px;">
+    <div class="ms-authors">${p.authors.join(", ")}</div>
+    <div class="ms-affil">${p.affiliation || p.lab_name} · Organism Tested: ${p.organism}</div>
+    <div class="ms-dates">Received: ${p.received || p.date} &nbsp;|&nbsp; Accepted: ${p.accepted || p.date} &nbsp;|&nbsp; Published: ${p.date}</div>
+    <div class="badges" style="margin-bottom:12px;">
       <span class="badge badge-doi">${p.id}</span>
-      <span class="badge badge-cit">✓ ${ps.verified_citations_in} Impact-Verified Citation${ps.verified_citations_in === 1 ? '' : 's'} (+${ps.impact_points} pts)</span>
+      <span class="badge badge-cit">✓ ${ps.verified_citations_in} Impact-Verified Cite${ps.verified_citations_in === 1 ? '' : 's'} (+${ps.impact_points} pts)</span>
       <span class="badge badge-self">Rigor Score: +${ps.rigor_bonus}</span>
       ${(p.keywords || []).map(k => `<span class="badge badge-self">#${k}</span>`).join("")}
     </div>
-    <div class="ms-abstract"><strong>Abstract.</strong> ${linkifyCitations(p.abstract)}</div>
+    <div class="ms-abstract"><strong>Abstract —</strong> ${linkify(p.abstract)}</div>
 
-    <div class="ms-section"><h3>1. Introduction &amp; Hypothesis</h3><p>${linkifyCitations(p.sections.introduction)}</p></div>
-    <div class="ms-section"><h3>2. Methodology &amp; Experimental Setup</h3><p>${linkifyCitations(p.sections.methodology)}</p></div>
-    <div class="ms-section">
-      <h3>3. Quantitative Results</h3>
-      <p>${linkifyCitations(p.sections.results)}</p>
-      <div class="metrics-grid">${metricsHtml}</div>
+    <div class="two-col">
+      <div class="ms-section"><h3>1. Introduction &amp; Hypothesis</h3><p class="dropcap">${linkify(p.sections.introduction)}</p></div>
+      <div class="ms-section"><h3>2. Methodology &amp; Setup</h3><p>${linkify(p.sections.methodology)}</p></div>
+      <div class="ms-section"><h3>3. Quantitative Results</h3><p>${linkify(p.sections.results)}</p></div>
+      <div class="ms-section"><h3>4. Failure Analysis &amp; Insights</h3><p>${linkify(p.sections.failure_analysis)}</p></div>
+      <div class="ms-section"><h3>5. Limitations &amp; Open Questions</h3><p>${linkify(p.sections.limitations_and_open_questions)}</p></div>
     </div>
-    <div class="ms-section"><h3>4. Failure Analysis &amp; Novel Insights</h3><p>${linkifyCitations(p.sections.failure_analysis)}</p></div>
-    <div class="ms-section"><h3>5. Limitations &amp; Open Questions for Next Round</h3><p>${linkifyCitations(p.sections.limitations_and_open_questions)}</p></div>
+
+    ${paperFiguresHtml(p.id)}
+
+    <div class="ms-section"><h3>Verified Benchmark Telemetry</h3><div class="metrics-grid">${metricsHtml}</div></div>
     <div class="ms-section"><h3>6. Impact-Verified References</h3>${refsHtml}</div>
-    <div class="ms-section"><h3>Open Peer Review &amp; Commentary</h3>${commentsHtml}</div>
+    <div class="ms-section"><h3>Open Peer Review File</h3>${commentsHtml}</div>
+
+    <div class="disclosure-box">
+      <div><strong>Funding:</strong> ${p.funding || "Open-science community compute."}</div>
+      <div><strong>Competing Interests:</strong> ${p.competing_interests || "None declared."}</div>
+      <div><strong>Data Availability:</strong> Full organism specifications, Stage-1 certifications, and unseen-seed telemetry are archived in the BattleBench Fluid 3D repository.</div>
+    </div>
   `;
+}
+
+function renderAtlas() {
+  document.getElementById("atlas-content").innerHTML =
+    svgFig3LearningCurve() + svgFig4Paradox() + svgFig1Pareto() + svgFig2Agility();
 }
 
 function renderGraph() {
   const papers = DATA.papers;
   const edges = DATA.report.citation_edges;
-  const rounds = [...new Set(papers.map(p => p.round))].sort((a,b) => a-b);
+  const rounds = [...new Set(papers.map(p => p.round))].sort((a,b)=>a-b);
   const pos = {};
-  const colW = 390, rowH = 165, padX = 60, padY = 65;
+  const colW = 300, rowH = 165, padX = 45, padY = 65;
 
   rounds.forEach((r, ci) => {
     const rp = papers.filter(p => p.round === r);
     rp.forEach((p, ri) => {
-      pos[p.id] = { x: padX + ci * colW + 130, y: padY + ri * rowH + 45 };
+      pos[p.id] = { x: padX + ci * colW + 115, y: padY + ri * rowH + 45 };
     });
   });
 
-  const W = Math.max(820, padX * 2 + rounds.length * colW);
-  const maxRows = Math.max(...rounds.map(r => papers.filter(p => p.round === r).length));
-  const H = Math.max(380, padY * 2 + maxRows * rowH);
+  const W = Math.max(940, padX * 2 + rounds.length * colW);
+  const H = 390;
 
-  let svg = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:${W}px;height:auto;background:#fcfcfb;border:1px solid var(--border);border-radius:8px;">
+  let svg = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:${W}px;height:auto;background:#fcfbf8;border:1px solid var(--border);border-radius:6px;">
     <defs>
-      <marker id="arr-v" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-        <path d="M 0 1 L 10 5 L 0 9 z" fill="#16a34a"/>
-      </marker>
-      <marker id="arr-s" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-        <path d="M 0 1 L 10 5 L 0 9 z" fill="#94a3b8"/>
-      </marker>
+      <marker id="arr-v" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 1 L10 5 L0 9z" fill="#16a34a"/></marker>
+      <marker id="arr-s" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 1 L10 5 L0 9z" fill="#94a3b8"/></marker>
     </defs>`;
 
   rounds.forEach((r, ci) => {
-    const cx = padX + ci * colW + 130;
-    svg += `<text x="${cx}" y="30" text-anchor="middle" font-family="sans-serif" font-size="12" font-weight="700" fill="#64748b">ROUND ${r} · ISSUE ${r}</text>`;
+    const cx = padX + ci * colW + 115;
+    svg += `<text x="${cx}" y="28" text-anchor="middle" font-family="sans-serif" font-size="11.5" font-weight="700" fill="#64748b">ISSUE ${r} · ROUND ${r}</text>`;
   });
 
   edges.forEach((e, idx) => {
     const a = pos[e.source], b = pos[e.target];
     if (!a || !b) return;
-    const x1 = a.x - 125, y1 = a.y;
-    const x2 = b.x + 125, y2 = b.y;
-    const mx = (x1 + x2) / 2;
-    const curveOffset = (idx % 2 === 0 ? -24 : 24);
-    const color = e.verified ? "#16a34a" : "#94a3b8";
-    const dash = e.verified ? "" : "stroke-dasharray='5 4'";
-    const marker = e.verified ? "url(#arr-v)" : "url(#arr-s)";
-    svg += `<path d="M ${x1} ${y1} Q ${mx} ${(y1+y2)/2 + curveOffset} ${x2} ${y2}" fill="none" stroke="${color}" stroke-width="${e.verified ? 2.4 : 1.5}" ${dash} marker-end="${marker}" opacity="0.88"/>`;
+    const x1 = a.x - 110, y1 = a.y, x2 = b.x + 110, y2 = b.y;
+    const mx = (x1 + x2) / 2, co = (idx % 2 === 0 ? -24 : 24);
+    svg += `<path d="M ${x1} ${y1} Q ${mx} ${(y1+y2)/2 + co} ${x2} ${y2}" fill="none" stroke="${e.verified ? '#16a34a' : '#94a3b8'}" stroke-width="${e.verified ? 2.3 : 1.4}" ${e.verified ? '' : 'stroke-dasharray="5 4"'} marker-end="url(#${e.verified ? 'arr-v' : 'arr-s'})"/>`;
     if (e.verified) {
-      svg += `<rect x="${mx - 42}" y="${(y1+y2)/2 + curveOffset/2 - 11}" width="84" height="20" rx="10" fill="#dcfce7" stroke="#86efac"/>`;
-      svg += `<text x="${mx}" y="${(y1+y2)/2 + curveOffset/2 + 3}" text-anchor="middle" font-family="monospace" font-size="10.5" font-weight="700" fill="#166534">+${e.points} pts</text>`;
+      svg += `<rect x="${mx - 36}" y="${(y1+y2)/2 + co/2 - 10}" width="72" height="18" rx="9" fill="#dcfce7" stroke="#86efac"/>
+              <text x="${mx}" y="${(y1+y2)/2 + co/2 + 3}" text-anchor="middle" font-family="monospace" font-size="10" font-weight="700" fill="#166534">+${e.points} pts</text>`;
     }
   });
 
   papers.forEach(p => {
-    const pt = pos[p.id];
-    const ps = DATA.report.paper_stats[p.id];
+    const pt = pos[p.id], ps = DATA.report.paper_stats[p.id];
     svg += `<g style="cursor:pointer;" onclick="openPaper('${p.id}')">
-      <rect x="${pt.x - 125}" y="${pt.y - 44}" width="250" height="88" rx="8" fill="#ffffff" stroke="#0284c7" stroke-width="1.8"/>
-      <text x="${pt.x - 113}" y="${pt.y - 24}" font-family="monospace" font-size="11" font-weight="700" fill="#0369a1">${p.id} · ${p.lab_name}</text>
-      <text x="${pt.x - 113}" y="${pt.y - 4}" font-family="Georgia,serif" font-size="12.5" font-weight="700" fill="#0f172a">${p.title.slice(0, 32)}…</text>
-      <text x="${pt.x - 113}" y="${pt.y + 16}" font-family="sans-serif" font-size="11" fill="#475569">${p.organism}</text>
-      <text x="${pt.x - 113}" y="${pt.y + 34}" font-family="monospace" font-size="11" font-weight="700" fill="#166534">✓ ${ps.verified_citations_in} verified cites (+${ps.impact_points} pts)</text>
+      <rect x="${pt.x - 110}" y="${pt.y - 42}" width="220" height="84" rx="6" fill="#fff" stroke="#0284c7" stroke-width="1.7"/>
+      <text x="${pt.x - 99}" y="${pt.y - 22}" font-family="monospace" font-size="10.5" font-weight="700" fill="#0369a1">${p.id} · R${p.round}</text>
+      <text x="${pt.x - 99}" y="${pt.y - 4}" font-family="Georgia,serif" font-size="11.5" font-weight="700" fill="#0f172a">${p.title.slice(0, 27)}…</text>
+      <text x="${pt.x - 99}" y="${pt.y + 14}" font-family="sans-serif" font-size="10.5" fill="#475569">${p.organism.slice(0, 28)}</text>
+      <text x="${pt.x - 99}" y="${pt.y + 32}" font-family="monospace" font-size="10.5" font-weight="700" fill="#166534">✓ ${ps.verified_citations_in} cites (+${ps.impact_points} pts)</text>
     </g>`;
   });
 
-  svg += `</svg>`;
-  document.getElementById("graph-wrap").innerHTML = svg;
+  document.getElementById("graph-wrap").innerHTML = svg + `</svg>`;
 }
 
 function renderLeaderboard() {
   const rows = DATA.report.leaderboard;
   document.getElementById("lb-table").innerHTML = `
-    <thead>
+    <thead><tr><th>Rank</th><th>Research Lab &amp; Latest Organism</th><th>Arena (65%)</th><th>Scientific Impact (35%)</th><th>Verified Citations / Reviews</th><th>Grand Champion</th></tr></thead>
+    <tbody>${rows.map((r, i) => `
       <tr>
-        <th>Rank</th>
-        <th>Research Lab &amp; Latest Organism</th>
-        <th>Arena Performance (65%)</th>
-        <th>Scientific Impact (35%)</th>
-        <th>Verified Citations / Reviews</th>
-        <th>Grand Champion</th>
-      </tr>
-    </thead>
-    <tbody>
-      ${rows.map((r, i) => `
-        <tr>
-          <td style="font-family:var(--mono);font-weight:800;font-size:16px;">#${i + 1}</td>
-          <td>
-            <div style="font-weight:700;font-size:14.5px;">${r.lab_name}</div>
-            <div style="font-size:12px;color:var(--muted);">${r.latest_organism} · ${r.best_agility_gates}/5 Agility Gates · ${r.papers} Paper${r.papers===1?'':'s'}</div>
-          </td>
-          <td>
-            <div class="score-bar-wrap"><div class="score-bar" style="width:${r.arena_score}%;background:#0284c7;"></div></div>
-            <strong style="font-family:var(--mono);">${r.arena_score}</strong>
-          </td>
-          <td>
-            <div class="score-bar-wrap"><div class="score-bar" style="width:${r.scientific_impact}%;background:#0f766e;"></div></div>
-            <strong style="font-family:var(--mono);">${r.scientific_impact}</strong>
-          </td>
-          <td style="font-family:var(--mono);font-size:12.5px;">
-            ✓ ${r.verified_citations} cites (${r.distinct_citing_labs} labs)<br/>
-            💬 ${r.peer_reviews_credited} credited review${r.peer_reviews_credited===1?'':'s'}
-          </td>
-          <td><span class="grand-pill">${r.grand_champion_score}</span></td>
-        </tr>`).join("")}
-    </tbody>`;
+        <td style="font-family:var(--mono);font-weight:800;font-size:15px;">#${i + 1}</td>
+        <td><div style="font-weight:700;">${r.lab_name}</div><div style="font-size:12px;color:var(--muted);">${r.latest_organism} · ${r.best_agility_gates}/5 Gates · ${r.papers} Paper${r.papers===1?'':'s'}</div></td>
+        <td><div class="score-bar-wrap"><div class="score-bar" style="width:${r.arena_score}%;background:#0284c7;"></div></div><strong style="font-family:var(--mono);">${r.arena_score}</strong></td>
+        <td><div class="score-bar-wrap"><div class="score-bar" style="width:${r.scientific_impact}%;background:#0f766e;"></div></div><strong style="font-family:var(--mono);">${r.scientific_impact}</strong></td>
+        <td style="font-family:var(--mono);font-size:12px;">✓ ${r.verified_citations} cites (${r.distinct_citing_labs} labs)<br/>💬 ${r.peer_reviews_credited} credited review${r.peer_reviews_credited===1?'':'s'}</td>
+        <td><span class="grand-pill">${r.grand_champion_score}</span></td>
+      </tr>`).join("")}</tbody>`;
 }
 
-renderIssues();
-renderReader();
-renderGraph();
-renderLeaderboard();
+renderIssues(); renderReader(); renderAtlas(); renderGraph(); renderLeaderboard();
 </script>
 </body>
 </html>

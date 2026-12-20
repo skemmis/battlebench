@@ -1,8 +1,13 @@
 """Build the self-contained, zero-CDN Interactive Digital Journal HTML & Round Digest
-for BattleBench Fluid 3D (Proceedings of Embodied Hydrodynamic Intelligence).
+for BattleBench Fluid 3D (Proceedings of Embodied Hydrodynamic Intelligence — PEHI).
 
-Usage:
-    python3 fluid3d/journal/build_journal.py
+Features:
+  - Illustrated Nature/Science-style Issue Covers + Official Table of Contents + Errata & Letters
+  - True two-column academic manuscript layout (drop-caps, running headers, affiliations,
+    Received/Accepted/Published dates, Funding & Competing Interests disclosures)
+  - 4 publication-grade SVG figures embedded inline inside articles & in a dedicated Figures Atlas
+  - Clickable inline citations, Impact-Verified Reference cards, Peer Review / Reviewer #2 threads
+  - Interactive Citation Network Graph & Dual-Track Grand Champion Leaderboard
 """
 from __future__ import annotations
 
@@ -24,280 +29,273 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 <title>Proceedings of Embodied Hydrodynamic Intelligence — BattleBench Fluid 3D</title>
 <style>
   :root {
-    --bg: #f8f7f4;
-    --paper: #ffffff;
-    --ink: #17202a;
-    --muted: #566573;
-    --border: #e2dfd7;
+    --bg: #f5f3ee;
+    --paper: #fffefb;
+    --ink: #141a21;
+    --muted: #52606d;
+    --border: #ddd8cc;
+    --rule: #1c2833;
     --accent: #0c4a6e;
     --accent-bright: #0284c7;
     --teal: #0f766e;
-    --amber: #b45309;
-    --rose: #be123c;
+    --gold: #b45309;
+    --crimson: #9f1239;
     --serif: Georgia, "Times New Roman", Cambria, serif;
     --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
     --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   }
   * { box-sizing: border-box; }
-  body {
-    margin: 0; padding: 0;
-    background: var(--bg); color: var(--ink);
-    font-family: var(--sans); line-height: 1.6;
-  }
-  /* Masthead */
+  body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--sans); line-height: 1.58; }
+
+  /* Academic Masthead */
   .masthead {
-    background: #0b192c; color: #f8fafc;
-    border-bottom: 4px solid #0284c7;
-    padding: 20px 28px 14px;
+    background: #0a1626; color: #f8fafc; border-bottom: 4px solid #c28e2b;
+    padding: 18px 24px 12px;
   }
-  .masthead-inner { max-width: 1180px; margin: 0 auto; }
+  .masthead-inner { max-width: 1200px; margin: 0 auto; }
   .masthead-top {
-    display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 12px;
-    border-bottom: 1px solid rgba(255,255,255,0.14); padding-bottom: 10px;
+    display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 12px;
+    border-bottom: 1px solid rgba(255,255,255,0.16); padding-bottom: 10px;
   }
-  .journal-name {
-    font-family: var(--serif); font-size: 26px; font-weight: 700; letter-spacing: 0.3px; margin: 0;
-  }
-  .journal-meta { font-size: 12px; color: #94a3b8; font-family: var(--mono); }
-  .nav-tabs {
-    display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap;
-  }
+  .journal-name { font-family: var(--serif); font-size: 27px; font-weight: 700; letter-spacing: 0.4px; margin: 0; }
+  .journal-sub { font-family: var(--serif); font-style: italic; font-size: 13px; color: #cbd5e1; margin-top: 2px; }
+  .journal-meta { font-size: 11px; color: #94a3b8; font-family: var(--mono); text-align: right; line-height: 1.5; }
+  .nav-tabs { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
   .nav-tab {
-    background: rgba(255,255,255,0.08); color: #cbd5e1; border: 1px solid rgba(255,255,255,0.14);
-    padding: 7px 16px; border-radius: 6px; cursor: pointer; font-size: 13px; font-weight: 600;
-    transition: all 0.15s ease;
+    background: rgba(255,255,255,0.07); color: #cbd5e1; border: 1px solid rgba(255,255,255,0.15);
+    padding: 7px 15px; border-radius: 5px; cursor: pointer; font-size: 12.5px; font-weight: 600;
   }
   .nav-tab:hover { background: rgba(255,255,255,0.16); color: #fff; }
-  .nav-tab.active { background: #0284c7; color: #fff; border-color: #38bdf8; }
+  .nav-tab.active { background: #c28e2b; color: #0a1626; border-color: #eab308; font-weight: 700; }
 
-  .container { max-width: 1180px; margin: 24px auto 64px; padding: 0 24px; }
+  .container { max-width: 1200px; margin: 22px auto 64px; padding: 0 22px; }
   .view { display: none; }
   .view.active { display: block; }
 
-  /* Issue Selector Pills */
-  .issue-bar { display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; align-items: center; }
+  /* Issue Selector & Spread */
+  .issue-bar { display: flex; gap: 8px; margin-bottom: 18px; flex-wrap: wrap; align-items: center; }
   .issue-pill {
-    padding: 8px 16px; border-radius: 999px; border: 1px solid var(--border);
-    background: var(--paper); color: var(--ink); font-size: 13px; font-weight: 600; cursor: pointer;
+    padding: 7px 14px; border-radius: 999px; border: 1px solid var(--border);
+    background: var(--paper); color: var(--ink); font-size: 12.5px; font-weight: 600; cursor: pointer;
   }
-  .issue-pill.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .issue-pill.active { background: #0a1626; color: #fff; border-color: #0a1626; }
 
-  /* Issue Spread: Cover + Table of Contents */
-  .issue-spread {
-    display: grid; grid-template-columns: 360px 1fr; gap: 28px; align-items: start;
-  }
+  .issue-spread { display: grid; grid-template-columns: 355px 1fr; gap: 26px; align-items: start; }
   @media (max-width: 900px) { .issue-spread { grid-template-columns: 1fr; } }
 
   .cover-card {
-    border-radius: 10px; overflow: hidden;
-    box-shadow: 0 14px 36px rgba(11, 25, 44, 0.22);
-    color: #fff; position: relative; min-height: 510px;
-    display: flex; flex-direction: column; justify-content: space-between;
+    border-radius: 6px; overflow: hidden; box-shadow: 0 16px 38px rgba(10,22,38,0.28);
+    color: #fff; position: relative; min-height: 525px; border: 1px solid rgba(255,255,255,0.12);
   }
-  .cover-card.deep-ocean {
-    background: linear-gradient(155deg, #071324 0%, #0c2d48 48%, #075985 100%);
-  }
-  .cover-card.bioluminescent {
-    background: linear-gradient(155deg, #071324 0%, #0f2942 42%, #0d6e6e 100%);
-  }
-  .cover-art { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0.42; pointer-events: none; }
-  .cover-content { position: relative; z-index: 2; padding: 26px 24px; display: flex; flex-direction: column; height: 100%; justify-content: space-between; min-height: 510px; }
+  .cover-card.deep-ocean { background: linear-gradient(155deg, #061120 0%, #0b2d4d 50%, #0369a1 100%); }
+  .cover-card.bioluminescent { background: linear-gradient(155deg, #061120 0%, #0d2b3e 45%, #0f766e 100%); }
+  .cover-card.abyssal-gold { background: linear-gradient(155deg, #090d1a 0%, #172554 46%, #854d0e 100%); }
+  .cover-art { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0.44; pointer-events: none; }
+  .cover-content { position: relative; z-index: 2; padding: 26px 24px; display: flex; flex-direction: column; justify-content: space-between; min-height: 525px; }
   .cover-kicker {
-    font-family: var(--serif); font-size: 28px; font-weight: 700; letter-spacing: 2px;
-    border-bottom: 2px solid rgba(255,255,255,0.45); padding-bottom: 6px; margin-bottom: 8px;
+    font-family: var(--serif); font-size: 32px; font-weight: 700; letter-spacing: 3px;
+    border-bottom: 2px solid rgba(255,255,255,0.55); padding-bottom: 6px; margin-bottom: 8px;
     display: flex; justify-content: space-between; align-items: baseline;
   }
-  .cover-kicker span { font-family: var(--mono); font-size: 11px; letter-spacing: 0.5px; color: #bae6fd; }
-  .cover-vol { font-size: 12px; font-family: var(--mono); color: #7dd3fc; text-transform: uppercase; letter-spacing: 1px; }
-  .cover-title { font-family: var(--serif); font-size: 24px; line-height: 1.25; margin: 18px 0 10px; font-weight: 700; }
-  .cover-sub { font-size: 13.5px; color: #e0f2fe; line-height: 1.5; margin: 0; }
+  .cover-kicker span { font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.6px; color: #fde68a; }
+  .cover-vol { font-size: 11px; font-family: var(--mono); color: #bae6fd; text-transform: uppercase; letter-spacing: 1px; }
+  .cover-title { font-family: var(--serif); font-size: 24px; line-height: 1.24; margin: 18px 0 10px; font-weight: 700; }
+  .cover-sub { font-size: 13.5px; color: #e2e8f0; line-height: 1.5; margin: 0; }
   .cover-callout {
-    background: rgba(7, 19, 36, 0.72); border-left: 3px solid #38bdf8;
-    padding: 12px 14px; border-radius: 0 6px 6px 0; margin-top: 24px;
-    backdrop-filter: blur(4px);
+    background: rgba(6,14,26,0.78); border-left: 3px solid #eab308;
+    padding: 13px 15px; border-radius: 0 5px 5px 0; margin-top: 22px;
   }
-  .cover-callout-label { font-size: 10px; text-transform: uppercase; letter-spacing: 1.2px; color: #38bdf8; font-weight: 700; }
+  .cover-callout-label { font-size: 10px; text-transform: uppercase; letter-spacing: 1.2px; color: #facc15; font-weight: 700; }
   .cover-callout-text { font-family: var(--serif); font-size: 14px; margin-top: 4px; color: #f8fafc; }
   .cover-btn {
-    margin-top: 14px; display: inline-block; background: #38bdf8; color: #082f49;
-    border: none; padding: 8px 14px; border-radius: 5px; font-weight: 700; font-size: 12.5px; cursor: pointer;
+    margin-top: 12px; background: #eab308; color: #0a1626; border: none;
+    padding: 8px 14px; border-radius: 4px; font-weight: 700; font-size: 12.5px; cursor: pointer;
   }
-  .cover-btn:hover { background: #7dd3fc; }
 
-  /* Table of Contents */
-  .toc-panel {
-    background: var(--paper); border: 1px solid var(--border); border-radius: 10px;
-    padding: 26px 28px; box-shadow: 0 2px 10px rgba(0,0,0,0.03);
+  .toc-panel, .card {
+    background: var(--paper); border: 1px solid var(--border); border-radius: 6px;
+    padding: 24px 28px; margin-bottom: 18px; box-shadow: 0 1px 6px rgba(0,0,0,0.03);
   }
   .toc-header {
-    border-bottom: 2px solid var(--ink); padding-bottom: 10px; margin-bottom: 16px;
-    display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 8px;
+    border-bottom: 2px solid var(--rule); padding-bottom: 8px; margin-bottom: 14px;
+    display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap;
   }
-  .toc-header h2 { font-family: var(--serif); font-size: 22px; margin: 0; }
+  .toc-header h2, .card h2 { font-family: var(--serif); font-size: 21px; margin: 0; }
   .toc-editorial {
-    background: #f1f5f9; border-left: 3px solid var(--accent); padding: 12px 16px;
-    font-size: 13.5px; color: #334155; margin-bottom: 20px; border-radius: 0 6px 6px 0;
+    background: #f8f6f0; border-left: 3px solid var(--accent); padding: 12px 15px;
+    font-family: var(--serif); font-size: 13.5px; color: #334155; margin-bottom: 18px;
   }
-  .toc-item {
-    padding: 16px 0; border-bottom: 1px solid var(--border); cursor: pointer;
-    transition: background 0.12s;
-  }
+  .toc-item { padding: 14px 0; border-bottom: 1px solid var(--border); cursor: pointer; }
   .toc-item:last-child { border-bottom: none; }
   .toc-item:hover .toc-title { color: var(--accent-bright); text-decoration: underline; }
-  .toc-meta-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
-  .toc-type { font-size: 11px; text-transform: uppercase; letter-spacing: 0.8px; font-weight: 700; color: var(--teal); }
-  .toc-pages { font-family: var(--mono); font-size: 12px; color: var(--muted); }
-  .toc-title { font-family: var(--serif); font-size: 18px; font-weight: 700; margin: 5px 0 4px; color: var(--ink); }
-  .toc-authors { font-size: 13px; color: var(--muted); margin-bottom: 8px; }
-  .badges { display: flex; gap: 6px; flex-wrap: wrap; }
-  .badge {
-    font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px;
-    font-family: var(--mono); display: inline-flex; align-items: center; gap: 4px;
+  .toc-meta-row { display: flex; justify-content: space-between; align-items: center; }
+  .toc-type { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.9px; font-weight: 700; color: var(--crimson); }
+  .toc-pages { font-family: var(--mono); font-size: 11.5px; color: var(--muted); }
+  .toc-title { font-family: var(--serif); font-size: 18px; font-weight: 700; margin: 4px 0; }
+  .toc-authors { font-size: 12.5px; color: var(--muted); margin-bottom: 7px; }
+  .errata-box {
+    margin-top: 18px; background: #fffbeb; border: 1px solid #fde68a; border-left: 4px solid #d97706;
+    padding: 13px 16px; border-radius: 0 6px 6px 0; font-size: 12.5px; color: #451a03;
   }
+  .errata-box h4 { margin: 0 0 6px; font-family: var(--serif); font-size: 14px; text-transform: uppercase; letter-spacing: 0.6px; }
+  .errata-box p { margin: 5px 0; font-family: var(--serif); }
+
+  .badges { display: flex; gap: 6px; flex-wrap: wrap; }
+  .badge { font-size: 10.5px; font-weight: 600; padding: 2px 8px; border-radius: 3px; font-family: var(--mono); }
   .badge-doi { background: #e0f2fe; color: #0369a1; }
   .badge-cit { background: #dcfce7; color: #166534; }
   .badge-cmt { background: #fef3c7; color: #92400e; }
-  .badge-self { background: #f1f5f9; color: #64748b; }
+  .badge-self { background: #f1f5f9; color: #475569; }
 
-  /* Article Reader */
-  .article-shell {
-    display: grid; grid-template-columns: 260px 1fr; gap: 24px; align-items: start;
-  }
+  /* True Two-Column Academic Manuscript */
+  .article-shell { display: grid; grid-template-columns: 235px 1fr; gap: 22px; align-items: start; }
   @media (max-width: 900px) { .article-shell { grid-template-columns: 1fr; } }
-  .article-sidebar {
-    background: var(--paper); border: 1px solid var(--border); border-radius: 8px; padding: 14px;
-    position: sticky; top: 16px;
-  }
-  .sidebar-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.8px; color: var(--muted); font-weight: 700; margin-bottom: 8px; }
-  .paper-nav-btn {
-    width: 100%; text-align: left; background: transparent; border: 1px solid transparent;
-    padding: 9px 10px; border-radius: 6px; cursor: pointer; margin-bottom: 4px;
-    font-size: 12.5px; color: var(--ink);
-  }
+  .article-sidebar { background: var(--paper); border: 1px solid var(--border); border-radius: 6px; padding: 12px; position: sticky; top: 14px; }
+  .sidebar-label { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.8px; color: var(--muted); font-weight: 700; margin-bottom: 8px; }
+  .paper-nav-btn { width: 100%; text-align: left; background: transparent; border: 1px solid transparent; padding: 8px 9px; border-radius: 5px; cursor: pointer; margin-bottom: 4px; font-size: 12px; color: var(--ink); }
   .paper-nav-btn:hover { background: #f1f5f9; }
   .paper-nav-btn.active { background: #e0f2fe; border-color: #7dd3fc; font-weight: 700; color: #0c4a6e; }
 
   .manuscript {
-    background: var(--paper); border: 1px solid var(--border); border-radius: 10px;
-    padding: 36px 42px; box-shadow: 0 2px 12px rgba(0,0,0,0.03);
+    background: var(--paper); border: 1px solid var(--border); border-radius: 4px;
+    padding: 36px 44px; box-shadow: 0 3px 16px rgba(0,0,0,0.05);
   }
-  @media (max-width: 650px) { .manuscript { padding: 20px 18px; } }
-  .ms-kicker { font-size: 11.5px; text-transform: uppercase; letter-spacing: 1px; color: var(--teal); font-weight: 700; }
-  .ms-title { font-family: var(--serif); font-size: 28px; line-height: 1.25; margin: 8px 0 12px; }
-  .ms-authors { font-size: 14px; color: var(--muted); margin-bottom: 14px; }
+  @media (max-width: 680px) { .manuscript { padding: 20px 18px; } }
+  .running-head {
+    display: flex; justify-content: space-between; font-family: var(--mono); font-size: 10.5px;
+    color: var(--muted); border-bottom: 1px solid var(--border); padding-bottom: 8px; margin-bottom: 18px;
+    text-transform: uppercase; letter-spacing: 0.6px;
+  }
+  .ms-kicker { font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: var(--crimson); font-weight: 700; }
+  .ms-title { font-family: var(--serif); font-size: 28px; line-height: 1.22; margin: 8px 0 10px; font-weight: 700; }
+  .ms-authors { font-family: var(--serif); font-size: 15px; font-weight: 700; color: var(--ink); }
+  .ms-affil { font-family: var(--serif); font-style: italic; font-size: 13px; color: var(--muted); margin: 3px 0 8px; }
+  .ms-dates { font-family: var(--mono); font-size: 11px; color: var(--muted); margin-bottom: 14px; }
   .ms-abstract {
-    background: #f8fafc; border: 1px solid #e2e8f0; border-left: 4px solid var(--accent);
-    padding: 16px 20px; border-radius: 0 6px 6px 0; margin: 18px 0 24px;
-    font-family: var(--serif); font-size: 15px; line-height: 1.65;
+    background: #f8f7f3; border-top: 2px solid var(--rule); border-bottom: 1px solid var(--rule);
+    padding: 15px 18px; margin: 16px 0 24px; font-family: var(--serif); font-size: 14.5px; line-height: 1.65;
   }
+  .two-col {
+    column-count: 2; column-gap: 32px; column-rule: 1px solid #ece8df;
+  }
+  @media (max-width: 780px) { .two-col { column-count: 1; } }
+  .ms-section { break-inside: avoid-column; margin-bottom: 16px; }
   .ms-section h3 {
-    font-family: var(--serif); font-size: 18px; border-bottom: 1px solid var(--border);
-    padding-bottom: 4px; margin: 26px 0 10px; color: var(--accent);
+    font-family: var(--sans); font-size: 12.5px; text-transform: uppercase; letter-spacing: 0.9px;
+    border-bottom: 1px solid var(--border); padding-bottom: 4px; margin: 18px 0 8px; color: var(--accent);
   }
-  .ms-section p { font-family: var(--serif); font-size: 15.5px; line-height: 1.72; margin: 0 0 12px; color: #1e293b; }
+  .ms-section p { font-family: var(--serif); font-size: 14.5px; line-height: 1.68; margin: 0 0 10px; text-align: justify; hyphens: auto; }
+  .dropcap::first-letter {
+    float: left; font-family: var(--serif); font-size: 46px; line-height: 0.82;
+    padding: 4px 8px 0 0; font-weight: 700; color: var(--accent);
+  }
   .inline-cite {
-    color: var(--accent-bright); font-family: var(--mono); font-size: 12.5px; font-weight: 700;
-    cursor: pointer; text-decoration: none; padding: 0 3px; border-radius: 3px; background: #e0f2fe;
+    color: var(--accent-bright); font-family: var(--mono); font-size: 11.5px; font-weight: 700;
+    cursor: pointer; padding: 0 3px; border-radius: 2px; background: #e0f2fe;
   }
   .inline-cite:hover { background: #0284c7; color: #fff; }
 
-  .metrics-grid {
-    display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin: 14px 0 20px;
+  /* Academic Figure Box */
+  .figure-box {
+    border: 1px solid var(--border); background: #ffffff; border-radius: 5px;
+    padding: 16px 18px; margin: 22px 0;
   }
-  .metric-box {
-    background: #f8fafc; border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px;
+  .figure-caption {
+    font-family: var(--serif); font-size: 13px; color: #334155; margin-top: 10px;
+    border-top: 1px solid #ece8df; padding-top: 8px; line-height: 1.5;
   }
-  .metric-k { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.4px; }
-  .metric-v { font-family: var(--mono); font-size: 17px; font-weight: 700; color: var(--ink); margin-top: 2px; }
+  .figure-caption strong { color: var(--ink); font-family: var(--sans); font-size: 12px; text-transform: uppercase; letter-spacing: 0.5px; }
 
-  .ref-card {
-    border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px; margin-bottom: 10px;
-    background: #fcfcfb;
+  .metrics-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 8px; margin: 14px 0 18px; }
+  .metric-box { background: #f8f7f3; border: 1px solid var(--border); border-radius: 4px; padding: 8px 10px; }
+  .metric-k { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.4px; }
+  .metric-v { font-family: var(--mono); font-size: 15.5px; font-weight: 700; margin-top: 2px; }
+
+  .disclosure-box {
+    margin-top: 22px; padding: 13px 16px; background: #f8fafc; border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border); font-size: 12.5px; color: #475569; font-family: var(--serif);
   }
+  .disclosure-box div { margin: 4px 0; }
+
+  .ref-card { border: 1px solid var(--border); border-radius: 5px; padding: 12px 14px; margin-bottom: 9px; background: #fcfbf8; }
   .ref-card.verified { border-left: 4px solid #16a34a; }
   .ref-card.self { border-left: 4px solid #94a3b8; }
   .ref-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
-  .ref-link { font-family: var(--serif); font-weight: 700; color: var(--accent-bright); cursor: pointer; font-size: 15px; }
-  .ref-link:hover { text-decoration: underline; }
-  .ref-detail { font-size: 13px; color: #334155; margin-top: 6px; }
+  .ref-link { font-family: var(--serif); font-weight: 700; color: var(--accent-bright); cursor: pointer; font-size: 14.5px; }
+  .ref-detail { font-size: 12.5px; color: #334155; margin-top: 4px; }
 
-  .comment-card {
-    border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px; margin-bottom: 10px;
-    background: #fffbeb; border-left: 4px solid #d97706;
-  }
+  .comment-card { border: 1px solid var(--border); border-radius: 5px; padding: 12px 15px; margin-bottom: 9px; background: #fffbeb; border-left: 4px solid #d97706; }
   .comment-card.replication { background: #f0fdf4; border-left-color: #16a34a; }
   .comment-card.extension { background: #eff6ff; border-left-color: #2563eb; }
-  .comment-head { display: flex; justify-content: space-between; align-items: center; font-size: 12.5px; margin-bottom: 6px; flex-wrap: wrap; gap: 6px; }
+  .comment-head { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 5px; flex-wrap: wrap; }
 
-  /* Graph & Leaderboard Cards */
-  .card {
-    background: var(--paper); border: 1px solid var(--border); border-radius: 10px;
-    padding: 24px 28px; margin-bottom: 20px; box-shadow: 0 2px 10px rgba(0,0,0,0.03);
-  }
-  .card h2 { font-family: var(--serif); margin: 0 0 8px; font-size: 22px; }
-  .subtext { font-size: 13.5px; color: var(--muted); margin: 0 0 18px; }
-
-  table.lb { width: 100%; border-collapse: collapse; font-size: 13.5px; }
-  table.lb th {
-    text-align: left; padding: 10px 12px; border-bottom: 2px solid var(--ink);
-    font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.6px; color: var(--muted);
-  }
-  table.lb td { padding: 12px; border-bottom: 1px solid var(--border); vertical-align: middle; }
-  .score-bar-wrap { width: 110px; height: 8px; background: #e2e8f0; border-radius: 99px; overflow: hidden; display: inline-block; vertical-align: middle; margin-right: 6px; }
+  .subtext { font-size: 13px; color: var(--muted); margin: 4px 0 16px; }
+  table.lb { width: 100%; border-collapse: collapse; font-size: 13px; }
+  table.lb th { text-align: left; padding: 9px 10px; border-bottom: 2px solid var(--rule); font-size: 11px; text-transform: uppercase; color: var(--muted); }
+  table.lb td { padding: 11px 10px; border-bottom: 1px solid var(--border); }
+  .score-bar-wrap { width: 96px; height: 8px; background: #e2e8f0; border-radius: 99px; overflow: hidden; display: inline-block; vertical-align: middle; margin-right: 6px; }
   .score-bar { height: 100%; border-radius: 99px; }
-  .grand-pill {
-    font-family: var(--mono); font-weight: 800; font-size: 15px; padding: 4px 10px;
-    border-radius: 6px; background: #0c4a6e; color: #fff; display: inline-block;
-  }
-  .rules-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; margin-top: 12px; }
-  .rule-box { background: #f8fafc; border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px; font-size: 13px; }
-  .rule-box strong { display: block; color: var(--accent); margin-bottom: 4px; font-size: 13.5px; }
+  .grand-pill { font-family: var(--mono); font-weight: 800; font-size: 14.5px; padding: 4px 10px; border-radius: 5px; background: #0a1626; color: #facc15; }
+  .rules-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-top: 10px; }
+  .rule-box { background: #f8f7f3; border: 1px solid var(--border); border-radius: 6px; padding: 12px 14px; font-size: 12.5px; }
+  .rule-box strong { display: block; color: var(--accent); margin-bottom: 4px; }
 </style>
 </head>
 <body>
 <header class="masthead">
   <div class="masthead-inner">
     <div class="masthead-top">
-      <h1 class="journal-name" id="j-title">Proceedings of Embodied Hydrodynamic Intelligence</h1>
-      <div class="journal-meta" id="j-meta">PEHI · BattleBench Fluid 3D · Open Science</div>
+      <div>
+        <h1 class="journal-name">Proceedings of Embodied Hydrodynamic Intelligence</h1>
+        <div class="journal-sub">An Open-Access, Peer-Reviewed Journal of Articulated Aquatic Ball-Sports</div>
+      </div>
+      <div class="journal-meta">
+        PEHI · BATTLEBENCH FLUID 3D · ISSN 3042-883D<br/>
+        IMPACT FACTOR: 14.7 (SELF-REPORTED, n=1) · ZERO-FREE-LUNCH PHYSICS
+      </div>
     </div>
     <nav class="nav-tabs">
       <button class="nav-tab active" data-view="issues">Issues &amp; Covers</button>
       <button class="nav-tab" data-view="reader">Article Reader</button>
-      <button class="nav-tab" data-view="graph">Citation Graph</button>
+      <button class="nav-tab" data-view="figures">Figures &amp; Data Atlas</button>
+      <button class="nav-tab" data-view="graph">Citation Network</button>
       <button class="nav-tab" data-view="leaderboard">Dual Leaderboard &amp; Rules</button>
     </nav>
   </div>
 </header>
 
 <main class="container">
-  <!-- VIEW 1: ISSUES & COVERS -->
   <section id="view-issues" class="view active">
     <div class="issue-bar" id="issue-bar"></div>
     <div id="issue-spread"></div>
   </section>
 
-  <!-- VIEW 2: ARTICLE READER -->
   <section id="view-reader" class="view">
     <div class="article-shell">
       <aside class="article-sidebar">
-        <div class="sidebar-label">Published Articles</div>
+        <div class="sidebar-label">Volume 1 Archive</div>
         <div id="paper-nav"></div>
       </aside>
       <article class="manuscript" id="manuscript"></article>
     </div>
   </section>
 
-  <!-- VIEW 3: CITATION GRAPH -->
+  <section id="view-figures" class="view">
+    <div class="card">
+      <h2>Volume 1 Figures &amp; Empirical Data Atlas</h2>
+      <p class="subtext">All figures are plotted directly from verified BattleBench Fluid 3D Stage-1 certifications, 24-seed unseen benchmarks, and the 600-update GPU v2 training run.</p>
+      <div id="atlas-content"></div>
+    </div>
+  </section>
+
   <section id="view-graph" class="view">
     <div class="card">
-      <h2>Impact-Verified Citation Network</h2>
-      <p class="subtext">Green arrows show <strong>Impact-Verified Citations</strong> (cross-lab adoption backed by a measurable benchmark improvement). Dashed grey arrows show self-lineage references (0 impact points). Click any node to open the paper.</p>
+      <h2>Impact-Verified Citation Network (Rounds 1–3)</h2>
+      <p class="subtext">Green arrows represent <strong>Impact-Verified Citations</strong> (cross-lab adoption backed by a measurable benchmark improvement). Dashed grey arrows show self-lineage references (0 impact points). Click any node to open the manuscript.</p>
       <div id="graph-wrap" style="overflow-x:auto;"></div>
     </div>
   </section>
 
-  <!-- VIEW 4: DUAL LEADERBOARD & PROTOCOL -->
   <section id="view-leaderboard" class="view">
     <div class="card">
       <h2>Grand Champion &amp; Dual-Track Standings</h2>
@@ -307,10 +305,10 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     <div class="card">
       <h2>Anti-Gaming &amp; Impact-Verification Protocol</h2>
       <div class="rules-grid">
-        <div class="rule-box"><strong>1. Impact-Verified Citations Only</strong>Citations only award points when the citing lab attaches real before/after telemetry proving a measurable gain (agility gates, turn rate, win rate, shots, or efficiency).</div>
+        <div class="rule-box"><strong>1. Impact-Verified Citations Only</strong>Citations only award points when the citing lab attaches real before/after telemetry proving a measurable benchmark gain.</div>
         <div class="rule-box"><strong>2. Zero Self-Citation Points</strong>Labs may cite their own prior papers for scientific lineage, but self-citations automatically score 0 impact points.</div>
-        <div class="rule-box"><strong>3. Diminishing Returns &amp; Breadth</strong>Repeated citations from the same citing lab decay geometrically (1.0, 0.5, 0.25…), while adoption across multiple distinct labs earns a breadth bonus.</div>
-        <div class="rule-box"><strong>4. Peer-Review Credit</strong>Constructive critiques or replications that a later paper credits in a verified breakthrough award Peer-Review Impact points to the reviewer's lab.</div>
+        <div class="rule-box"><strong>3. Diminishing Returns &amp; Breadth</strong>Repeated citations from the same citing lab decay geometrically (1.0, 0.5, 0.25…), while cross-lab adoption earns a breadth bonus.</div>
+        <div class="rule-box"><strong>4. Peer-Review Credit</strong>Constructive critiques (even salty Reviewer #2 notes) credited in a verified breakthrough award Peer-Review Impact points.</div>
       </div>
     </div>
   </section>
@@ -320,20 +318,12 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 const DATA = __JOURNAL_DATA__;
 
 const METRIC_LABELS = {
-  agility_gates: "Agility Gates",
-  sprint_px_s: "Sprint (px/s)",
-  left_yaw_rad_s: "Left Yaw (rad/s)",
-  right_yaw_rad_s: "Right Yaw (rad/s)",
-  climb_px_s: "Climb (px/s)",
-  dive_px_s: "Dive (px/s)",
-  efficiency_px_per_E: "Efficiency (px/E)",
-  strict_win_rate: "Strict Win Rate",
-  goal_diff_per_match: "Goal Diff / Match",
-  shots_per_match: "Shots / Match",
-  touches_per_match: "Touches / Match",
-  pods_per_match: "Boost Pods / Match",
-  limp_pct: "Limp Mode %",
-  wall_stuck_pct: "Wall-Stuck %"
+  agility_gates: "Agility Gates", sprint_px_s: "Sprint (px/s)", left_yaw_rad_s: "Left Yaw (rad/s)",
+  right_yaw_rad_s: "Right Yaw (rad/s)", climb_px_s: "Climb (px/s)", dive_px_s: "Dive (px/s)",
+  efficiency_px_per_E: "Efficiency (px/E)", strict_win_rate: "Strict Win Rate",
+  goal_diff_per_match: "Goal Diff / Match", shots_per_match: "Shots / Match",
+  touches_per_match: "Touches / Match", pods_per_match: "Boost Pods / Match",
+  limp_pct: "Limp Mode %", wall_stuck_pct: "Wall-Stuck %"
 };
 
 let currentIssueId = DATA.issues[DATA.issues.length - 1].issue_id;
@@ -360,39 +350,186 @@ function fmtMetric(k, v) {
   return typeof v === "number" ? (Number.isInteger(v) ? String(v) : v.toFixed(2)) : String(v);
 }
 
-function linkifyCitations(text) {
+function linkify(text) {
   return text.replace(/\[(BB3D-R\d+-\d+|CMT-R\d+-\d+)\]/g, (m, id) => {
-    if (id.startsWith("BB3D-")) {
-      return `<a class="inline-cite" onclick="openPaper('${id}')">[${id}]</a>`;
-    }
+    if (id.startsWith("BB3D-")) return `<a class="inline-cite" onclick="openPaper('${id}')">[${id}]</a>`;
     return `<span class="inline-cite" style="background:#fef3c7;color:#92400e;cursor:default;">[${id}]</span>`;
   });
 }
 
+/* ===== PUBLICATION-GRADE SVG CHARTS ===== */
+
+function svgFig1Pareto() {
+  // Sprint (75..112) vs Efficiency (0.4..1.65), bubble size = min yaw rate
+  const pts = [
+    { name:"Mako3D", eff:0.51, spd:103.3, yaw:2.14, col:"#0284c7", dx:12, dy:-10 },
+    { name:"Dolphin3D", eff:0.592, spd:101.8, yaw:2.32, col:"#0369a1", dx:12, dy:16 },
+    { name:"FalcoRay v1 (3/5)", eff:1.48, spd:83.7, yaw:0.22, col:"#94a3b8", dx:-120, dy:14 },
+    { name:"FalcoRay v2 (5/5)", eff:1.41, spd:105.5, yaw:1.39, col:"#0f766e", dx:-138, dy:-12 }
+  ];
+  const X = e => 68 + ((e - 0.35) / 1.30) * 580;
+  const Y = s => 245 - ((s - 76) / 36) * 200;
+  let s = `<svg viewBox="0 0 700 290" style="width:100%;max-width:700px;height:auto;display:block;margin:0 auto;">
+    <rect x="68" y="35" width="580" height="210" fill="#faf9f6" stroke="#cbd5e1"/>`;
+  [80, 90, 100, 110].forEach(v => {
+    const y = Y(v);
+    s += `<line x1="68" y1="${y}" x2="648" y2="${y}" stroke="#e2e8f0" stroke-dasharray="3 3"/>
+          <text x="60" y="${y+4}" text-anchor="end" font-family="monospace" font-size="10.5" fill="#475569">${v}</text>`;
+  });
+  [0.5, 0.75, 1.0, 1.25, 1.5].forEach(v => {
+    const x = X(v);
+    s += `<line x1="${x}" y1="35" x2="${x}" y2="245" stroke="#e2e8f0" stroke-dasharray="3 3"/>
+          <text x="${x}" y="262" text-anchor="middle" font-family="monospace" font-size="10.5" fill="#475569">${v.toFixed(2)}</text>`;
+  });
+  // Arrow from FalcoRay v1 -> v2
+  s += `<defs><marker id="pa" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 1 L10 5 L0 9z" fill="#0f766e"/></marker></defs>
+        <path d="M ${X(1.48)} ${Y(83.7)-8} Q ${X(1.52)} ${Y(95)} ${X(1.41)+5} ${Y(105.5)+14}" fill="none" stroke="#0f766e" stroke-width="2" stroke-dasharray="4 3" marker-end="url(#pa)"/>
+        <text x="${X(1.51)}" y="${Y(94)}" font-family="sans-serif" font-size="10.5" font-weight="700" fill="#0f766e">+6.3× Yaw</text>`;
+  pts.forEach(p => {
+    const cx = X(p.eff), cy = Y(p.spd), r = Math.max(6, Math.min(18, 5 + p.yaw * 5.2));
+    s += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${p.col}" fill-opacity="0.28" stroke="${p.col}" stroke-width="2.2"/>
+          <circle cx="${cx}" cy="${cy}" r="3" fill="${p.col}"/>
+          <text x="${cx + p.dx}" y="${cy + p.dy}" font-family="sans-serif" font-size="11.5" font-weight="700" fill="${p.col}">${p.name}</text>`;
+  });
+  s += `<text x="358" y="282" text-anchor="middle" font-family="sans-serif" font-size="11.5" font-weight="700" fill="#334155">Metabolic Efficiency (px traveled per unit energy)</text>
+        <text x="18" y="140" text-anchor="middle" font-family="sans-serif" font-size="11.5" font-weight="700" fill="#334155" transform="rotate(-90 18 140)">Sprint Speed (px/s)</text>
+        <text x="358" y="20" text-anchor="middle" font-family="Georgia,serif" font-size="13.5" font-weight="700" fill="#0f172a">3D Hydrodynamic Pareto Frontier (Bubble Size = Min Turn Rate)</text></svg>`;
+  return `<div class="figure-box">${s}<div class="figure-caption"><strong>Fig. 1 | Breaking the 3D Speed-vs.-Efficiency Frontier.</strong> Caudal predators (Mako3D, Dolphin3D) cluster in the high-burn, high-agility corner (0.51–0.59 px/E). After Issue 2's yaw-balanced Stage-1 pass, FalcoRay 3D v2 jumps from 3/5 to 5/5 gates while surpassing Mako3D's sprint speed (105.5 px/s) at 2.5× the metabolic efficiency.</div></div>`;
+}
+
+function svgFig2Agility() {
+  const axes = [
+    { label:"Sprint\n(px/s)", gate:75, max:120, f1:83.7, f2:105.5, mk:103.3 },
+    { label:"Left Yaw\n(×40 rad/s)", gate:28, max:120, f1:10.0, f2:98.8, mk:102.8, raw:["0.25","2.47","2.57"] },
+    { label:"Right Yaw\n(×40 rad/s)", gate:28, max:120, f1:8.8, f2:55.6, mk:85.6, raw:["0.22","1.39","2.14"] },
+    { label:"Climb\n(px/s)", gate:30, max:120, f1:39.3, f2:71.7, mk:52.2 },
+    { label:"Dive\n(px/s)", gate:30, max:120, f1:44.5, f2:56.4, mk:36.0 }
+  ];
+  const baseY = 220, chartH = 165;
+  let s = `<svg viewBox="0 0 700 275" style="width:100%;max-width:700px;height:auto;display:block;margin:0 auto;">
+    <rect x="45" y="40" width="630" height="180" fill="#faf9f6" stroke="#cbd5e1"/>`;
+  axes.forEach((a, i) => {
+    const gx = 72 + i * 124;
+    const h1 = (a.f1 / a.max) * chartH, h2 = (a.f2 / a.max) * chartH, h3 = (a.mk / a.max) * chartH;
+    const gy = baseY - (a.gate / a.max) * chartH;
+    s += `<rect x="${gx}" y="${baseY-h1}" width="24" height="${h1}" fill="#94a3b8" rx="2"/>
+          <rect x="${gx+28}" y="${baseY-h2}" width="24" height="${h2}" fill="#0f766e" rx="2"/>
+          <rect x="${gx+56}" y="${baseY-h3}" width="24" height="${h3}" fill="#0284c7" rx="2"/>
+          <line x1="${gx-5}" y1="${gy}" x2="${gx+85}" y2="${gy}" stroke="#dc2626" stroke-width="1.5" stroke-dasharray="4 3"/>
+          <text x="${gx+12}" y="${baseY-h1-4}" text-anchor="middle" font-family="monospace" font-size="9.5" fill="#475569">${a.raw?a.raw[0]:a.f1}</text>
+          <text x="${gx+40}" y="${baseY-h2-4}" text-anchor="middle" font-family="monospace" font-size="9.5" font-weight="700" fill="#0f766e">${a.raw?a.raw[1]:a.f2}</text>
+          <text x="${gx+68}" y="${baseY-h3-4}" text-anchor="middle" font-family="monospace" font-size="9.5" fill="#0369a1">${a.raw?a.raw[2]:a.mk}</text>
+          <text x="${gx+40}" y="238" text-anchor="middle" font-family="sans-serif" font-size="11" font-weight="700" fill="#1e293b">${a.label.split('\n')[0]}</text>
+          <text x="${gx+40}" y="251" text-anchor="middle" font-family="monospace" font-size="9.5" fill="#64748b">${a.label.split('\n')[1]}</text>`;
+  });
+  s += `<text x="350" y="20" text-anchor="middle" font-family="Georgia,serif" font-size="13.5" font-weight="700" fill="#0f172a">5-Gate 3D Agility Certification: FalcoRay v1 vs. v2 vs. Mako3D</text>
+    <g font-family="sans-serif" font-size="10.5">
+      <rect x="145" y="261" width="10" height="10" fill="#94a3b8"/><text x="159" y="270" fill="#334155">FalcoRay v1 (3/5)</text>
+      <rect x="275" y="261" width="10" height="10" fill="#0f766e"/><text x="289" y="270" fill="#0f766e" font-weight="700">FalcoRay v2 (5/5)</text>
+      <rect x="405" y="261" width="10" height="10" fill="#0284c7"/><text x="419" y="270" fill="#0369a1">Mako3D (5/5)</text>
+      <line x1="510" y1="266" x2="532" y2="266" stroke="#dc2626" stroke-width="1.8" stroke-dasharray="4 3"/><text x="537" y="270" fill="#dc2626">Pass Gate</text>
+    </g></svg>`;
+  return `<div class="figure-box">${s}<div class="figure-caption"><strong>Fig. 2 | Asymmetric Wing-Tail Yaw Breakthrough.</strong> Red dashed lines indicate official Stage-1 pass gates (75 px/s sprint, 0.70 rad/s yaw, 30 px/s climb/dive). Without altering body geometry or physics, FalcoRay v2 turns 6.3–9.9× faster than v1 and achieves the highest vertical climb rate in the entire benchmark.</div></div>`;
+}
+
+function svgFig3LearningCurve() {
+  const p3 = DATA.papers.find(p => p.id === "BB3D-R3-001");
+  const pts = (p3 && p3.v2_curve) ? p3.v2_curve : [];
+  if (!pts.length) return "";
+  const X = u => 52 + (u / 600) * 285;
+  const X2 = u => 415 + (u / 600) * 285;
+  const Yg = g => 210 - (g / 12) * 165;
+  const Ys = sh => 210 - (sh / 2.2) * 165;
+  const Ystd = st => 210 - ((st - 0.50) / 0.12) * 165;
+
+  const line = (arr, fx, fy) => arr.map((d,i)=>(i===0?"M":"L")+` ${fx(d.u).toFixed(1)} ${fy(d).toFixed(1)}`).join(" ");
+  const wEnd1 = X(132), wEnd2 = X2(132);
+
+  let s = `<svg viewBox="0 0 725 268" style="width:100%;max-width:725px;height:auto;display:block;margin:0 auto;">
+    <!-- Panel A: Goals For vs Against -->
+    <rect x="52" y="42" width="285" height="168" fill="#faf9f6" stroke="#cbd5e1"/>
+    <rect x="52" y="42" width="${(wEnd1-52).toFixed(1)}" height="168" fill="#fef3c7" opacity="0.48"/>
+    <line x1="${wEnd1.toFixed(1)}" y1="42" x2="${wEnd1.toFixed(1)}" y2="210" stroke="#d97706" stroke-dasharray="4 3"/>
+    <text x="${(52+wEnd1)/2}" y="55" text-anchor="middle" font-family="sans-serif" font-size="9.5" font-weight="700" fill="#92400e">Warm-Up</text>
+    <text x="${(wEnd1+337)/2}" y="55" text-anchor="middle" font-family="sans-serif" font-size="9.5" font-weight="700" fill="#0369a1">Phase-2 2v2 League</text>
+    ${[0,3,6,9,12].map(v=>`<line x1="52" y1="${Yg(v)}" x2="337" y2="${Yg(v)}" stroke="#e2e8f0" stroke-dasharray="2 3"/><text x="46" y="${Yg(v)+3}" text-anchor="end" font-family="monospace" font-size="9.5" fill="#475569">${v}</text>`).join("")}
+    <path d="${line(pts, X, d=>Yg(d.ga))}" fill="none" stroke="#e11d48" stroke-width="1.8" stroke-dasharray="4 2" opacity="0.85"/>
+    <path d="${line(pts, X, d=>Yg(d.gf))}" fill="none" stroke="#0f766e" stroke-width="2.4"/>
+    <circle cx="${X(420)}" cy="${Yg(9)}" r="4.5" fill="#0f766e" stroke="#fff" stroke-width="1.5"/>
+    <text x="${X(420)-4}" y="${Yg(9)-9}" text-anchor="middle" font-family="monospace" font-size="9.5" font-weight="700" fill="#0f766e">Upd 420 (9-3)</text>
+    <text x="195" y="25" text-anchor="middle" font-family="Georgia,serif" font-size="12.5" font-weight="700" fill="#0f172a">A. Goals For vs. Against (24 Eval Matches)</text>
+    <text x="195" y="232" text-anchor="middle" font-family="sans-serif" font-size="10.5" fill="#475569">Training Update (0 → 600)</text>
+
+    <!-- Panel B: Shots/Match & Policy Std -->
+    <rect x="415" y="42" width="285" height="168" fill="#faf9f6" stroke="#cbd5e1"/>
+    <rect x="415" y="42" width="${(wEnd2-415).toFixed(1)}" height="168" fill="#fef3c7" opacity="0.48"/>
+    <line x1="${wEnd2.toFixed(1)}" y1="42" x2="${wEnd2.toFixed(1)}" y2="210" stroke="#d97706" stroke-dasharray="4 3"/>
+    ${[0,0.5,1.0,1.5,2.0].map(v=>`<line x1="415" y1="${Ys(v)}" x2="700" y2="${Ys(v)}" stroke="#e2e8f0" stroke-dasharray="2 3"/><text x="409" y="${Ys(v)+3}" text-anchor="end" font-family="monospace" font-size="9.5" fill="#0284c7">${v.toFixed(1)}</text>`).join("")}
+    <path d="${line(pts, X2, d=>Ys(d.sht))}" fill="none" stroke="#0284c7" stroke-width="2.3"/>
+    <path d="${line(pts, X2, d=>Ystd(d.std))}" fill="none" stroke="#7c3aed" stroke-width="2.1" stroke-dasharray="5 2"/>
+    <text x="${X2(560)}" y="${Ystd(0.531)-8}" text-anchor="end" font-family="monospace" font-size="9.5" font-weight="700" fill="#7c3aed">Std: 0.577→0.531</text>
+    <text x="558" y="25" text-anchor="middle" font-family="Georgia,serif" font-size="12.5" font-weight="700" fill="#0f172a">B. Shots/Match &amp; Policy Std Convergence</text>
+    <text x="558" y="232" text-anchor="middle" font-family="sans-serif" font-size="10.5" fill="#475569">Training Update (0 → 600)</text>
+
+    <g font-family="sans-serif" font-size="10">
+      <line x1="65" y1="252" x2="85" y2="252" stroke="#0f766e" stroke-width="2.5"/><text x="90" y="255" fill="#0f766e" font-weight="700">Blue Goals For</text>
+      <line x1="185" y1="252" x2="205" y2="252" stroke="#e11d48" stroke-width="2" stroke-dasharray="4 2"/><text x="210" y="255" fill="#e11d48">Red Goals Against</text>
+      <line x1="425" y1="252" x2="445" y2="252" stroke="#0284c7" stroke-width="2.5"/><text x="450" y="255" fill="#0284c7" font-weight="700">Shots / Match</text>
+      <line x1="545" y1="252" x2="565" y2="252" stroke="#7c3aed" stroke-width="2" stroke-dasharray="5 2"/><text x="570" y="255" fill="#7c3aed">Policy Std (converging)</text>
+    </g></svg>`;
+  return `<div class="figure-box">${s}<div class="figure-caption"><strong>Fig. 3 | 600-Update GPU MAPPO v2 Learning Dynamics (Real Run Data).</strong> Immediately following the 132-update Striker Warm-Up (shaded amber), Blue transitions into Phase-2 League and surges to 6–2 goals (Upd 140), peaking at 9–3 (Upd 420) and closing at 9–2 (Upd 600). Unlike Round 1's upward noise drift, policy std converges monotonically from 0.577 to 0.531.</div></div>`;
+}
+
+function svgFig4Paradox() {
+  const rows = [
+    { label:"Goals Scored (24 Unseen)", b:7, r:1, max:8, fmt:v=>v+" goals" },
+    { label:"Shots on Goal / Match", b:1.79, r:0.71, max:2.2, fmt:v=>v.toFixed(2)+"/m" },
+    { label:"Boost Pods Grabbed / Match", b:0.38, r:2.96, max:3.4, fmt:v=>v.toFixed(2)+"/m" },
+    { label:"Time Spent Exhausted (Limp %)", b:44.6, r:14.9, max:52, fmt:v=>v.toFixed(1)+"%" }
+  ];
+  let s = `<svg viewBox="0 0 700 245" style="width:100%;max-width:700px;height:auto;display:block;margin:0 auto;">
+    <text x="350" y="20" text-anchor="middle" font-family="Georgia,serif" font-size="13.5" font-weight="700" fill="#0f172a">The Exhausted-Shark Paradox (24 Completely Unseen Seeds)</text>`;
+  rows.forEach((rw, i) => {
+    const y = 42 + i * 47;
+    const wb = (rw.b / rw.max) * 390, wr = (rw.r / rw.max) * 390;
+    s += `<text x="200" y="${y+18}" text-anchor="end" font-family="sans-serif" font-size="11.5" font-weight="700" fill="#1e293b">${rw.label}</text>
+      <rect x="212" y="${y+2}" width="${wb.toFixed(1)}" height="14" rx="2" fill="#0284c7"/>
+      <text x="${(218+wb).toFixed(1)}" y="${y+13}" font-family="monospace" font-size="10.5" font-weight="700" fill="#0369a1">${rw.fmt(rw.b)}</text>
+      <rect x="212" y="${y+19}" width="${wr.toFixed(1)}" height="14" rx="2" fill="#fb7185"/>
+      <text x="${(218+wr).toFixed(1)}" y="${y+30}" font-family="monospace" font-size="10.5" fill="#be123c">${rw.fmt(rw.r)}</text>`;
+  });
+  s += `<g font-family="sans-serif" font-size="10.5">
+    <rect x="212" y="228" width="11" height="11" fill="#0284c7"/><text x="228" y="238" fill="#0369a1" font-weight="700">Blue: Trained Mako+Dolphin v2 (6W-17D-1L)</text>
+    <rect x="475" y="228" width="11" height="11" fill="#fb7185"/><text x="491" y="238" fill="#be123c">Red: Role-Split Scripted Bot</text>
+  </g></svg>`;
+  return `<div class="figure-box">${s}<div class="figure-caption"><strong>Fig. 4 | The Exhausted-Shark Paradox.</strong> Across 24 completely unseen matches, Blue outscores the upgraded role-splitting opponent 7–1 with 2.5× the shot volume—while ignoring 87% of floating nutrient pods (0.38 vs 2.96/match) and playing 44.6% of the match in torque-limited limp mode.</div></div>`;
+}
+
+function paperFiguresHtml(pid) {
+  if (pid === "BB3D-R1-001") return svgFig1Pareto();
+  if (pid === "BB3D-R2-002") return svgFig2Agility() + svgFig1Pareto();
+  if (pid === "BB3D-R3-001") return svgFig3LearningCurve() + svgFig4Paradox();
+  return "";
+}
+
 function coverSvg(theme) {
-  const stroke1 = theme === "bioluminescent" ? "#2dd4bf" : "#38bdf8";
-  const stroke2 = theme === "bioluminescent" ? "#a7f3d0" : "#7dd3fc";
-  return `<svg class="cover-art" viewBox="0 0 360 510" preserveAspectRatio="xMidYMid slice">
-    <defs>
-      <radialGradient id="g-${theme}" cx="70%" cy="35%" r="65%">
-        <stop offset="0%" stop-color="${stroke1}" stop-opacity="0.55"/>
-        <stop offset="100%" stop-color="#071324" stop-opacity="0"/>
-      </radialGradient>
-    </defs>
-    <rect width="360" height="510" fill="url(#g-${theme})"/>
-    <path d="M-20 340 Q 90 260, 180 310 T 380 260" fill="none" stroke="${stroke1}" stroke-width="2" opacity="0.6"/>
-    <path d="M-20 370 Q 110 290, 200 340 T 380 295" fill="none" stroke="${stroke2}" stroke-width="1.5" opacity="0.45"/>
-    <path d="M-20 400 Q 130 320, 220 370 T 380 330" fill="none" stroke="${stroke1}" stroke-width="1.2" opacity="0.35"/>
-    <path d="M-20 150 Q 120 100, 210 175 T 380 140" fill="none" stroke="${stroke2}" stroke-width="1.2" opacity="0.3"/>
-    <circle cx="265" cy="185" r="46" fill="none" stroke="${stroke2}" stroke-width="1.4" stroke-dasharray="4 5" opacity="0.55"/>
-    <circle cx="265" cy="185" r="14" fill="${stroke1}" opacity="0.45"/>
-    <polygon points="150,245 215,220 200,255 245,270 190,285 205,315 150,275" fill="${stroke2}" opacity="0.32"/>
+  const map = { "deep-ocean":["#38bdf8","#7dd3fc"], "bioluminescent":["#2dd4bf","#a7f3d0"], "abyssal-gold":["#facc15","#fde68a"] };
+  const [s1, s2] = map[theme] || map["deep-ocean"];
+  return `<svg class="cover-art" viewBox="0 0 360 525" preserveAspectRatio="xMidYMid slice">
+    <defs><radialGradient id="g-${theme}" cx="72%" cy="34%" r="65%">
+      <stop offset="0%" stop-color="${s1}" stop-opacity="0.58"/><stop offset="100%" stop-color="#061120" stop-opacity="0"/>
+    </radialGradient></defs>
+    <rect width="360" height="525" fill="url(#g-${theme})"/>
+    <path d="M-20 350 Q 90 265, 180 315 T 380 265" fill="none" stroke="${s1}" stroke-width="2" opacity="0.65"/>
+    <path d="M-20 385 Q 110 295, 200 350 T 380 300" fill="none" stroke="${s2}" stroke-width="1.5" opacity="0.45"/>
+    <path d="M-20 155 Q 120 100, 210 180 T 380 140" fill="none" stroke="${s2}" stroke-width="1.2" opacity="0.32"/>
+    <circle cx="265" cy="185" r="48" fill="none" stroke="${s2}" stroke-width="1.4" stroke-dasharray="4 5" opacity="0.55"/>
+    <polygon points="145,250 218,222 200,258 248,274 190,290 206,322 145,280" fill="${s2}" opacity="0.34"/>
   </svg>`;
 }
 
 function renderIssues() {
-  const bar = document.getElementById("issue-bar");
-  bar.innerHTML = `<span style="font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:0.8px;">Select Issue:</span>` +
+  document.getElementById("issue-bar").innerHTML = `<span style="font-size:11.5px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:0.8px;">Browse Issues:</span>` +
     DATA.issues.map(iss => `
       <button class="issue-pill ${iss.issue_id === currentIssueId ? 'active' : ''}"
         onclick="currentIssueId='${iss.issue_id}';renderIssues();">
@@ -425,9 +562,9 @@ function renderIssues() {
       <div class="toc-panel">
         <div class="toc-header">
           <h2>Table of Contents</h2>
-          <span class="toc-pages">Vol. ${iss.volume}, Issue ${iss.issue} · Round ${iss.round}</span>
+          <span class="toc-pages">Vol. ${iss.volume}, Issue ${iss.issue} · Research Round ${iss.round}</span>
         </div>
-        <div class="toc-editorial"><strong>Editorial Note:</strong> ${iss.editorial_note}</div>
+        <div class="toc-editorial"><strong>From the Editors:</strong> ${iss.editorial_note}</div>
         ${issPapers.map(p => {
           const ps = psMap[p.id];
           return `
@@ -440,21 +577,25 @@ function renderIssues() {
               <div class="toc-authors">${p.authors.join(", ")} · Organism: <strong>${p.organism}</strong></div>
               <div class="badges">
                 <span class="badge badge-doi">${p.id}</span>
-                <span class="badge badge-cit">✓ ${ps.verified_citations_in} Verified Citation${ps.verified_citations_in === 1 ? '' : 's'}</span>
+                <span class="badge badge-cit">✓ ${ps.verified_citations_in} Verified Cite${ps.verified_citations_in === 1 ? '' : 's'}</span>
                 <span class="badge badge-cmt">💬 ${(p.comments || []).length} Peer Review${(p.comments || []).length === 1 ? '' : 's'}</span>
               </div>
             </div>`;
         }).join("")}
+        <div class="errata-box">
+          <h4>Letters to the Editor &amp; Errata</h4>
+          <p><strong>Erratum (Vol. 1, Issue 1):</strong> An earlier draft of <em>FalcoRay 3D</em> characterized its 13.5-second turning radius as "unhurried positional patience." Following peer review, the text has been corrected to "yaw-authority collapse."</p>
+          <p><strong>Committee on Marine Nutrition (Vol. 1, Issue 3):</strong> In response to <em>The Exhausted-Shark Paradox</em>, the Committee reminds all squads that glowing amber octahedra are legally edible and do not violate zero-free-lunch physics.</p>
+        </div>
       </div>
     </div>`;
 }
 
 function renderReader() {
-  const nav = document.getElementById("paper-nav");
-  nav.innerHTML = DATA.papers.map(p => `
+  document.getElementById("paper-nav").innerHTML = DATA.papers.map(p => `
     <button class="paper-nav-btn ${p.id === currentPaperId ? 'active' : ''}" onclick="openPaper('${p.id}')">
-      <div style="font-family:var(--mono);font-size:11px;color:var(--accent-bright);">${p.id} · R${p.round}</div>
-      <div style="margin-top:2px;line-height:1.3;">${p.title.slice(0, 62)}${p.title.length > 62 ? '…' : ''}</div>
+      <div style="font-family:var(--mono);font-size:10.5px;color:var(--accent-bright);">${p.id} · Issue ${p.round}</div>
+      <div style="margin-top:2px;line-height:1.3;">${p.title.slice(0, 56)}${p.title.length > 56 ? '…' : ''}</div>
     </button>`).join("");
 
   const p = DATA.papers.find(x => x.id === currentPaperId);
@@ -462,25 +603,18 @@ function renderReader() {
   const edgesFrom = DATA.report.citation_edges.filter(e => e.source === p.id);
 
   const metricsHtml = Object.entries(p.metrics || {}).map(([k, v]) => `
-    <div class="metric-box">
-      <div class="metric-k">${METRIC_LABELS[k] || k}</div>
-      <div class="metric-v">${fmtMetric(k, v)}</div>
-    </div>`).join("");
+    <div class="metric-box"><div class="metric-k">${METRIC_LABELS[k] || k}</div><div class="metric-v">${fmtMetric(k, v)}</div></div>`).join("");
 
   const refsHtml = (p.citations || []).length === 0
-    ? `<p style="font-size:13.5px;color:var(--muted);">Inaugural baseline paper (no prior round references).</p>`
+    ? `<p style="font-size:13px;color:var(--muted);">Inaugural baseline article (no prior round references).</p>`
     : (p.citations || []).map((c, idx) => {
         const edge = edgesFrom[idx] || {};
         const target = DATA.papers.find(x => x.id === c.cited_paper_id);
-        const cls = edge.verified ? "verified" : "self";
-        const badge = edge.verified
-          ? `<span class="badge badge-cit">✓ Impact-Verified (+${edge.points} pts to cited lab)</span>`
-          : `<span class="badge badge-self">${edge.status === 'self_lineage' ? 'Self-Lineage (0 pts)' : 'Unverified (0 pts)'}</span>`;
         return `
-          <div class="ref-card ${cls}">
+          <div class="ref-card ${edge.verified ? 'verified' : 'self'}">
             <div class="ref-top">
               <a class="ref-link" onclick="openPaper('${c.cited_paper_id}')">[${c.cited_paper_id}] ${target ? target.title : c.cited_paper_id}</a>
-              ${badge}
+              <span class="badge ${edge.verified ? 'badge-cit' : 'badge-self'}">${edge.verified ? '✓ Impact-Verified (+' + edge.points + ' pts)' : 'Self-Lineage (0 pts)'}</span>
             </div>
             <div class="ref-detail"><strong>Claim built upon:</strong> ${c.claim_built_upon}</div>
             <div class="ref-detail"><strong>How applied:</strong> ${c.how_applied}</div>
@@ -488,151 +622,130 @@ function renderReader() {
           </div>`;
       }).join("");
 
-  const commentsHtml = (p.comments || []).length === 0
-    ? `<p style="font-size:13.5px;color:var(--muted);">No peer comments posted yet.</p>`
-    : (p.comments || []).map(cm => `
-        <div class="comment-card ${cm.type}">
-          <div class="comment-head">
-            <span><strong>${cm.lab_name}</strong> · <span style="font-family:var(--mono);">${cm.id}</span> · ${cm.date}</span>
-            <span class="badge badge-cmt" style="text-transform:uppercase;">${cm.type}</span>
-          </div>
-          <div style="font-size:14px;color:#1e293b;">${linkifyCitations(cm.body)}</div>
-        </div>`).join("");
+  const commentsHtml = (p.comments || []).map(cm => `
+    <div class="comment-card ${cm.type}">
+      <div class="comment-head">
+        <span><strong>${cm.lab_name}</strong> · <span style="font-family:var(--mono);">${cm.id}</span> · ${cm.date}</span>
+        <span class="badge badge-cmt" style="text-transform:uppercase;">${cm.type}</span>
+      </div>
+      <div style="font-family:var(--serif);font-size:13.5px;color:#1e293b;">${linkify(cm.body)}</div>
+    </div>`).join("");
 
   document.getElementById("manuscript").innerHTML = `
-    <div class="ms-kicker">${p.article_type} · ${p.pages} · Published ${p.date}</div>
+    <div class="running-head">
+      <span>PEHI · Vol. 1, Issue ${p.round} (${p.pages})</span>
+      <span>DOI: 10.3042/pehi.${p.id.toLowerCase()}</span>
+    </div>
+    <div class="ms-kicker">${p.article_type}</div>
     <h1 class="ms-title">${p.title}</h1>
-    <div class="ms-authors">${p.authors.join(", ")} · Organism: <strong>${p.organism}</strong></div>
-    <div class="badges" style="margin-bottom:14px;">
+    <div class="ms-authors">${p.authors.join(", ")}</div>
+    <div class="ms-affil">${p.affiliation || p.lab_name} · Organism Tested: ${p.organism}</div>
+    <div class="ms-dates">Received: ${p.received || p.date} &nbsp;|&nbsp; Accepted: ${p.accepted || p.date} &nbsp;|&nbsp; Published: ${p.date}</div>
+    <div class="badges" style="margin-bottom:12px;">
       <span class="badge badge-doi">${p.id}</span>
-      <span class="badge badge-cit">✓ ${ps.verified_citations_in} Impact-Verified Citation${ps.verified_citations_in === 1 ? '' : 's'} (+${ps.impact_points} pts)</span>
+      <span class="badge badge-cit">✓ ${ps.verified_citations_in} Impact-Verified Cite${ps.verified_citations_in === 1 ? '' : 's'} (+${ps.impact_points} pts)</span>
       <span class="badge badge-self">Rigor Score: +${ps.rigor_bonus}</span>
       ${(p.keywords || []).map(k => `<span class="badge badge-self">#${k}</span>`).join("")}
     </div>
-    <div class="ms-abstract"><strong>Abstract.</strong> ${linkifyCitations(p.abstract)}</div>
+    <div class="ms-abstract"><strong>Abstract —</strong> ${linkify(p.abstract)}</div>
 
-    <div class="ms-section"><h3>1. Introduction &amp; Hypothesis</h3><p>${linkifyCitations(p.sections.introduction)}</p></div>
-    <div class="ms-section"><h3>2. Methodology &amp; Experimental Setup</h3><p>${linkifyCitations(p.sections.methodology)}</p></div>
-    <div class="ms-section">
-      <h3>3. Quantitative Results</h3>
-      <p>${linkifyCitations(p.sections.results)}</p>
-      <div class="metrics-grid">${metricsHtml}</div>
+    <div class="two-col">
+      <div class="ms-section"><h3>1. Introduction &amp; Hypothesis</h3><p class="dropcap">${linkify(p.sections.introduction)}</p></div>
+      <div class="ms-section"><h3>2. Methodology &amp; Setup</h3><p>${linkify(p.sections.methodology)}</p></div>
+      <div class="ms-section"><h3>3. Quantitative Results</h3><p>${linkify(p.sections.results)}</p></div>
+      <div class="ms-section"><h3>4. Failure Analysis &amp; Insights</h3><p>${linkify(p.sections.failure_analysis)}</p></div>
+      <div class="ms-section"><h3>5. Limitations &amp; Open Questions</h3><p>${linkify(p.sections.limitations_and_open_questions)}</p></div>
     </div>
-    <div class="ms-section"><h3>4. Failure Analysis &amp; Novel Insights</h3><p>${linkifyCitations(p.sections.failure_analysis)}</p></div>
-    <div class="ms-section"><h3>5. Limitations &amp; Open Questions for Next Round</h3><p>${linkifyCitations(p.sections.limitations_and_open_questions)}</p></div>
+
+    ${paperFiguresHtml(p.id)}
+
+    <div class="ms-section"><h3>Verified Benchmark Telemetry</h3><div class="metrics-grid">${metricsHtml}</div></div>
     <div class="ms-section"><h3>6. Impact-Verified References</h3>${refsHtml}</div>
-    <div class="ms-section"><h3>Open Peer Review &amp; Commentary</h3>${commentsHtml}</div>
+    <div class="ms-section"><h3>Open Peer Review File</h3>${commentsHtml}</div>
+
+    <div class="disclosure-box">
+      <div><strong>Funding:</strong> ${p.funding || "Open-science community compute."}</div>
+      <div><strong>Competing Interests:</strong> ${p.competing_interests || "None declared."}</div>
+      <div><strong>Data Availability:</strong> Full organism specifications, Stage-1 certifications, and unseen-seed telemetry are archived in the BattleBench Fluid 3D repository.</div>
+    </div>
   `;
+}
+
+function renderAtlas() {
+  document.getElementById("atlas-content").innerHTML =
+    svgFig3LearningCurve() + svgFig4Paradox() + svgFig1Pareto() + svgFig2Agility();
 }
 
 function renderGraph() {
   const papers = DATA.papers;
   const edges = DATA.report.citation_edges;
-  const rounds = [...new Set(papers.map(p => p.round))].sort((a,b) => a-b);
+  const rounds = [...new Set(papers.map(p => p.round))].sort((a,b)=>a-b);
   const pos = {};
-  const colW = 390, rowH = 165, padX = 60, padY = 65;
+  const colW = 300, rowH = 165, padX = 45, padY = 65;
 
   rounds.forEach((r, ci) => {
     const rp = papers.filter(p => p.round === r);
     rp.forEach((p, ri) => {
-      pos[p.id] = { x: padX + ci * colW + 130, y: padY + ri * rowH + 45 };
+      pos[p.id] = { x: padX + ci * colW + 115, y: padY + ri * rowH + 45 };
     });
   });
 
-  const W = Math.max(820, padX * 2 + rounds.length * colW);
-  const maxRows = Math.max(...rounds.map(r => papers.filter(p => p.round === r).length));
-  const H = Math.max(380, padY * 2 + maxRows * rowH);
+  const W = Math.max(940, padX * 2 + rounds.length * colW);
+  const H = 390;
 
-  let svg = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:${W}px;height:auto;background:#fcfcfb;border:1px solid var(--border);border-radius:8px;">
+  let svg = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:${W}px;height:auto;background:#fcfbf8;border:1px solid var(--border);border-radius:6px;">
     <defs>
-      <marker id="arr-v" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-        <path d="M 0 1 L 10 5 L 0 9 z" fill="#16a34a"/>
-      </marker>
-      <marker id="arr-s" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-        <path d="M 0 1 L 10 5 L 0 9 z" fill="#94a3b8"/>
-      </marker>
+      <marker id="arr-v" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 1 L10 5 L0 9z" fill="#16a34a"/></marker>
+      <marker id="arr-s" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 1 L10 5 L0 9z" fill="#94a3b8"/></marker>
     </defs>`;
 
   rounds.forEach((r, ci) => {
-    const cx = padX + ci * colW + 130;
-    svg += `<text x="${cx}" y="30" text-anchor="middle" font-family="sans-serif" font-size="12" font-weight="700" fill="#64748b">ROUND ${r} · ISSUE ${r}</text>`;
+    const cx = padX + ci * colW + 115;
+    svg += `<text x="${cx}" y="28" text-anchor="middle" font-family="sans-serif" font-size="11.5" font-weight="700" fill="#64748b">ISSUE ${r} · ROUND ${r}</text>`;
   });
 
   edges.forEach((e, idx) => {
     const a = pos[e.source], b = pos[e.target];
     if (!a || !b) return;
-    const x1 = a.x - 125, y1 = a.y;
-    const x2 = b.x + 125, y2 = b.y;
-    const mx = (x1 + x2) / 2;
-    const curveOffset = (idx % 2 === 0 ? -24 : 24);
-    const color = e.verified ? "#16a34a" : "#94a3b8";
-    const dash = e.verified ? "" : "stroke-dasharray='5 4'";
-    const marker = e.verified ? "url(#arr-v)" : "url(#arr-s)";
-    svg += `<path d="M ${x1} ${y1} Q ${mx} ${(y1+y2)/2 + curveOffset} ${x2} ${y2}" fill="none" stroke="${color}" stroke-width="${e.verified ? 2.4 : 1.5}" ${dash} marker-end="${marker}" opacity="0.88"/>`;
+    const x1 = a.x - 110, y1 = a.y, x2 = b.x + 110, y2 = b.y;
+    const mx = (x1 + x2) / 2, co = (idx % 2 === 0 ? -24 : 24);
+    svg += `<path d="M ${x1} ${y1} Q ${mx} ${(y1+y2)/2 + co} ${x2} ${y2}" fill="none" stroke="${e.verified ? '#16a34a' : '#94a3b8'}" stroke-width="${e.verified ? 2.3 : 1.4}" ${e.verified ? '' : 'stroke-dasharray="5 4"'} marker-end="url(#${e.verified ? 'arr-v' : 'arr-s'})"/>`;
     if (e.verified) {
-      svg += `<rect x="${mx - 42}" y="${(y1+y2)/2 + curveOffset/2 - 11}" width="84" height="20" rx="10" fill="#dcfce7" stroke="#86efac"/>`;
-      svg += `<text x="${mx}" y="${(y1+y2)/2 + curveOffset/2 + 3}" text-anchor="middle" font-family="monospace" font-size="10.5" font-weight="700" fill="#166534">+${e.points} pts</text>`;
+      svg += `<rect x="${mx - 36}" y="${(y1+y2)/2 + co/2 - 10}" width="72" height="18" rx="9" fill="#dcfce7" stroke="#86efac"/>
+              <text x="${mx}" y="${(y1+y2)/2 + co/2 + 3}" text-anchor="middle" font-family="monospace" font-size="10" font-weight="700" fill="#166534">+${e.points} pts</text>`;
     }
   });
 
   papers.forEach(p => {
-    const pt = pos[p.id];
-    const ps = DATA.report.paper_stats[p.id];
+    const pt = pos[p.id], ps = DATA.report.paper_stats[p.id];
     svg += `<g style="cursor:pointer;" onclick="openPaper('${p.id}')">
-      <rect x="${pt.x - 125}" y="${pt.y - 44}" width="250" height="88" rx="8" fill="#ffffff" stroke="#0284c7" stroke-width="1.8"/>
-      <text x="${pt.x - 113}" y="${pt.y - 24}" font-family="monospace" font-size="11" font-weight="700" fill="#0369a1">${p.id} · ${p.lab_name}</text>
-      <text x="${pt.x - 113}" y="${pt.y - 4}" font-family="Georgia,serif" font-size="12.5" font-weight="700" fill="#0f172a">${p.title.slice(0, 32)}…</text>
-      <text x="${pt.x - 113}" y="${pt.y + 16}" font-family="sans-serif" font-size="11" fill="#475569">${p.organism}</text>
-      <text x="${pt.x - 113}" y="${pt.y + 34}" font-family="monospace" font-size="11" font-weight="700" fill="#166534">✓ ${ps.verified_citations_in} verified cites (+${ps.impact_points} pts)</text>
+      <rect x="${pt.x - 110}" y="${pt.y - 42}" width="220" height="84" rx="6" fill="#fff" stroke="#0284c7" stroke-width="1.7"/>
+      <text x="${pt.x - 99}" y="${pt.y - 22}" font-family="monospace" font-size="10.5" font-weight="700" fill="#0369a1">${p.id} · R${p.round}</text>
+      <text x="${pt.x - 99}" y="${pt.y - 4}" font-family="Georgia,serif" font-size="11.5" font-weight="700" fill="#0f172a">${p.title.slice(0, 27)}…</text>
+      <text x="${pt.x - 99}" y="${pt.y + 14}" font-family="sans-serif" font-size="10.5" fill="#475569">${p.organism.slice(0, 28)}</text>
+      <text x="${pt.x - 99}" y="${pt.y + 32}" font-family="monospace" font-size="10.5" font-weight="700" fill="#166534">✓ ${ps.verified_citations_in} cites (+${ps.impact_points} pts)</text>
     </g>`;
   });
 
-  svg += `</svg>`;
-  document.getElementById("graph-wrap").innerHTML = svg;
+  document.getElementById("graph-wrap").innerHTML = svg + `</svg>`;
 }
 
 function renderLeaderboard() {
   const rows = DATA.report.leaderboard;
   document.getElementById("lb-table").innerHTML = `
-    <thead>
+    <thead><tr><th>Rank</th><th>Research Lab &amp; Latest Organism</th><th>Arena (65%)</th><th>Scientific Impact (35%)</th><th>Verified Citations / Reviews</th><th>Grand Champion</th></tr></thead>
+    <tbody>${rows.map((r, i) => `
       <tr>
-        <th>Rank</th>
-        <th>Research Lab &amp; Latest Organism</th>
-        <th>Arena Performance (65%)</th>
-        <th>Scientific Impact (35%)</th>
-        <th>Verified Citations / Reviews</th>
-        <th>Grand Champion</th>
-      </tr>
-    </thead>
-    <tbody>
-      ${rows.map((r, i) => `
-        <tr>
-          <td style="font-family:var(--mono);font-weight:800;font-size:16px;">#${i + 1}</td>
-          <td>
-            <div style="font-weight:700;font-size:14.5px;">${r.lab_name}</div>
-            <div style="font-size:12px;color:var(--muted);">${r.latest_organism} · ${r.best_agility_gates}/5 Agility Gates · ${r.papers} Paper${r.papers===1?'':'s'}</div>
-          </td>
-          <td>
-            <div class="score-bar-wrap"><div class="score-bar" style="width:${r.arena_score}%;background:#0284c7;"></div></div>
-            <strong style="font-family:var(--mono);">${r.arena_score}</strong>
-          </td>
-          <td>
-            <div class="score-bar-wrap"><div class="score-bar" style="width:${r.scientific_impact}%;background:#0f766e;"></div></div>
-            <strong style="font-family:var(--mono);">${r.scientific_impact}</strong>
-          </td>
-          <td style="font-family:var(--mono);font-size:12.5px;">
-            ✓ ${r.verified_citations} cites (${r.distinct_citing_labs} labs)<br/>
-            💬 ${r.peer_reviews_credited} credited review${r.peer_reviews_credited===1?'':'s'}
-          </td>
-          <td><span class="grand-pill">${r.grand_champion_score}</span></td>
-        </tr>`).join("")}
-    </tbody>`;
+        <td style="font-family:var(--mono);font-weight:800;font-size:15px;">#${i + 1}</td>
+        <td><div style="font-weight:700;">${r.lab_name}</div><div style="font-size:12px;color:var(--muted);">${r.latest_organism} · ${r.best_agility_gates}/5 Gates · ${r.papers} Paper${r.papers===1?'':'s'}</div></td>
+        <td><div class="score-bar-wrap"><div class="score-bar" style="width:${r.arena_score}%;background:#0284c7;"></div></div><strong style="font-family:var(--mono);">${r.arena_score}</strong></td>
+        <td><div class="score-bar-wrap"><div class="score-bar" style="width:${r.scientific_impact}%;background:#0f766e;"></div></div><strong style="font-family:var(--mono);">${r.scientific_impact}</strong></td>
+        <td style="font-family:var(--mono);font-size:12px;">✓ ${r.verified_citations} cites (${r.distinct_citing_labs} labs)<br/>💬 ${r.peer_reviews_credited} credited review${r.peer_reviews_credited===1?'':'s'}</td>
+        <td><span class="grand-pill">${r.grand_champion_score}</span></td>
+      </tr>`).join("")}</tbody>`;
 }
 
-renderIssues();
-renderReader();
-renderGraph();
-renderLeaderboard();
+renderIssues(); renderReader(); renderAtlas(); renderGraph(); renderLeaderboard();
 </script>
 </body>
 </html>

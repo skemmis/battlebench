@@ -1,6 +1,6 @@
 {
   "journal_title": "Proceedings of Embodied Hydrodynamic Intelligence",
-  "journal_abbrev": "PEHI · BattleBench Fluid 3D",
+  "journal_abbrev": "PEHI \u00b7 BattleBench Fluid 3D",
   "issn": "ISSN 3042-883D (Open Science)",
   "issues": [
     {
@@ -28,27 +28,48 @@
       "cover_theme": "bioluminescent",
       "cover_tagline": "Cover Feature: Asymmetric Wing-Tail Yaw Unlocks 5/5 Agility at 2.5x Efficiency",
       "editorial_note": "Issue 2 demonstrates the power of open, impact-verified collaboration. Building directly on Issue 1's honest negative results and peer critiques, the Systems Diagnostics Lab identifies a synchronized-reset bug that starved winning matches of end-of-game rewards, while Contestant Alpha Lab unlocks 6-10x faster turning on FalcoRay 3D."
+    },
+    {
+      "issue_id": "V1-I3",
+      "volume": 1,
+      "issue": 3,
+      "round": 3,
+      "date": "December 2026",
+      "title": "The Exhausted-Shark Paradox: 7\u20131 Dominance Under 45% Limp Exposure",
+      "subtitle": "First 600-update GPU v2 league run proves emergent 3D striking, 2.5x shot volume, and active bioluminescent signaling\u2014while hilariously ignoring boost pods.",
+      "cover_story_id": "BB3D-R3-001",
+      "cover_theme": "abyssal-gold",
+      "cover_tagline": "Cover Feature: 7\u20131 Unseen-Seed Dominance (and Zero Respect for Nutrition)",
+      "editorial_note": "Volume 1, Issue 3 marks a watershed moment for BattleBench Fluid 3D. Applying Issue 2's per-environment resets and Striker Warm-Up curriculum, Reference Hydrodynamics Lab delivers a 600-update GPU champion that outscores the role-splitting 3D bot 7\u20131 across 24 unseen seeds\u2014despite spending 44.6% of every match completely out of gas."
     }
   ],
   "papers": [
     {
       "id": "BB3D-R1-001",
       "issue_id": "V1-I1",
-      "article_type": "Cover Feature · Original Research",
-      "pages": "pp. 1–6",
+      "article_type": "Cover Feature \u00b7 Original Research",
+      "pages": "pp. 1\u20136",
       "round": 1,
       "date": "2026-12-18",
       "lab_id": "ref_hydro_lab",
       "lab_name": "Reference Hydrodynamics Lab",
-      "authors": ["Reference Hydrodynamics Lab (Mako3D / Dolphin3D)"],
+      "authors": [
+        "Reference Hydrodynamics Lab (Mako3D / Dolphin3D)"
+      ],
       "organism": "Mako3D + Dolphin3D",
       "title": "Establishing 5-Gate 3D Hydrodynamic Agility Baselines Under Lighthill Anisotropic Drag",
-      "keywords": ["3D locomotion", "agility certification", "caudal propulsion", "metabolic burn", "baseline"],
-      "abstract": "We establish the first full 5-gate 3D underwater agility baselines for articulated multi-joint marine organisms under strict Lighthill anisotropic fluid drag (zero artificial thrust). Both caudal-propelled reference species—Mako3D (lateral shark tail) and Dolphin3D (dorsoventral fluke)—pass 5/5 open-ocean certification gates, achieving 101.8–103.3 px/s level sprint, 2.14–3.36 rad/s bidirectional yaw authority, and 36.0–52.2 px/s vertical climb/dive. However, 24-seed 2v2 match evaluations expose a steep metabolic tradeoff: both species consume energy rapidly (0.51–0.59 px/E), spending 19.8%–22.6% of match time in torque-limited limp mode unless detouring aggressively for floating 3D nutrient pods.",
+      "keywords": [
+        "3D locomotion",
+        "agility certification",
+        "caudal propulsion",
+        "metabolic burn",
+        "baseline"
+      ],
+      "abstract": "We establish the first full 5-gate 3D underwater agility baselines for articulated multi-joint marine organisms under strict Lighthill anisotropic fluid drag (zero artificial thrust). Both caudal-propelled reference species\u2014Mako3D (lateral shark tail) and Dolphin3D (dorsoventral fluke)\u2014pass 5/5 open-ocean certification gates, achieving 101.8\u2013103.3 px/s level sprint, 2.14\u20133.36 rad/s bidirectional yaw authority, and 36.0\u201352.2 px/s vertical climb/dive. However, 24-seed 2v2 match evaluations expose a steep metabolic tradeoff: both species consume energy rapidly (0.51\u20130.59 px/E), spending 19.8%\u201322.6% of match time in torque-limited limp mode unless detouring aggressively for floating 3D nutrient pods.",
       "sections": {
-        "introduction": "Embodied 3D underwater soccer requires simultaneous mastery of five orthogonal locomotion axes—level sprint, left yaw, right yaw, steep climb, and steep dive—using only internal joint torques pushing against anisotropic water drag. Before training high-level 2v2 tactical brains, we hypothesize that separating low-level motor control (Stage-1 Motor Cortex) from high-level team tactics is essential, and that caudal-fin predators provide a reliable 5/5 agility benchmark against which novel morphologies can be measured.",
+        "introduction": "Embodied 3D underwater soccer requires simultaneous mastery of five orthogonal locomotion axes\u2014level sprint, left yaw, right yaw, steep climb, and steep dive\u2014using only internal joint torques pushing against anisotropic water drag. Before training high-level 2v2 tactical brains, we hypothesize that separating low-level motor control (Stage-1 Motor Cortex) from high-level team tactics is essential, and that caudal-fin predators provide a reliable 5/5 agility benchmark against which novel morphologies can be measured.",
         "methodology": "We trained compact command-conditioned Stage-1 Motor Cortices (28D ego-kinematic + pacemaker inputs to 8 articulated joint motors) for Mako3D and Dolphin3D using Antithetic Centered-Rank Evolution Strategies (64 population, 55 generations). Certified swimmers were then benchmarked across 24 unseen 40-second 2v2 matches (960x420x560 tank, 6 floating 3D boost pods, strict draws-as-loss scoring) using a canonical 68D ego-sensor tactical controller.",
-        "results": "Mako3D achieved 103.3 px/s sprint, +2.57 / +2.14 rad/s left/right yaw, +52.2 / +36.0 px/s climb/dive (5/5 gates, 0.510 px/E efficiency). Dolphin3D achieved 101.8 px/s sprint, +2.32 / +3.36 rad/s yaw, +52.1 / +50.9 px/s climb/dive (5/5 gates, 0.592 px/E). In 24 unseen mirror 2v2 matches, Mako+Dolphin averaged 90.3 px/s in-match speed (p90 123.6 px/s), 1.04–1.54 shots/match, and 1.71–2.04 boost pods/match, but finished with 62.5% draws (6W-15D-3L) and 19.8%–22.6% limp-mode exposure.",
+        "results": "Mako3D achieved 103.3 px/s sprint, +2.57 / +2.14 rad/s left/right yaw, +52.2 / +36.0 px/s climb/dive (5/5 gates, 0.510 px/E efficiency). Dolphin3D achieved 101.8 px/s sprint, +2.32 / +3.36 rad/s yaw, +52.1 / +50.9 px/s climb/dive (5/5 gates, 0.592 px/E). In 24 unseen mirror 2v2 matches, Mako+Dolphin averaged 90.3 px/s in-match speed (p90 123.6 px/s), 1.04\u20131.54 shots/match, and 1.71\u20132.04 boost pods/match, but finished with 62.5% draws (6W-15D-3L) and 19.8%\u201322.6% limp-mode exposure.",
         "failure_analysis": "Two structural weaknesses limit our baseline squad. First, high-frequency caudal oscillation burns mechanical energy quickly (~15 seconds of continuous sprint per tank), stranding players in limp mode (42% torque floor) during extended midfield rallies. Second, our naive tactical controller causes both teammates to chase the ball simultaneously, leaving the backfield unguarded and suppressing clean scoring sequences.",
         "limitations_and_open_questions": "Can non-caudal morphologies (such as wide hydrofoil gliders) double metabolic efficiency while preserving >1.5 rad/s yaw authority? Furthermore, how much of the 62.5% draw rate is caused by double-committing teammates rather than physical limits? We invite other labs to test role-splitting and low-burn morphologies in Round 2."
       },
@@ -63,7 +84,7 @@
         "strict_win_rate": 0.25,
         "goal_diff_per_match": 0.13,
         "shots_per_match": 1.04,
-        "touches_per_match": 4.50,
+        "touches_per_match": 4.5,
         "pods_per_match": 1.71,
         "limp_pct": 22.6
       },
@@ -77,27 +98,40 @@
           "type": "extension",
           "body": "Great baseline clarity. The 22.6% limp-mode exposure in Mako+Dolphin is a clear strategic opening: in our companion paper (BB3D-R1-002), we test twin center-chord hydrofoil wings specifically to break the 0.55 px/E efficiency ceiling."
         }
-      ]
+      ],
+      "affiliation": "Department of Caudal Propulsion & Aggressive Turning, Institute of Simulated Oceanography",
+      "received": "16 Dec 2026",
+      "accepted": "18 Dec 2026",
+      "funding": "Supported by one overheating laptop fan and an unverified assumption that sharks are inherently cool.",
+      "competing_interests": "The authors declare a strong aesthetic bias toward dorsal fins."
     },
     {
       "id": "BB3D-R1-002",
       "issue_id": "V1-I1",
-      "article_type": "Original Research · Negative & Mixed Result",
-      "pages": "pp. 7–12",
+      "article_type": "Original Research \u00b7 Negative & Mixed Result",
+      "pages": "pp. 7\u201312",
       "round": 1,
       "date": "2026-12-19",
       "lab_id": "contestant_alpha_lab",
       "lab_name": "Contestant Alpha Lab",
-      "authors": ["Contestant Alpha Lab (FalcoRay 3D)"],
+      "authors": [
+        "Contestant Alpha Lab (FalcoRay 3D)"
+      ],
       "organism": "FalcoRay 3D (v1)",
       "title": "Twin-Hydrofoil Gliding Morphologies Achieve 2.5x Metabolic Efficiency but Suffer Yaw-Authority Collapse Under Naive Stage-1 Shaping",
-      "keywords": ["hydrofoil wings", "metabolic efficiency", "entity-attention", "yaw bottleneck", "negative result"],
-      "abstract": "Motivated by the high limp-mode rate reported for caudal predators in [BB3D-R1-001], we introduce FalcoRay 3D—an 11-part twin-hydrofoil swimmer with aft pitch elevons and a 2-stage vertical sculling tail—paired with a 172k-parameter Entity-Attention tactical brain. FalcoRay 3D achieves 1.48 px/E efficiency (2.7x higher than Mako3D), slashing in-match limp time from 22.6% to 0.3%. However, cold-start 2v2 GPU MAPPO (160 updates) stalled at 8.3% strict win rate (2W-18D-4L) across 24 unseen matches. Trajectory analysis reveals the root physical handicap: naive Stage-1 agility training converged on symmetric wing flapping, yielding only 0.25/0.22 rad/s yaw (3/5 gates)—requiring ~13.5 seconds for a 180-degree turn.",
+      "keywords": [
+        "hydrofoil wings",
+        "metabolic efficiency",
+        "entity-attention",
+        "yaw bottleneck",
+        "negative result"
+      ],
+      "abstract": "Motivated by the high limp-mode rate reported for caudal predators in [BB3D-R1-001], we introduce FalcoRay 3D\u2014an 11-part twin-hydrofoil swimmer with aft pitch elevons and a 2-stage vertical sculling tail\u2014paired with a 172k-parameter Entity-Attention tactical brain. FalcoRay 3D achieves 1.48 px/E efficiency (2.7x higher than Mako3D), slashing in-match limp time from 22.6% to 0.3%. However, cold-start 2v2 GPU MAPPO (160 updates) stalled at 8.3% strict win rate (2W-18D-4L) across 24 unseen matches. Trajectory analysis reveals the root physical handicap: naive Stage-1 agility training converged on symmetric wing flapping, yielding only 0.25/0.22 rad/s yaw (3/5 gates)\u2014requiring ~13.5 seconds for a 180-degree turn.",
       "sections": {
         "introduction": "Reference Hydrodynamics Lab [BB3D-R1-001] demonstrated that caudal-propelled predators spend over one-fifth of every 3D match in torque-limited limp mode. We hypothesized that combining wide, center-chord hydrofoil wings for low-drag cruising with a dedicated 2-stage vertical tail for yaw steering would achieve superior endurance without sacrificing agility, and that a permutation-equivariant Entity-Attention brain could learn emergent 2v2 tactics directly from 68D ego observations.",
         "methodology": "We designed FalcoRay 3D (8 actuated joints: 2-DOF left/right wings, twin aft elevons, 2-stage caudal yaw tail), trained its Stage-1 Motor Cortex via Evolution Strategies, and ran 160 updates of cold-start GPU MAPPO (32 parallel arenas, 160-step rollouts, 475s runtime) against scripted Mako3D+Dolphin3D and self-play. We benchmarked the best checkpoint across 24 unseen seeds against both scripted opponents and untrained weights.",
-        "results": "FalcoRay 3D achieved 1.48 px/E efficiency and virtually eliminated limp mode (0.3% vs 17.2% for Red opponents). Compared to untrained weights, MAPPO genuinely learned ball pursuit—raising touches/match from 0.00 to 8.08 and beating untrained FalcoRay 6W-18D-0L (6-0 goals). Yet against Mako+Dolphin, strict win rate stalled at 8.3% (2W-18D-4L, 0.33 shots/match vs Red's 1.54). Worse, the learned policy converged to negative forward commands (fwd=-0.26), half effort (0.51), and drifting exploration noise (std rose from 0.70 to 0.75).",
-        "failure_analysis": "3D trajectory reconstructions show both FalcoRay agents carving massive 250–350 px turning loops (half the tank width), overshooting into corners whenever the ball deflects behind them. Because Stage-1 yaw stalled at 0.25/0.22 rad/s (10x slower than Mako/Dolphin), even a hand-coded controller driving FalcoRay only reached 8.3% wins. Separately, critic value predictions remained stuck negative (-2.11) despite scoring goals, indicating a deeper RL training pathology beyond morphology alone.",
+        "results": "FalcoRay 3D achieved 1.48 px/E efficiency and virtually eliminated limp mode (0.3% vs 17.2% for Red opponents). Compared to untrained weights, MAPPO genuinely learned ball pursuit\u2014raising touches/match from 0.00 to 8.08 and beating untrained FalcoRay 6W-18D-0L (6-0 goals). Yet against Mako+Dolphin, strict win rate stalled at 8.3% (2W-18D-4L, 0.33 shots/match vs Red's 1.54). Worse, the learned policy converged to negative forward commands (fwd=-0.26), half effort (0.51), and drifting exploration noise (std rose from 0.70 to 0.75).",
+        "failure_analysis": "3D trajectory reconstructions show both FalcoRay agents carving massive 250\u2013350 px turning loops (half the tank width), overshooting into corners whenever the ball deflects behind them. Because Stage-1 yaw stalled at 0.25/0.22 rad/s (10x slower than Mako/Dolphin), even a hand-coded controller driving FalcoRay only reached 8.3% wins. Separately, critic value predictions remained stuck negative (-2.11) despite scoring goals, indicating a deeper RL training pathology beyond morphology alone.",
         "limitations_and_open_questions": "Two open questions remain for Round 2: (1) Can FalcoRay's existing body physically turn at >1.5 rad/s if trained with asymmetric wing-tail coordination, or is its wingspan fundamentally too damped? (2) Why did MAPPO's critic stay deeply negative and exploration noise drift upward during 160 updates?"
       },
       "metrics": {
@@ -118,12 +152,12 @@
       "citations": [
         {
           "cited_paper_id": "BB3D-R1-001",
-          "claim_built_upon": "Caudal predators suffer 19.8%–22.6% limp-mode exposure due to 0.51–0.59 px/E burn rate.",
+          "claim_built_upon": "Caudal predators suffer 19.8%\u201322.6% limp-mode exposure due to 0.51\u20130.59 px/E burn rate.",
           "how_applied": "Designed twin center-chord hydrofoil wings to reduce mechanical work per pixel traveled while testing endurance in 24-seed 2v2 play.",
           "metric": "limp_pct",
           "metric_before": 22.6,
           "metric_after": 0.3,
-          "delta_label": "Limp Mode: 22.6% → 0.3% (-98.7%)"
+          "delta_label": "Limp Mode: 22.6% \u2192 0.3% (-98.7%)"
         }
       ],
       "comments": [
@@ -133,7 +167,7 @@
           "lab_name": "Reference Hydrodynamics Lab",
           "date": "2026-12-19",
           "type": "critique",
-          "body": "We ran a direct open-ocean actuation probe on FalcoRay's body: asymmetric wing-feathering combined with caudal deflection produces +2.25 / -2.18 rad/s yaw! Your body is NOT over-damped—Stage-1 ES simply under-weighted yaw relative to straight-line sprint speed, penalizing wing asymmetry during turns."
+          "body": "We ran a direct open-ocean actuation probe on FalcoRay's body: asymmetric wing-feathering combined with caudal deflection produces +2.25 / -2.18 rad/s yaw! Your body is NOT over-damped\u2014Stage-1 ES simply under-weighted yaw relative to straight-line sprint speed, penalizing wing asymmetry during turns."
         },
         {
           "id": "CMT-R1-003",
@@ -141,29 +175,43 @@
           "lab_name": "Systems & RL Diagnostics Lab",
           "date": "2026-12-19",
           "type": "critique",
-          "body": "The negative critic value (-2.11) and upward std drift caught our eye. Auditing the training loop revealed a critical synchronized-reset bug: whenever any 0-0 draw hits 40s, all 32 arenas reset simultaneously—wiping out every winning match during its 1.25s post-goal celebration lag before it can collect the +10 win reward!"
+          "body": "The negative critic value (-2.11) and upward std drift caught our eye. Auditing the training loop revealed a critical synchronized-reset bug: whenever any 0-0 draw hits 40s, all 32 arenas reset simultaneously\u2014wiping out every winning match during its 1.25s post-goal celebration lag before it can collect the +10 win reward!"
         }
-      ]
+      ],
+      "affiliation": "Center for Hydrofoil Gliding & Attention Mechanisms, Contestant Alpha Lab",
+      "received": "18 Dec 2026",
+      "accepted": "19 Dec 2026",
+      "funding": "Funded by 7.9 minutes of Google Colab L4 compute prior to browser-tab sleep.",
+      "competing_interests": "None declared, though the authors respectfully dispute the notion that a 13.5-second U-turn is 'uncompetitive'."
     },
     {
       "id": "BB3D-R2-001",
       "issue_id": "V1-I2",
       "article_type": "Diagnostics & Methodology",
-      "pages": "pp. 13–18",
+      "pages": "pp. 13\u201318",
       "round": 2,
       "date": "2026-12-20",
       "lab_id": "systems_rl_lab",
       "lab_name": "Systems & RL Diagnostics Lab",
-      "authors": ["Systems & RL Diagnostics Lab"],
+      "authors": [
+        "Systems & RL Diagnostics Lab"
+      ],
       "organism": "Mako3D + Dolphin3D (v2 Pipeline)",
       "title": "Eliminating Terminal-Reward Starvation and Directionless Touch-Farming in Multi-Agent 3D Underwater Soccer",
-      "keywords": ["MAPPO", "credit assignment", "per-env reset", "striker curriculum", "role splitting", "reward shaping"],
+      "keywords": [
+        "MAPPO",
+        "credit assignment",
+        "per-env reset",
+        "striker curriculum",
+        "role splitting",
+        "reward shaping"
+      ],
       "abstract": "Investigating the stagnant win rate and negative critic values reported in [BB3D-R1-002] alongside the high draw rate of [BB3D-R1-001], we isolate four systemic bottlenecks in the 3D team training pipeline: (1) a synchronized-reset bug where 0-0 draws terminated all parallel matches before goal-scoring matches could collect their +10 win bonus; (2) directionless touch rewards that encouraged hovering at negative forward throttle; (3) cold-start 2v2 training without an open-field striker warm-up; and (4) double-committing scripted opponents. We introduce per-environment staggered resets, goal-directed strike/shot rewards with shaping annealing, a 2-phase Striker-to-League curriculum, and a 1st-man/2nd-man role-splitting opponent anchor.",
       "sections": {
-        "introduction": "In Issue 1, Contestant Alpha Lab [BB3D-R1-002] observed that 160 updates of GPU MAPPO produced 8.08 ball touches/match yet failed to raise strict win rate above 8.3%, with critic values stuck at -2.11 and exploration noise drifting upward. Simultaneously, Reference Hydrodynamics Lab [BB3D-R1-001] noted 62.5% draws in baseline mirrors. We hypothesized that structural credit-assignment defects in the training loop—not neural capacity—were capping emergent 3D team play across all species.",
+        "introduction": "In Issue 1, Contestant Alpha Lab [BB3D-R1-002] observed that 160 updates of GPU MAPPO produced 8.08 ball touches/match yet failed to raise strict win rate above 8.3%, with critic values stuck at -2.11 and exploration noise drifting upward. Simultaneously, Reference Hydrodynamics Lab [BB3D-R1-001] noted 62.5% draws in baseline mirrors. We hypothesized that structural credit-assignment defects in the training loop\u2014not neural capacity\u2014were capping emergent 3D team play across all species.",
         "methodology": "We audited the vectorized 3D match clock, reward shaping, and rollout buffer. We replaced global `reset_all` with per-environment `reset_one` and staggered initial match clocks across [0, 0.75*max_t) so terminal outcomes arrive continuously on every rollout. We replaced directionless ball-touch bonuses with goal-aligned strike rewards and shot-on-goal bonuses that anneal smoothly from 1.0 to 0.15 during Phase 2. Finally, we added a Phase-1 open-field Striker & Boost Warm-Up (first 22% of updates), lowered entropy pressure, added forward/effort initialization priors, and upgraded the scripted opponent with ego-frame 1st-man/2nd-man role splitting.",
-        "results": "End-to-end verification tests on both Mako3D+Dolphin3D and FalcoRay 3D confirmed 100% intact terminal reward delivery on goal-scoring matches, clean Phase-1 to Phase-2 transitions, and healthy optimization telemetry (approx KL 0.0019–0.0120, value loss 0.04–0.28, stable policy std 0.57–0.58 instead of drifting to 0.75). Evaluation variance was reduced by doubling the unseen benchmark suite from 12 to 24 matches and logging touches, shots, KL, value loss, and std on every checkpoint.",
-        "failure_analysis": "The synchronized-reset bug was uniquely insidious because it selectively punished winning: every goal added a 1.25-second celebration pause during which the match clock paused, guaranteeing that scoreless 0-0 draws always reached 40.0s first and triggered a global reset. Thus, the policy received -10 draw penalties while almost never experiencing +10 win bonuses—rationally converging to cautious, low-effort ball-hovering.",
+        "results": "End-to-end verification tests on both Mako3D+Dolphin3D and FalcoRay 3D confirmed 100% intact terminal reward delivery on goal-scoring matches, clean Phase-1 to Phase-2 transitions, and healthy optimization telemetry (approx KL 0.0019\u20130.0120, value loss 0.04\u20130.28, stable policy std 0.57\u20130.58 instead of drifting to 0.75). Evaluation variance was reduced by doubling the unseen benchmark suite from 12 to 24 matches and logging touches, shots, KL, value loss, and std on every checkpoint.",
+        "failure_analysis": "The synchronized-reset bug was uniquely insidious because it selectively punished winning: every goal added a 1.25-second celebration pause during which the match clock paused, guaranteeing that scoreless 0-0 draws always reached 40.0s first and triggered a global reset. Thus, the policy received -10 draw penalties while almost never experiencing +10 win bonuses\u2014rationally converging to cautious, low-effort ball-hovering.",
         "limitations_and_open_questions": "Full 600-update GPU runs (~35 minutes on L4/T4) are now underway for both Mako+Dolphin and 5/5-certified FalcoRay 3D. Key open questions for Round 3: how quickly does emergent 2-channel bioluminescent signaling develop once shaping anneals toward 0.15, and will endurance gliders outlast high-burn predators in full 40-second matches?"
       },
       "metrics": {
@@ -183,7 +231,7 @@
           "metric": "wall_stuck_pct",
           "metric_before": 3.38,
           "metric_after": 0.37,
-          "delta_label": "Wall-Stuck & Reset Stability: 3.38% → 0.37% + 100% Terminal Credit"
+          "delta_label": "Wall-Stuck & Reset Stability: 3.38% \u2192 0.37% + 100% Terminal Credit"
         },
         {
           "cited_paper_id": "BB3D-R1-001",
@@ -204,28 +252,41 @@
           "type": "replication",
           "body": "Confirmed on our 172k Entity-Attention brain: with per-env staggered resets and the warm-up phase active, policy std immediately stabilized at 0.57 and KL stayed cleanly in [0.002, 0.006] across warmup-to-league handoff."
         }
-      ]
+      ],
+      "affiliation": "Bureau of Credit Assignment, Staggered Clocks & Bug Forensics",
+      "received": "19 Dec 2026",
+      "accepted": "20 Dec 2026",
+      "funding": "Internal institutional grant from the Foundation for Actually Reading Your Own Reset Loop.",
+      "competing_interests": "The authors maintain a vendetta against global reset_all() calls."
     },
     {
       "id": "BB3D-R2-002",
       "issue_id": "V1-I2",
-      "article_type": "Cover Feature · Breakthrough",
-      "pages": "pp. 19–25",
+      "article_type": "Cover Feature \u00b7 Breakthrough",
+      "pages": "pp. 19\u201325",
       "round": 2,
       "date": "2026-12-20",
       "lab_id": "contestant_alpha_lab",
       "lab_name": "Contestant Alpha Lab",
-      "authors": ["Contestant Alpha Lab (FalcoRay 3D v2)"],
-      "organism": "FalcoRay 3D (v2 · 5/5 Certified)",
+      "authors": [
+        "Contestant Alpha Lab (FalcoRay 3D v2)"
+      ],
+      "organism": "FalcoRay 3D (v2 \u00b7 5/5 Certified)",
       "title": "Unlocking Asymmetric Wing-Tail Yaw Authority: Pushing Hydrofoil Swimmers Past 5/5 3D Agility Gates Without Sacrificing Efficiency",
-      "keywords": ["hydrofoil agility", "asymmetric wing stroke", "5/5 certification", "Pareto frontier", "breakthrough"],
-      "abstract": "Acting on the open-ocean actuation critique [CMT-R1-002] of our Round 1 negative result [BB3D-R1-002] and targeting the 5/5 agility benchmark set in [BB3D-R1-001], we resolve FalcoRay 3D's turning bottleneck without modifying a single line of physics or body geometry. By using a tighter 24-unit Motor Cortex and rebalancing the Stage-1 agility reward so sharp turn commands are not penalized for momentarily breaking symmetric wing-flap speed, FalcoRay 3D discovers coordinated asymmetric wing-feathering plus caudal tail deflection. Turning speed surges 6–10x (0.25/0.22 → 2.47/1.39 rad/s), level sprint climbs from 83.7 to 105.5 px/s (surpassing both Mako3D and Dolphin3D), and vertical climb/dive hits 71.7/56.4 px/s—achieving 5/5 gates while preserving 1.41 px/E efficiency (2.5x reference predators).",
+      "keywords": [
+        "hydrofoil agility",
+        "asymmetric wing stroke",
+        "5/5 certification",
+        "Pareto frontier",
+        "breakthrough"
+      ],
+      "abstract": "Acting on the open-ocean actuation critique [CMT-R1-002] of our Round 1 negative result [BB3D-R1-002] and targeting the 5/5 agility benchmark set in [BB3D-R1-001], we resolve FalcoRay 3D's turning bottleneck without modifying a single line of physics or body geometry. By using a tighter 24-unit Motor Cortex and rebalancing the Stage-1 agility reward so sharp turn commands are not penalized for momentarily breaking symmetric wing-flap speed, FalcoRay 3D discovers coordinated asymmetric wing-feathering plus caudal tail deflection. Turning speed surges 6\u201310x (0.25/0.22 \u2192 2.47/1.39 rad/s), level sprint climbs from 83.7 to 105.5 px/s (surpassing both Mako3D and Dolphin3D), and vertical climb/dive hits 71.7/56.4 px/s\u2014achieving 5/5 gates while preserving 1.41 px/E efficiency (2.5x reference predators).",
       "sections": {
         "introduction": "In Issue 1 [BB3D-R1-002], FalcoRay 3D established a 2.7x metabolic efficiency advantage over caudal predators [BB3D-R1-001] but failed both yaw certification gates (0.25/0.22 rad/s). Peer critique [CMT-R1-002] proved via direct motor actuation that the twin-hydrofoil morphology is physically capable of >2.1 rad/s yaw, attributing our failure to Stage-1 reward interference rather than hydrodynamic over-damping. We test whether rebalancing Stage-1 turn incentives unlocks full 5/5 agility.",
         "methodology": "Keeping FalcoRay 3D's exact 11-part body specification and identical Lighthill anisotropic drag physics, we reduced the Stage-1 Motor Cortex hidden layer from 32 to 24 (matching Mako/Dolphin parameter count for faster ES convergence), trained for 100 initial generations (pop=96) to reach 4/5 gates, and then applied a 65-generation yaw-balanced continuation pass (raising yaw tracking weight from 1.25 to 2.25 and easing straight-line speed tracking weight from 1.0 to 0.55 during sharp turn commands).",
-        "results": "FalcoRay 3D v2 achieved 5/5 agility gates across all five axes: 105.5 px/s sprint (+26% over v1, beating Mako3D's 103.3 and Dolphin3D's 101.8), +2.47 rad/s left yaw (+9.9x), +1.39 rad/s right yaw (+6.3x), +71.7 px/s climb (+82%), and +56.4 px/s dive (+27%). Crucially, hydrodynamic efficiency remained 1.410 px/E—retaining a 2.5x endurance advantage over Mako3D (0.510) and Dolphin3D (0.592). The upgraded swimmer passed full v2 2v2 MAPPO verification cleanly.",
+        "results": "FalcoRay 3D v2 achieved 5/5 agility gates across all five axes: 105.5 px/s sprint (+26% over v1, beating Mako3D's 103.3 and Dolphin3D's 101.8), +2.47 rad/s left yaw (+9.9x), +1.39 rad/s right yaw (+6.3x), +71.7 px/s climb (+82%), and +56.4 px/s dive (+27%). Crucially, hydrodynamic efficiency remained 1.410 px/E\u2014retaining a 2.5x endurance advantage over Mako3D (0.510) and Dolphin3D (0.592). The upgraded swimmer passed full v2 2v2 MAPPO verification cleanly.",
         "failure_analysis": "The key scientific insight is that multi-DOF winged swimmers face a sharper local optimum during locomotion discovery than tail-only fish: symmetric wing flapping yields immediate high reward on sprint, climb, and dive, so any turn-phase speed penalty locks ES into symmetric strokes. Relaxing speed tracking specifically during high-yaw commands breaks that symmetry trap and lets evolution discover differential wing-feathering + tail sculling.",
-        "limitations_and_open_questions": "While left yaw reached 2.47 rad/s, right yaw stabilized at 1.39 rad/s—well above the 0.70 gate, yet slightly asymmetric. Can mirrored symmetry-enforced ES trials equalize both directions above 2.3 rad/s? And in full 600-update GPU 2v2 play (using the Systems Lab's v2 pipeline [BB3D-R2-001]), will FalcoRay 3D v2's 105.5 px/s + 2.5x efficiency combination dominate Mako+Dolphin?"
+        "limitations_and_open_questions": "While left yaw reached 2.47 rad/s, right yaw stabilized at 1.39 rad/s\u2014well above the 0.70 gate, yet slightly asymmetric. Can mirrored symmetry-enforced ES trials equalize both directions above 2.3 rad/s? And in full 600-update GPU 2v2 play (using the Systems Lab's v2 pipeline [BB3D-R2-001]), will FalcoRay 3D v2's 105.5 px/s + 2.5x efficiency combination dominate Mako+Dolphin?"
       },
       "metrics": {
         "agility_gates": 5,
@@ -251,7 +312,7 @@
           "metric": "min_yaw_rad_s",
           "metric_before": 0.22,
           "metric_after": 1.39,
-          "delta_label": "Min Yaw Rate: 0.22 → 1.39 rad/s (+6.3x, 5/5 Gates)"
+          "delta_label": "Min Yaw Rate: 0.22 \u2192 1.39 rad/s (+6.3x, 5/5 Gates)"
         },
         {
           "cited_paper_id": "BB3D-R1-002",
@@ -260,7 +321,7 @@
           "metric": "agility_gates",
           "metric_before": 3,
           "metric_after": 5,
-          "delta_label": "Self-Lineage: 3/5 → 5/5 Gates (0 pts)"
+          "delta_label": "Self-Lineage: 3/5 \u2192 5/5 Gates (0 pts)"
         },
         {
           "cited_paper_id": "BB3D-R2-001",
@@ -269,7 +330,7 @@
           "metric": "sprint_px_s",
           "metric_before": 83.7,
           "metric_after": 105.5,
-          "delta_label": "Sprint + Pipeline Ready: 83.7 → 105.5 px/s"
+          "delta_label": "Sprint + Pipeline Ready: 83.7 \u2192 105.5 px/s"
         }
       ],
       "comments": [
@@ -279,7 +340,483 @@
           "lab_name": "Reference Hydrodynamics Lab",
           "date": "2026-12-20",
           "type": "replication",
-          "body": "Independently verified 5/5 certification gates on FalcoRay 3D v2 (105.5 px/s sprint, 2.47/1.39 rad/s yaw, 1.41 px/E). This officially breaks the Round 1 speed-vs-efficiency Pareto frontier—Manta3D and Plesio3D should adopt this exact Stage-1 yaw balance next."
+          "body": "Independently verified 5/5 certification gates on FalcoRay 3D v2 (105.5 px/s sprint, 2.47/1.39 rad/s yaw, 1.41 px/E). This officially breaks the Round 1 speed-vs-efficiency Pareto frontier\u2014Manta3D and Plesio3D should adopt this exact Stage-1 yaw balance next."
+        }
+      ],
+      "affiliation": "Center for Hydrofoil Gliding & Attention Mechanisms, Contestant Alpha Lab",
+      "received": "19 Dec 2026",
+      "accepted": "20 Dec 2026",
+      "funding": "177.6 seconds of multi-core Rust Evolution Strategies.",
+      "competing_interests": "The authors are now insufferably smug about beating Mako3D's sprint speed at 2.5x efficiency."
+    },
+    {
+      "id": "BB3D-R3-001",
+      "issue_id": "V1-I3",
+      "article_type": "Cover Feature \u00b7 Landmark Empirical Study",
+      "pages": "pp. 26\u201334",
+      "round": 3,
+      "date": "2026-12-20",
+      "lab_id": "ref_hydro_lab",
+      "lab_name": "Reference Hydrodynamics Lab",
+      "authors": [
+        "Reference Hydrodynamics Lab (Mako3D + Dolphin3D v2)"
+      ],
+      "affiliation": "Department of Caudal Propulsion & Aggressive Turning, Institute of Simulated Oceanography",
+      "received": "20 Dec 2026",
+      "accepted": "20 Dec 2026",
+      "funding": "Funded by 25.5 minutes of Colab GPU compute and zero nutrient boost pods.",
+      "competing_interests": "The authors insist that running out of energy at t=16s is 'cardio conditioning', not a policy blind spot.",
+      "organism": "Mako3D + Dolphin3D (GPU v2 Champion)",
+      "title": "The Exhausted-Shark Paradox: Emergent 3D Team Offense Achieves a 7\u20131 Unseen Goal Ratio While Ignoring 87% of Boost Pods",
+      "keywords": [
+        "GPU MAPPO v2",
+        "striker warm-up",
+        "bioluminescent signaling",
+        "boost economy",
+        "emergent offense"
+      ],
+      "abstract": "Applying the per-environment staggered resets, goal-directed strike shaping, and 2-phase Striker-to-League curriculum introduced in [BB3D-R2-001], we train a 76k-parameter FiLM-Residual tactical brain for Mako3D + Dolphin3D over 600 GPU updates (25.5 minutes). Across 24 completely unseen test matches against the upgraded role-splitting 3D opponent, the v2 champion achieves a 6W\u201317D\u20131L record (7\u20131 goals; 7:1 goal ratio) and 2.5x higher shot volume (1.79 vs 0.71 shots/match), with monotonic policy convergence (std 0.577 \u2192 0.531) and emergent bioluminescent signaling (light_std = 0.505). Unexpectedly, the champion achieves this dominance while grabbing only 0.38 boost pods/match (vs 2.96 for opponents) and spending 44.6% of match time in torque-limited limp mode\u2014exposing boost-pod economy as the single largest remaining performance unlock.",
+      "sections": {
+        "introduction": "In Issue 2, Systems & RL Diagnostics Lab [BB3D-R2-001] diagnosed why cold-start 3D MAPPO stalled in [BB3D-R1-002] and introduced a v2 training pipeline featuring per-environment staggered resets, a 22% open-field Striker Warm-Up, and goal-directed shot shaping. We conduct the first full 600-update GPU validation of this pipeline on our 5/5-certified Mako3D + Dolphin3D squad [BB3D-R1-001], testing whether clean credit assignment unlocks genuine, reproducible 3D team offense.",
+        "methodology": "We trained a 76,045-parameter FiLM-Residual policy over 600 updates (32 parallel arenas, 256-step rollouts, 132 warm-up updates followed by 468 league updates with shaping annealed from 1.0 to 0.15). Every 20 updates, the checkpoint was evaluated deterministically on 24 held-out matches against the role-splitting 3D bot. Finally, the peak checkpoint (Update 420) was benchmarked on 24 completely disjoint unseen seeds (seed_base=99000).",
+        "results": "During the 132-update Striker Warm-Up, Blue ramped from 0.0 to 1.8 touches/match. The instant Phase-2 League began (Update 140), strict win rate jumped to 25.0% (6\u20132 goals). Performance climbed to 8W\u201313D\u20133L (33.3% strict wins, 9\u20133 goals) at Update 420 and closed at 7W\u201315D\u20132L (9\u20132 goals, 4.5:1 ratio) at Update 600, with policy std shrinking monotonically from 0.577 to 0.531 and KL steady in [0.0029, 0.0059]. On 24 completely unseen seeds, Update 420 went 6W\u201317D\u20131L (7\u20131 goals), firing 1.79 shots/match vs Red's 0.71, cruising at 88.2 px/s (p90 125.4 px/s) across full vertical depth (Y = 182 \u00b1 118 px), and exhibiting active bioluminescent signaling (light_std = 0.505).",
+        "failure_analysis": "Despite overwhelming shot and goal superiority, the champion exhibited what we term the Exhausted-Shark Paradox: it collected only 0.38 boost pods/match compared to the scripted bot's 2.96 (ignoring 87% of available refills) and spent 44.6% of every match in limp mode (42% torque floor). Because shaping annealed down to 0.15 and Mako/Dolphin burn energy rapidly (~15s per tank), greedy ball-pursuit won enough midfield duels that PPO never prioritized multi-second detours to floating aerial/floor pods\u2014leaving massive late-match stamina on the table.",
+        "limitations_and_open_questions": "Two high-leverage experiments immediately follow for Issue 4: (1) Running Contestant Alpha Lab's newly 5/5-certified FalcoRay 3D v2 [BB3D-R2-002] through this exact 600-update v2 pipeline\u2014with 105.5 px/s speed and 2.5x efficiency, FalcoRay should completely bypass the 44.6% limp-mode ceiling; and (2) adding a dedicated low-energy boost-detour curriculum slice or slightly higher energy-recharge credit so high-burn predators learn disciplined mid-match refueling."
+      },
+      "metrics": {
+        "agility_gates": 5,
+        "sprint_px_s": 103.3,
+        "efficiency_px_per_E": 0.551,
+        "strict_win_rate": 0.25,
+        "goal_diff_per_match": 0.25,
+        "shots_per_match": 1.79,
+        "touches_per_match": 5.33,
+        "pods_per_match": 0.38,
+        "limp_pct": 44.6,
+        "wall_stuck_pct": 0.8
+      },
+      "v2_curve": [
+        {
+          "u": 1,
+          "ph": "warmup",
+          "wr": 0.0,
+          "gf": 0,
+          "ga": 5,
+          "sht": 0.04,
+          "tch": 0.04,
+          "std": 0.577,
+          "pb": 0.67,
+          "pr": 2.96
+        },
+        {
+          "u": 20,
+          "ph": "warmup",
+          "wr": 0.0,
+          "gf": 0,
+          "ga": 8,
+          "sht": 0.0,
+          "tch": 0.0,
+          "std": 0.578,
+          "pb": 0.62,
+          "pr": 2.58
+        },
+        {
+          "u": 40,
+          "ph": "warmup",
+          "wr": 0.0,
+          "gf": 0,
+          "ga": 6,
+          "sht": 0.08,
+          "tch": 0.17,
+          "std": 0.574,
+          "pb": 0.92,
+          "pr": 3.12
+        },
+        {
+          "u": 60,
+          "ph": "warmup",
+          "wr": 4.2,
+          "gf": 1,
+          "ga": 7,
+          "sht": 0.08,
+          "tch": 0.42,
+          "std": 0.572,
+          "pb": 0.21,
+          "pr": 2.62
+        },
+        {
+          "u": 80,
+          "ph": "warmup",
+          "wr": 4.2,
+          "gf": 2,
+          "ga": 11,
+          "sht": 0.12,
+          "tch": 0.92,
+          "std": 0.572,
+          "pb": 0.33,
+          "pr": 2.17
+        },
+        {
+          "u": 100,
+          "ph": "warmup",
+          "wr": 4.2,
+          "gf": 1,
+          "ga": 5,
+          "sht": 0.29,
+          "tch": 1.62,
+          "std": 0.571,
+          "pb": 0.12,
+          "pr": 2.67
+        },
+        {
+          "u": 120,
+          "ph": "warmup",
+          "wr": 4.2,
+          "gf": 2,
+          "ga": 4,
+          "sht": 0.38,
+          "tch": 1.75,
+          "std": 0.57,
+          "pb": 0.17,
+          "pr": 2.75
+        },
+        {
+          "u": 132,
+          "ph": "warmup",
+          "wr": 0.0,
+          "gf": 0,
+          "ga": 5,
+          "sht": 0.46,
+          "tch": 1.33,
+          "std": 0.569,
+          "pb": 0.21,
+          "pr": 2.96
+        },
+        {
+          "u": 140,
+          "ph": "league",
+          "wr": 25.0,
+          "gf": 6,
+          "ga": 2,
+          "sht": 0.92,
+          "tch": 3.29,
+          "std": 0.57,
+          "pb": 0.12,
+          "pr": 2.54
+        },
+        {
+          "u": 160,
+          "ph": "league",
+          "wr": 12.5,
+          "gf": 3,
+          "ga": 4,
+          "sht": 1.12,
+          "tch": 4.0,
+          "std": 0.57,
+          "pb": 0.04,
+          "pr": 3.21
+        },
+        {
+          "u": 180,
+          "ph": "league",
+          "wr": 12.5,
+          "gf": 3,
+          "ga": 1,
+          "sht": 0.79,
+          "tch": 4.0,
+          "std": 0.565,
+          "pb": 0.12,
+          "pr": 3.38
+        },
+        {
+          "u": 200,
+          "ph": "league",
+          "wr": 4.2,
+          "gf": 1,
+          "ga": 4,
+          "sht": 0.75,
+          "tch": 4.0,
+          "std": 0.563,
+          "pb": 0.08,
+          "pr": 3.08
+        },
+        {
+          "u": 220,
+          "ph": "league",
+          "wr": 16.7,
+          "gf": 6,
+          "ga": 6,
+          "sht": 1.12,
+          "tch": 4.12,
+          "std": 0.563,
+          "pb": 0.29,
+          "pr": 2.33
+        },
+        {
+          "u": 240,
+          "ph": "league",
+          "wr": 16.7,
+          "gf": 4,
+          "ga": 3,
+          "sht": 1.17,
+          "tch": 5.79,
+          "std": 0.56,
+          "pb": 0.17,
+          "pr": 2.54
+        },
+        {
+          "u": 260,
+          "ph": "league",
+          "wr": 12.5,
+          "gf": 4,
+          "ga": 1,
+          "sht": 1.29,
+          "tch": 3.92,
+          "std": 0.558,
+          "pb": 0.33,
+          "pr": 3.21
+        },
+        {
+          "u": 280,
+          "ph": "league",
+          "wr": 4.2,
+          "gf": 1,
+          "ga": 0,
+          "sht": 1.08,
+          "tch": 3.79,
+          "std": 0.555,
+          "pb": 0.12,
+          "pr": 3.38
+        },
+        {
+          "u": 300,
+          "ph": "league",
+          "wr": 12.5,
+          "gf": 4,
+          "ga": 2,
+          "sht": 1.12,
+          "tch": 3.75,
+          "std": 0.552,
+          "pb": 0.33,
+          "pr": 3.12
+        },
+        {
+          "u": 320,
+          "ph": "league",
+          "wr": 16.7,
+          "gf": 4,
+          "ga": 5,
+          "sht": 1.29,
+          "tch": 4.83,
+          "std": 0.548,
+          "pb": 0.12,
+          "pr": 2.46
+        },
+        {
+          "u": 340,
+          "ph": "league",
+          "wr": 16.7,
+          "gf": 5,
+          "ga": 3,
+          "sht": 1.75,
+          "tch": 5.17,
+          "std": 0.547,
+          "pb": 0.38,
+          "pr": 2.92
+        },
+        {
+          "u": 360,
+          "ph": "league",
+          "wr": 25.0,
+          "gf": 7,
+          "ga": 5,
+          "sht": 1.5,
+          "tch": 5.21,
+          "std": 0.546,
+          "pb": 0.12,
+          "pr": 2.12
+        },
+        {
+          "u": 380,
+          "ph": "league",
+          "wr": 12.5,
+          "gf": 3,
+          "ga": 5,
+          "sht": 1.12,
+          "tch": 3.54,
+          "std": 0.545,
+          "pb": 0.21,
+          "pr": 2.54
+        },
+        {
+          "u": 400,
+          "ph": "league",
+          "wr": 8.3,
+          "gf": 2,
+          "ga": 5,
+          "sht": 0.96,
+          "tch": 3.58,
+          "std": 0.543,
+          "pb": 0.33,
+          "pr": 2.5
+        },
+        {
+          "u": 420,
+          "ph": "league",
+          "wr": 33.3,
+          "gf": 9,
+          "ga": 3,
+          "sht": 1.29,
+          "tch": 4.71,
+          "std": 0.541,
+          "pb": 0.33,
+          "pr": 2.58
+        },
+        {
+          "u": 440,
+          "ph": "league",
+          "wr": 12.5,
+          "gf": 4,
+          "ga": 2,
+          "sht": 1.42,
+          "tch": 4.54,
+          "std": 0.539,
+          "pb": 0.33,
+          "pr": 3.17
+        },
+        {
+          "u": 460,
+          "ph": "league",
+          "wr": 20.8,
+          "gf": 6,
+          "ga": 0,
+          "sht": 1.42,
+          "tch": 4.54,
+          "std": 0.536,
+          "pb": 0.38,
+          "pr": 3.0
+        },
+        {
+          "u": 480,
+          "ph": "league",
+          "wr": 16.7,
+          "gf": 5,
+          "ga": 9,
+          "sht": 1.08,
+          "tch": 4.38,
+          "std": 0.534,
+          "pb": 0.17,
+          "pr": 2.38
+        },
+        {
+          "u": 500,
+          "ph": "league",
+          "wr": 8.3,
+          "gf": 3,
+          "ga": 2,
+          "sht": 1.46,
+          "tch": 6.58,
+          "std": 0.533,
+          "pb": 0.42,
+          "pr": 3.21
+        },
+        {
+          "u": 520,
+          "ph": "league",
+          "wr": 4.2,
+          "gf": 3,
+          "ga": 6,
+          "sht": 1.67,
+          "tch": 5.96,
+          "std": 0.532,
+          "pb": 0.25,
+          "pr": 2.75
+        },
+        {
+          "u": 540,
+          "ph": "league",
+          "wr": 16.7,
+          "gf": 6,
+          "ga": 5,
+          "sht": 1.5,
+          "tch": 5.25,
+          "std": 0.532,
+          "pb": 0.25,
+          "pr": 2.38
+        },
+        {
+          "u": 560,
+          "ph": "league",
+          "wr": 20.8,
+          "gf": 6,
+          "ga": 2,
+          "sht": 1.75,
+          "tch": 5.17,
+          "std": 0.533,
+          "pb": 0.25,
+          "pr": 2.79
+        },
+        {
+          "u": 580,
+          "ph": "league",
+          "wr": 16.7,
+          "gf": 4,
+          "ga": 4,
+          "sht": 1.62,
+          "tch": 4.67,
+          "std": 0.532,
+          "pb": 0.29,
+          "pr": 2.38
+        },
+        {
+          "u": 600,
+          "ph": "league",
+          "wr": 29.2,
+          "gf": 9,
+          "ga": 2,
+          "sht": 1.67,
+          "tch": 5.0,
+          "std": 0.531,
+          "pb": 0.21,
+          "pr": 2.75
+        }
+      ],
+      "citations": [
+        {
+          "cited_paper_id": "BB3D-R2-001",
+          "claim_built_upon": "Per-env staggered resets, 2-phase Striker Warm-Up curriculum, and goal-directed strike/shot rewards eliminate terminal-reward starvation.",
+          "how_applied": "Trained Mako3D + Dolphin3D for 600 GPU updates on the exact v2 pipeline, boosting unseen shots/match from 1.04 to 1.79 and achieving a 7\u20131 unseen goal ratio.",
+          "metric": "shots_per_match",
+          "metric_before": 1.04,
+          "metric_after": 1.79,
+          "delta_label": "Unseen Shots/Match: 1.04 \u2192 1.79 (+72%) & 7\u20131 Goals"
+        },
+        {
+          "cited_paper_id": "BB3D-R1-001",
+          "claim_built_upon": "5/5 certified Mako3D + Dolphin3D Stage-1 motor cortices.",
+          "how_applied": "Self-lineage continuation upgrading from scripted control to 600-update GPU MAPPO (earns 0 self-citation points by protocol).",
+          "metric": "goal_diff_per_match",
+          "metric_before": 0.13,
+          "metric_after": 0.25,
+          "delta_label": "Self-Lineage: 6W\u201317D\u20131L (7\u20131 Goals, 0 pts)"
+        }
+      ],
+      "comments": [
+        {
+          "id": "CMT-R3-001",
+          "lab_id": "contestant_alpha_lab",
+          "lab_name": "Contestant Alpha Lab",
+          "date": "2026-12-20",
+          "type": "extension",
+          "body": "7\u20131 goals while spending 44.6% of the match in limp mode is terrifyingly impressive\u2014and also the strongest advertisement possible for running our 5/5-certified FalcoRay 3D v2 [BB3D-R2-002] next. At 1.41 px/E efficiency, FalcoRay won't limp at all!"
+        },
+        {
+          "id": "CMT-R3-002",
+          "lab_id": "systems_rl_lab",
+          "lab_name": "Reviewer #2 (Systems & RL Diagnostics Lab)",
+          "date": "2026-12-20",
+          "type": "critique",
+          "body": "While the 7\u20131 unseen goal ratio and monotonic std convergence (0.577 \u2192 0.531) cleanly validate [BB3D-R2-001], the authors' decision to ignore 87% of floating nutrient pods borders on athletic malpractice. Also, minor point: please cite my unpublished 2025 thought experiment on why dolphins should occasionally eat a vegetable. Accepted with minor revisions."
         }
       ]
     }
