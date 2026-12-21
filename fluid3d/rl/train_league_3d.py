@@ -67,31 +67,58 @@ from tournament_3d import (
 )
 
 
-SPECIES_LIST = [
-    {"id": "mako3d",      "label": "Mako3D"},
-    {"id": "dolphin3d",   "label": "Dolphin3D"},
-    {"id": "falcoray_3d", "label": "FalcoRay 3D"},
-    {"id": "manta3d",     "label": "Manta3D"},
-    {"id": "plesio3d",    "label": "Plesio3D"},
-]
+PRESETS = {
+    "starter_v5": {
+        "version": 5,
+        "title": "v5 | 5 PER-SPECIES DEDICATED 172k BRAINS",
+        "brains": [
+            {"id": "mako3d",      "species": "mako3d",      "brain": "contestant_alpha", "label": "Mako3D"},
+            {"id": "dolphin3d",   "species": "dolphin3d",   "brain": "contestant_alpha", "label": "Dolphin3D"},
+            {"id": "falcoray_3d", "species": "falcoray_3d", "brain": "contestant_alpha", "label": "FalcoRay 3D"},
+            {"id": "manta3d",     "species": "manta3d",     "brain": "contestant_alpha", "label": "Manta3D"},
+            {"id": "plesio3d",    "species": "plesio3d",    "brain": "contestant_alpha", "label": "Plesio3D"},
+        ],
+        "squads": [
+            {"id": "mako_dolphin", "label": "Mako3D + Dolphin3D",       "species": ["mako3d", "dolphin3d"],      "brains": ["mako3d", "dolphin3d"]},
+            {"id": "falcoray_3d",  "label": "FalcoRay 3D",              "species": ["falcoray_3d", "falcoray_3d"], "brains": ["falcoray_3d", "falcoray_3d"]},
+            {"id": "manta_plesio", "label": "Manta3D + Plesio3D",       "species": ["manta3d", "plesio3d"],      "brains": ["manta3d", "plesio3d"]},
+            {"id": "apex_hybrid",  "label": "Apex Hybrid (Mako+Falco)", "species": ["mako3d", "falcoray_3d"],    "brains": ["mako3d", "falcoray_3d"]},
+        ],
+    },
+    "rd_season1": {
+        "version": 6,
+        "title": "v6 R&D SEASON 1 | CONTROLLED BODY & BRAIN A/B CHAMPIONSHIP",
+        "brains": [
+            {"id": "falcoray_std",    "species": "falcoray_3d",    "brain": "contestant_alpha", "label": "FalcoRay (Std Brain)"},
+            {"id": "valkyrieray_std", "species": "valkyrieray_3d", "brain": "contestant_alpha", "label": "ValkyrieRay (NEW Body)"},
+            {"id": "falcoray_gated",  "species": "falcoray_3d",    "brain": "apexmind_gated",   "label": "FalcoRay (NEW 3-Role Brain)"},
+            {"id": "mako_gated",      "species": "mako3d",         "brain": "apexmind_gated",   "label": "Mako3D (NEW 3-Role Brain)"},
+        ],
+        "squads": [
+            {"id": "falcoray_champ",   "label": "FalcoRay 3D (Champ · Std)",       "species": ["falcoray_3d", "falcoray_3d"],       "brains": ["falcoray_std", "falcoray_std"]},
+            {"id": "valkyrieray_body", "label": "ValkyrieRay 3D (NEW Body · Std)", "species": ["valkyrieray_3d", "valkyrieray_3d"], "brains": ["valkyrieray_std", "valkyrieray_std"]},
+            {"id": "falcoray_moe",     "label": "FalcoRay 3D (NEW 3-Role Brain)",  "species": ["falcoray_3d", "falcoray_3d"],       "brains": ["falcoray_gated", "falcoray_gated"]},
+            {"id": "hybrid_moe",       "label": "Apex Hybrid (Mako+Falco · MoE)",  "species": ["mako3d", "falcoray_3d"],            "brains": ["mako_gated", "falcoray_gated"]},
+        ],
+    },
+}
 
-SQUAD_SPECS = [
-    {"id": "mako_dolphin", "label": "Mako3D + Dolphin3D",       "species": ["mako3d", "dolphin3d"]},
-    {"id": "falcoray_3d",  "label": "FalcoRay 3D",              "species": ["falcoray_3d", "falcoray_3d"]},
-    {"id": "manta_plesio", "label": "Manta3D + Plesio3D",       "species": ["manta3d", "plesio3d"]},
-    {"id": "apex_hybrid",  "label": "Apex Hybrid (Mako+Falco)", "species": ["mako3d", "falcoray_3d"]},
-]
+SPECIES_LIST = PRESETS["starter_v5"]["brains"]
+SQUAD_SPECS = PRESETS["starter_v5"]["squads"]
 
 
-def build_attention_brain(device: torch.device):
-    """Instantiate one 72D wall-aware Entity-Attention + Cross-Attention + FiLM tactical brain."""
+def build_attention_brain(device: torch.device, brain_type: str = "contestant_alpha"):
+    """Instantiate a validated 72D tactical brain (contestant_alpha or apexmind_gated)."""
     ensure_falcoray_registered()
-    brain_path = os.path.join(ROOT, "submissions", "contestant_alpha", "brain.py")
-    ok, err, _, model = load_and_validate_brain(
-        brain_path, {"hidden_dim": 128, "d_model": 48, "n_heads": 4}
-    )
+    if brain_type == "apexmind_gated":
+        brain_path = os.path.join(ROOT, "submissions", "apexmind_gated", "brain.py")
+        kwargs = {}
+    else:
+        brain_path = os.path.join(ROOT, "submissions", "contestant_alpha", "brain.py")
+        kwargs = {"hidden_dim": 128, "d_model": 48, "n_heads": 4}
+    ok, err, _, model = load_and_validate_brain(brain_path, kwargs)
     if not ok:
-        raise RuntimeError(f"Failed to load attention brain: {err}")
+        raise RuntimeError(f"Failed to load brain '{brain_type}': {err}")
     model = model.to(device)
     cfg = {
         "lr": 2.8e-4, "gamma": 0.992, "gae_lambda": 0.95,
@@ -320,7 +347,7 @@ def _ppo_update_from_buffer(
 
 
 def train_species_drill_block(
-    species_id: str,
+    brain_id: str,
     species_brains: dict,
     device: torch.device,
     n_updates: int,
@@ -332,10 +359,11 @@ def train_species_drill_block(
     max_t: float,
     seed_offset: int,
 ):
-    """Train ONE individual species on Stage 1 (Solo 3D Striker) or Stage 2 (1v1 Duel & Boost)."""
-    sp_brain = species_brains[species_id]
+    """Train ONE individual brain/species on Stage 1 (Solo 3D Striker) or Stage 2 (1v1 Duel & Boost)."""
+    sp_brain = species_brains[brain_id]
     model = sp_brain["model"]
-    roster = [species_id, species_id, species_id, species_id]
+    sp_name = sp_brain["spec"]["species"]
+    roster = [sp_name, sp_name, sp_name, sp_name]
     env = VecTeam3DEnv(roster, n_envs=n_envs, max_t=max_t)
     bank = load_s1_bank(roster)
     env.set_shaping_weight(shaping_w)
@@ -443,25 +471,21 @@ def train_stage3_squad_block(
     """
     sq = squads[squad_id]
     sp0, sp1 = sq["spec"]["species"]
-    active_species = [sp0] if sp0 == sp1 else [sp0, sp1]
+    b0, b1 = sq["spec"]["brains"]
+    active_species = [b0] if b0 == b1 else [b0, b1]
 
     rival_ids = [sid for sid in squads.keys() if sid != squad_id]
     rival_id = rival_ids[int(rng.integers(0, len(rival_ids)))] if rival_ids else squad_id
     r_sp0, r_sp1 = squads[rival_id]["spec"]["species"]
+    r_b0, r_b1 = squads[rival_id]["spec"]["brains"]
 
-    # Self-play envs mirror [sp0, sp1] vs [sp0, sp1]; rival/league/bot envs play [sp0, sp1] vs [r_sp0, r_sp1]
     n_sp = max(1, int(round(n_envs * 0.25)))
     n_rival = max(1, int(round(n_envs * 0.35)))
-    has_pool = len(species_brains[r_sp0]["pool"]) > 0 and len(species_brains[r_sp1]["pool"]) > 0
+    has_pool = len(species_brains[r_b0]["pool"]) > 0 and len(species_brains[r_b1]["pool"]) > 0
     n_lg = max(1, int(round(n_envs * 0.20))) if has_pool else 0
     if n_sp + n_rival + n_lg > n_envs:
         n_lg = max(0, n_envs - n_sp - n_rival)
 
-    # Note: VecTeam3DEnv uses one fixed 4-agent roster per batch.
-    # For clean morphology fidelity, self-play uses [sp0, sp1] on Blue & Red when rival_id == squad_id;
-    # here Red always carries [r_sp0, r_sp1] on rival/league/bot envs, while self-play envs train Blue [0,1]
-    # and only train Red [2,3] if Red's slot species matches Blue's! Even cleaner: train Blue [0,1] across
-    # ALL n_envs, and on n_sp self-play envs run live species brains on Red [2,3] as sparring partners!
     roster = [sp0, sp1, r_sp0, r_sp1]
     env = VecTeam3DEnv(roster, n_envs=n_envs, max_t=max_t)
     bank = load_s1_bank(roster)
@@ -484,33 +508,32 @@ def train_stage3_squad_block(
     obs = env.stagger_clocks()
     turn_mem = np.zeros((n_envs, N_AGENTS), dtype=np.float32)
 
-    snap_r0 = copy.deepcopy(species_brains[r_sp0]["model"]).to(device)
-    snap_r1 = copy.deepcopy(species_brains[r_sp1]["model"]).to(device)
+    snap_r0 = copy.deepcopy(species_brains[r_b0]["model"]).to(device)
+    snap_r1 = copy.deepcopy(species_brains[r_b1]["model"]).to(device)
     snap_r0.eval()
     snap_r1.eval()
 
-    # Build per-species training masks over [n_envs, N_AGENTS]
+    # Build per-brain training masks over [n_envs, N_AGENTS]
     sp_masks = {}
-    for sp in active_species:
+    for bid in active_species:
         m = np.zeros((n_envs, N_AGENTS), dtype=bool)
-        if sp0 == sp:
+        if b0 == bid:
             m[:, 0] = True
-        if sp1 == sp:
+        if b1 == bid:
             m[:, 1] = True
-        # On self-play slice, if Red slot also shares this exact species, include it too!
-        if r_sp0 == sp:
+        if r_b0 == bid:
             m[:n_sp, 2] = True
-        if r_sp1 == sp:
+        if r_b1 == bid:
             m[:n_sp, 3] = True
-        sp_masks[sp] = m
+        sp_masks[bid] = m
 
     reset_counter = seed_offset * 10
     last_kl, last_vf, last_std = 0.0, 0.0, 0.0
 
     for _ in range(n_updates):
-        if n_lg > 0 and len(species_brains[r_sp0]["pool"]) > 0 and len(species_brains[r_sp1]["pool"]) > 0:
-            sd0 = species_brains[r_sp0]["pool"][int(rng.integers(0, len(species_brains[r_sp0]["pool"])))]
-            sd1 = species_brains[r_sp1]["pool"][int(rng.integers(0, len(species_brains[r_sp1]["pool"])))]
+        if n_lg > 0 and len(species_brains[r_b0]["pool"]) > 0 and len(species_brains[r_b1]["pool"]) > 0:
+            sd0 = species_brains[r_b0]["pool"][int(rng.integers(0, len(species_brains[r_b0]["pool"])))]
+            sd1 = species_brains[r_b1]["pool"][int(rng.integers(0, len(species_brains[r_b1]["pool"])))]
             snap_r0.load_state_dict({k: v.to(device) for k, v in sd0.items()})
             snap_r1.load_state_dict({k: v.to(device) for k, v in sd1.items()})
             snap_r0.eval()
@@ -531,7 +554,7 @@ def train_stage3_squad_block(
         for sp_b in species_brains.values():
             sp_b["model"].eval()
 
-        rival_models = [species_brains[r_sp0]["model"], species_brains[r_sp1]["model"]]
+        rival_models = [species_brains[r_b0]["model"], species_brains[r_b1]["model"]]
         snap_models = [snap_r0, snap_r1]
 
         with torch.no_grad():
@@ -622,6 +645,7 @@ def train_stage3_squad_block(
 
 def train_all_species_league(
     out_dir: str,
+    preset: str = "rd_season1",
     stage1_max_updates: int = 80,
     stage2_max_updates: int = 60,
     league_rounds: int = 6,
@@ -639,61 +663,65 @@ def train_all_species_league(
     os.makedirs(out_dir, exist_ok=True)
     ensure_falcoray_registered()
 
-    # 5 Dedicated Per-Species Brains (zero cross-species weight sharing!)
+    p_cfg = PRESETS[preset]
+    version_tag = p_cfg["version"]
+    brain_specs = p_cfg["brains"]
+    squad_specs = p_cfg["squads"]
+
     species_brains = {}
-    for sp_spec in SPECIES_LIST:
-        sid = sp_spec["id"]
-        model, cfg = build_attention_brain(device)
+    for sp_spec in brain_specs:
+        bid = sp_spec["id"]
+        model, cfg = build_attention_brain(device, brain_type=sp_spec["brain"])
         opt = torch.optim.Adam(model.parameters(), lr=float(cfg["lr"]), eps=1e-5)
-        species_brains[sid] = {
+        species_brains[bid] = {
             "spec": sp_spec, "model": model, "opt": opt, "cfg": cfg,
             "pool": [], "updates_done": 0, "stage1_log": [], "stage2_log": [],
         }
 
-    # 4 Squads composed from the 5 dedicated species brains
     squads = {}
-    for spec in SQUAD_SPECS:
+    for spec in squad_specs:
         squads[spec["id"]] = {
             "spec": spec, "updates_done": 0, "best_score": -1e9, "history": [],
         }
 
     state_path = os.path.join(out_dir, "league_state.pt")
-    stage1_done = {s["id"]: False for s in SPECIES_LIST}
-    stage2_done = {s["id"]: False for s in SPECIES_LIST}
+    stage1_done = {s["id"]: False for s in brain_specs}
+    stage2_done = {s["id"]: False for s in brain_specs}
     start_round = 1
 
     if resume and os.path.exists(state_path):
         ck = torch.load(state_path, map_location=device, weights_only=False)
-        if ck.get("version") == 5:
+        if ck.get("version") == version_tag and ck.get("preset", preset) == preset:
             stage1_done = ck.get("stage1_done", stage1_done)
             stage2_done = ck.get("stage2_done", stage2_done)
             start_round = int(ck.get("next_round", 1))
-            for sp_id, sp_data in ck.get("species_brains", {}).items():
-                if sp_id in species_brains:
-                    species_brains[sp_id]["model"].load_state_dict(sp_data["state_dict"])
-                    species_brains[sp_id]["opt"].load_state_dict(sp_data["opt_state"])
-                    species_brains[sp_id]["pool"] = sp_data.get("pool", [])
-                    species_brains[sp_id]["updates_done"] = int(sp_data.get("updates_done", 0))
-                    species_brains[sp_id]["stage1_log"] = list(sp_data.get("stage1_log", []))
-                    species_brains[sp_id]["stage2_log"] = list(sp_data.get("stage2_log", []))
+            for bid, sp_data in ck.get("species_brains", {}).items():
+                if bid in species_brains:
+                    species_brains[bid]["model"].load_state_dict(sp_data["state_dict"])
+                    species_brains[bid]["opt"].load_state_dict(sp_data["opt_state"])
+                    species_brains[bid]["pool"] = sp_data.get("pool", [])
+                    species_brains[bid]["updates_done"] = int(sp_data.get("updates_done", 0))
+                    species_brains[bid]["stage1_log"] = list(sp_data.get("stage1_log", []))
+                    species_brains[bid]["stage2_log"] = list(sp_data.get("stage2_log", []))
             for sid, sdata in ck.get("squads", {}).items():
                 if sid in squads:
                     squads[sid]["updates_done"] = int(sdata.get("updates_done", 0))
                     squads[sid]["best_score"] = float(sdata.get("best_score", -1e9))
                     squads[sid]["history"] = list(sdata.get("history", []))
-            print(f"Resumed v5 Per-Species Skill Ladder from {state_path} (next_round={start_round}/{league_rounds})", flush=True)
+            print(f"Resumed {preset} from {state_path} (next_round={start_round}/{league_rounds})", flush=True)
 
     rng = np.random.default_rng(2026 + start_round * 19)
     t0 = time.time()
 
     def save_state(next_round: int):
         torch.save({
-            "version": 5,
+            "version": version_tag,
+            "preset": preset,
             "stage1_done": stage1_done,
             "stage2_done": stage2_done,
             "next_round": next_round,
             "species_brains": {
-                sp_id: {
+                bid: {
                     "state_dict": {k: v.detach().cpu() for k, v in sb["model"].state_dict().items()},
                     "opt_state": sb["opt"].state_dict(),
                     "pool": sb["pool"],
@@ -701,7 +729,7 @@ def train_all_species_league(
                     "stage1_log": sb["stage1_log"],
                     "stage2_log": sb["stage2_log"],
                 }
-                for sp_id, sb in species_brains.items()
+                for bid, sb in species_brains.items()
             },
             "squads": {
                 sid: {
@@ -714,19 +742,26 @@ def train_all_species_league(
         }, state_path)
         with open(os.path.join(out_dir, "league_metrics.json"), "w") as f:
             json.dump({
-                "version": 5,
-                "architecture": "per_species_dedicated_brains",
-                "species": {
-                    sp_id: {
+                "version": version_tag,
+                "preset": preset,
+                "brains": {
+                    bid: {
                         "label": sb["spec"]["label"],
+                        "species": sb["spec"]["species"],
+                        "brain": sb["spec"]["brain"],
                         "updates_done": sb["updates_done"],
                         "stage1_log": sb["stage1_log"],
                         "stage2_log": sb["stage2_log"],
                     }
-                    for sp_id, sb in species_brains.items()
+                    for bid, sb in species_brains.items()
                 },
                 "squads": {
-                    sid: {"label": sq["spec"]["label"], "species": sq["spec"]["species"], "history": sq["history"]}
+                    sid: {
+                        "label": sq["spec"]["label"],
+                        "species": sq["spec"]["species"],
+                        "brains": sq["spec"]["brains"],
+                        "history": sq["history"],
+                    }
                     for sid, sq in squads.items()
                 },
             }, f, indent=2)
@@ -734,7 +769,8 @@ def train_all_species_league(
     def eval_squad_and_ckpt(sid: str, stage_label: str, diag: dict):
         sq = squads[sid]
         sp0, sp1 = sq["spec"]["species"]
-        models_pair = [species_brains[sp0]["model"], species_brains[sp1]["model"]]
+        b0, b1 = sq["spec"]["brains"]
+        models_pair = [species_brains[b0]["model"], species_brains[b1]["model"]]
         eval_roster = [sp0, sp1, "mako3d", "dolphin3d"]
         bank = load_s1_bank(eval_roster)
         ev = evaluate_pair_vs_bot(models_pair, eval_roster, bank, device, n_matches=eval_matches, max_t=max_t, seed_base=88000)
@@ -743,100 +779,102 @@ def train_all_species_league(
         if sc > sq["best_score"]:
             sq["best_score"] = sc
             star = " *BEST*"
-            uniq = [sp0] if sp0 == sp1 else [sp0, sp1]
+            uniq = [b0] if b0 == b1 else [b0, b1]
             torch.save({
-                "version": 5,
+                "version": version_tag,
+                "preset": preset,
                 "squad_id": sid,
                 "label": sq["spec"]["label"],
                 "species": [sp0, sp1],
+                "brains": [b0, b1],
+                "brain_types": {b: species_brains[b]["spec"]["brain"] for b in uniq},
                 "updates": sq["updates_done"],
                 "eval": ev,
                 "species_state_dicts": {
-                    sp: {k: v.detach().cpu() for k, v in species_brains[sp]["model"].state_dict().items()}
-                    for sp in uniq
+                    b: {k: v.detach().cpu() for k, v in species_brains[b]["model"].state_dict().items()}
+                    for b in uniq
                 },
             }, os.path.join(out_dir, f"best_{sid}.pt"))
         row = {"stage": stage_label, "updates": sq["updates_done"], "elapsed_s": round(time.time() - t0, 1), **diag, **ev}
         sq["history"].append(row)
         print(
-            f"  [{stage_label:9s}] {sq['spec']['label']:24s} (u={sq['updates_done']:3d}) | "
+            f"  [{stage_label:9s}] {sq['spec']['label']:30s} (u={sq['updates_done']:3d}) | "
             f"vsBot {ev['wins']}W-{ev['draws']}D-{ev['losses']}L ({ev['goals_for']}-{ev['goals_against']}) | "
             f"sht={ev['shots']:.1f} pods={ev['blue_pods']:.1f} limp={ev['limp_pct']:4.1f}% std={diag['std']:.2f}{star}",
             flush=True,
         )
 
-    print(f"=== BATTLEBENCH FLUID 3D v5 [{device}] | 5 PER-SPECIES DEDICATED 172k BRAINS ===", flush=True)
+    print(f"=== BATTLEBENCH FLUID 3D [{device}] | {p_cfg['title']} ===", flush=True)
 
-    # STAGE 1: Per-Species Auto-Gated Solo 3D Striker Academy (ALL 5 species individually!)
+    # STAGE 1: Individual Brain Solo 3D Striker Academy
     chunk = max(1, min(20, stage1_max_updates))
-    for idx, sp_spec in enumerate(SPECIES_LIST):
-        sp_id = sp_spec["id"]
-        if stage1_done.get(sp_id):
+    for idx, sp_spec in enumerate(brain_specs):
+        bid = sp_spec["id"]
+        if stage1_done.get(bid):
             continue
         print(f"\n--- Stage 1 (Solo 3D Striker Academy): {sp_spec['label']} ---", flush=True)
         done_u = 0
         while done_u < stage1_max_updates:
             step_u = min(chunk, stage1_max_updates - done_u)
             diag = train_species_drill_block(
-                sp_id, species_brains, device, n_updates=step_u, stage="stage1_solo", shaping_w=1.0,
+                bid, species_brains, device, n_updates=step_u, stage="stage1_solo", shaping_w=1.0,
                 progress_frac=0.10, n_envs=n_envs, rollout_steps=min(rollout_steps, 192), max_t=18.0,
                 seed_offset=1000 + idx * 500 + done_u * 13,
             )
             done_u += step_u
-            d_ev = eval_species_drill(species_brains[sp_id]["model"], sp_id, device, SCENARIO_1V0_HARD, n_matches=eval_matches, max_t=18.0)
-            species_brains[sp_id]["stage1_log"].append({"updates": done_u, **diag, **d_ev})
-            print(f"  [S1 {done_u:2d}/{stage1_max_updates}] {sp_spec['label']:14s} | 360°/Corner Solo Goals: {d_ev['win_rate']*100:4.1f}% | wall={d_ev['wall_pct']:4.1f}% | std={diag['std']:.2f}", flush=True)
+            d_ev = eval_species_drill(species_brains[bid]["model"], sp_spec["species"], device, SCENARIO_1V0_HARD, n_matches=eval_matches, max_t=18.0)
+            species_brains[bid]["stage1_log"].append({"updates": done_u, **diag, **d_ev})
+            print(f"  [S1 {done_u:2d}/{stage1_max_updates}] {sp_spec['label']:26s} | 360°/Corner Goals: {d_ev['win_rate']*100:4.1f}% | wall={d_ev['wall_pct']:4.1f}% | std={diag['std']:.2f}", flush=True)
             if d_ev["win_rate"] >= 0.65:
                 print(f"  >>> {sp_spec['label']} GRADUATED Stage 1 Early ({d_ev['win_rate']*100:.1f}% >= 65%)!", flush=True)
                 break
-        stage1_done[sp_id] = True
+        stage1_done[bid] = True
         save_state(next_round=1)
 
-    # STAGE 2: Per-Species Auto-Gated 1v1 Duel & Boost Economy (ALL 5 species individually!)
+    # STAGE 2: Individual Brain 1v1 Duel & Boost Economy
     chunk2 = max(1, min(20, stage2_max_updates))
-    for idx, sp_spec in enumerate(SPECIES_LIST):
-        sp_id = sp_spec["id"]
-        if stage2_done.get(sp_id):
+    for idx, sp_spec in enumerate(brain_specs):
+        bid = sp_spec["id"]
+        if stage2_done.get(bid):
             continue
         print(f"\n--- Stage 2 (1v1 Duel & Boost Economy): {sp_spec['label']} ---", flush=True)
         done_u = 0
         while done_u < stage2_max_updates:
             step_u = min(chunk2, stage2_max_updates - done_u)
             diag = train_species_drill_block(
-                sp_id, species_brains, device, n_updates=step_u, stage="stage2_duel", shaping_w=0.90,
+                bid, species_brains, device, n_updates=step_u, stage="stage2_duel", shaping_w=0.90,
                 progress_frac=0.25, n_envs=n_envs, rollout_steps=rollout_steps, max_t=30.0,
                 seed_offset=5000 + idx * 500 + done_u * 13,
             )
             done_u += step_u
-            d_ev = eval_species_drill(species_brains[sp_id]["model"], sp_id, device, SCENARIO_1V1_DUEL, n_matches=eval_matches, max_t=30.0)
-            species_brains[sp_id]["stage2_log"].append({"updates": done_u, **diag, **d_ev})
-            print(f"  [S2 {done_u:2d}/{stage2_max_updates}] {sp_spec['label']:14s} | 1v1 Win: {d_ev['win_rate']*100:4.1f}% ({d_ev['goals_for']}-{d_ev['goals_against']}) | pods={d_ev['pods']:.2f} | wall={d_ev['wall_pct']:4.1f}%", flush=True)
+            d_ev = eval_species_drill(species_brains[bid]["model"], sp_spec["species"], device, SCENARIO_1V1_DUEL, n_matches=eval_matches, max_t=30.0)
+            species_brains[bid]["stage2_log"].append({"updates": done_u, **diag, **d_ev})
+            print(f"  [S2 {done_u:2d}/{stage2_max_updates}] {sp_spec['label']:26s} | 1v1 Win: {d_ev['win_rate']*100:4.1f}% ({d_ev['goals_for']}-{d_ev['goals_against']}) | pods={d_ev['pods']:.2f} | wall={d_ev['wall_pct']:4.1f}%", flush=True)
             if d_ev["win_rate"] >= 0.55 and d_ev["pods"] >= 0.80:
                 print(f"  >>> {sp_spec['label']} GRADUATED Stage 2 Early!", flush=True)
                 break
-        stage2_done[sp_id] = True
+        stage2_done[bid] = True
         save_state(next_round=1)
 
-    # Initial post-Stage-2 2v2 baseline evaluation for all 4 squads
     if start_round == 1:
-        print("\n--- Post-Stage-2 2v2 Baseline Check (All 4 Squads, Per-Species Brains) ---", flush=True)
-        for spec in SQUAD_SPECS:
+        print("\n--- Post-Stage-2 2v2 Baseline Check ---", flush=True)
+        for spec in squad_specs:
             sid = spec["id"]
             if not any(h["stage"] == "post_s2" for h in squads[sid]["history"]):
-                sp0, sp1 = spec["species"]
+                b0, b1 = spec["brains"]
                 std_avg = round(float(np.mean([
-                    torch.exp(species_brains[sp0]["model"].log_std.clamp(-1.8, -0.15)).mean().item(),
-                    torch.exp(species_brains[sp1]["model"].log_std.clamp(-1.8, -0.15)).mean().item(),
+                    torch.exp(species_brains[b0]["model"].log_std.clamp(-1.8, -0.15)).mean().item(),
+                    torch.exp(species_brains[b1]["model"].log_std.clamp(-1.8, -0.15)).mean().item(),
                 ])), 3)
                 eval_squad_and_ckpt(sid, "post_s2", {"kl": 0.0, "vf": 0.0, "std": std_avg, "rival": "none"})
         save_state(next_round=1)
 
-    # STAGE 3: Co-Evolving 2v2 All-Species League + Tactical Scenarios (Per-Species Brains!)
+    # STAGE 3: Co-Evolving 2v2 League + Tactical Scenarios
     for rnd in range(start_round, league_rounds + 1):
         prog = rnd / max(league_rounds, 1)
         shaping_w = max(0.18, 0.90 - 0.72 * prog)
-        print(f"\n--- Stage 3 Co-Evolution Round {rnd}/{league_rounds} (shaping_w={shaping_w:.2f}, Per-Species Brains) ---", flush=True)
-        for idx, spec in enumerate(SQUAD_SPECS):
+        print(f"\n--- Stage 3 Co-Evolution Round {rnd}/{league_rounds} (shaping_w={shaping_w:.2f}) ---", flush=True)
+        for idx, spec in enumerate(squad_specs):
             sid = spec["id"]
             diag = train_stage3_squad_block(
                 sid, squads, species_brains, device, n_updates=updates_per_round, shaping_w=shaping_w,
@@ -846,36 +884,33 @@ def train_all_species_league(
             eval_squad_and_ckpt(sid, f"round_{rnd}", diag)
         save_state(next_round=rnd + 1)
 
-    # Save final per-species standalone checkpoints too
-    for sp_id, sb in species_brains.items():
+    for bid, sb in species_brains.items():
         torch.save({
-            "version": 5, "species_id": sp_id, "label": sb["spec"]["label"],
-            "updates_done": sb["updates_done"],
+            "version": version_tag, "preset": preset, "brain_id": bid,
+            "species_id": sb["spec"]["species"], "brain_type": sb["spec"]["brain"],
+            "label": sb["spec"]["label"], "updates_done": sb["updates_done"],
             "state_dict": {k: v.detach().cpu() for k, v in sb["model"].state_dict().items()},
-        }, os.path.join(out_dir, f"species_{sp_id}.pt"))
+        }, os.path.join(out_dir, f"brain_{bid}.pt"))
 
-    # STAGE 4: Official Round-Robin Championship Tournament (Per-Species Models!)
+    # STAGE 4: Official Round-Robin Championship Tournament
     entries = []
-    for spec in SQUAD_SPECS:
+    for spec in squad_specs:
         sid = spec["id"]
         sp0, sp1 = spec["species"]
+        b0, b1 = spec["brains"]
         best_p = os.path.join(out_dir, f"best_{sid}.pt")
-        m0, _ = build_attention_brain(device)
-        m1 = m0 if sp0 == sp1 else build_attention_brain(device)[0]
+        m0, _ = build_attention_brain(device, brain_type=species_brains[b0]["spec"]["brain"])
+        m1 = m0 if b0 == b1 else build_attention_brain(device, brain_type=species_brains[b1]["spec"]["brain"])[0]
         if os.path.exists(best_p):
             ck = torch.load(best_p, map_location=device, weights_only=False)
             if "species_state_dicts" in ck:
-                m0.load_state_dict(ck["species_state_dicts"][sp0])
-                if sp1 != sp0:
-                    m1.load_state_dict(ck["species_state_dicts"][sp1])
-            elif "state_dict" in ck:
-                m0.load_state_dict(ck["state_dict"])
-                if sp1 != sp0:
-                    m1.load_state_dict(ck["state_dict"])
+                m0.load_state_dict(ck["species_state_dicts"][b0])
+                if b1 != b0:
+                    m1.load_state_dict(ck["species_state_dicts"][b1])
         else:
-            m0.load_state_dict(species_brains[sp0]["model"].state_dict())
-            if sp1 != sp0:
-                m1.load_state_dict(species_brains[sp1]["model"].state_dict())
+            m0.load_state_dict(species_brains[b0]["model"].state_dict())
+            if b1 != b0:
+                m1.load_state_dict(species_brains[b1]["model"].state_dict())
         m0.eval()
         m1.eval()
         entries.append({"id": sid, "label": spec["label"], "species": [sp0, sp1], "models": [m0, m1]})
@@ -895,7 +930,8 @@ def train_all_species_league(
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("--out-dir", default=os.path.join(ROOT, "trained", "league3d_v5"))
+    ap.add_argument("--out-dir", default=os.path.join(ROOT, "trained", "rd_season1_v6"))
+    ap.add_argument("--preset", choices=list(PRESETS.keys()), default="rd_season1")
     ap.add_argument("--stage1-max-updates", type=int, default=80)
     ap.add_argument("--stage2-max-updates", type=int, default=60)
     ap.add_argument("--league-rounds", type=int, default=6)
@@ -909,6 +945,7 @@ if __name__ == "__main__":
     args = ap.parse_args()
     train_all_species_league(
         out_dir=args.out_dir,
+        preset=args.preset,
         stage1_max_updates=args.stage1_max_updates,
         stage2_max_updates=args.stage2_max_updates,
         league_rounds=args.league_rounds,

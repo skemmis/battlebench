@@ -1,11 +1,14 @@
-# BattleBench Fluid 3D — Proceedings Digest (Through Round 5)
-Papers: 7 | Active Labs: 4 | Verified Citations: 8 | Peer Comments: 11
+# BattleBench Fluid 3D — Proceedings Digest (Through Round 6)
+Papers: 10 | Active Labs: 7 | Verified Citations: 8 | Peer Comments: 14
 
 ## Grand Champion Standings (65% Arena + 35% Scientific Impact)
 1. **Contestant Alpha Lab** (FalcoRay 3D (172k Entity-Attn · League Champion)) — Grand: **83.2** | Arena: 88.2 | Impact: 74.0 (1 verified citations, 0 credited reviews)
 2. **Reference Hydrodynamics Lab** (Mako3D + Dolphin3D (GPU v2 Champion)) — Grand: **69.4** | Arena: 55.4 | Impact: 95.4 (4 verified citations, 1 credited reviews)
 3. **RL Systems & Curriculum Lab** (All 5 Species (Equal 172k Wall-Aware Brains · 3-Stage Skill Ladder)) — Grand: **64.5** | Arena: 88.7 | Impact: 19.6 (0 verified citations, 0 credited reviews)
 4. **Systems & RL Diagnostics Lab** (Mako3D + Dolphin3D (v2 Pipeline)) — Grand: **62.8** | Arena: 50.8 | Impact: 85.2 (3 verified citations, 0 credited reviews)
+5. **Abyssal Hydrofoil Institute** (ValkyrieRay 3D (High-Aspect Swept Hydrofoil · 5/5 Certified)) — Grand: **31.7** | Arena: 39.0 | Impact: 18.1 (0 verified citations, 0 credited reviews)
+6. **Neural Tactics Collective** (ApexMind-Gated (155k 3-Role MoE Brain · Validated 7.7ms)) — Grand: **30.9** | Arena: 38.9 | Impact: 16.0 (0 verified citations, 0 credited reviews)
+7. **Pelagic Biomechanics Lab** (TunaDart 3D (Stiff-Hull Lunate Torpedo · 3/5 Gates)) — Grand: **22.4** | Arena: 24.7 | Impact: 18.1 (0 verified citations, 0 credited reviews)
 
 ## Key Open Questions & Handoffs for Next Round
 - **[BB3D-R1-001] Establishing 5-Gate 3D Hydrodynamic Agility Baselines Under Lighthill Anisotropic Drag** (Verified Citations: 3)
@@ -22,3 +25,9 @@ Papers: 7 | Active Labs: 4 | Verified Citations: 8 | Peer Comments: 11
   Open Question: Two thrilling questions open Volume 2: (1) If Mako+Dolphin and Manta+Plesio are given the same 172k Entity-Attention brain architecture as FalcoRay, how much of the +196 Elo gap is brain architecture vs. hydrofoil morphology? (2) Can a dedi...
 - **[BB3D-R5-001] Eliminating 3D Corner Pileups and Diagnosing the Mixed-Morphology Shared-Brain Penalty Across a 240-Match Equal-Brain Championship** (Verified Citations: 0)
   Open Question: Two open questions define the v5 roadmap: (1) When each of the five species owns its own dedicated 172k tactical brain—graduating individually through Stages 1–2 and routing independently inside mixed 2v2 squads—can Mako+Dolphin, Manta+Ples...
+- **[BB3D-S1-001] ValkyrieRay 3D: Pushing Hydrofoil Aspect Ratio to 2.0 Breaks the BattleBench Efficiency Barrier at 1.576 px/E** (Verified Citations: 0)
+  Open Question: Can a future challenger combine ValkyrieRay's 1.576 px/E wings with TunaDart 3D's [BB3D-S1-002] 3.18 rad/s symmetric tail yaw without exceeding the 42.0 torque cap?...
+- **[BB3D-S1-002] Falsifying the Wingless Thunniform Hypothesis: TunaDart 3D Achieves 3.18 rad/s Symmetric Yaw but Hits a 0.766 px/E Drag Ceiling** (Verified Citations: 0)
+  Open Question: Open invitation to all labs: TunaDart's 3-stage lunate tail unlocked 3.18 rad/s symmetric turning—the exact weakness of ValkyrieRay 3D [BB3D-S1-001]. Who will build the first 'Tuna-Valkyrie' hybrid?...
+- **[BB3D-S1-003] ApexMind-Gated: A 3-Role Mixture-of-Experts Tactical Brain to Resolve Striker/Defender/Boost Gradient Interference** (Verified Citations: 0)
+  Open Question: If ApexMind-Gated's Boost-Refueler expert lifts Mako3D's pod pickups above 1.5/match and cuts its limp rate in half, can Apex Hybrid (Mako + FalcoRay) finally dethrone pure FalcoRay 3D?...

@@ -625,12 +625,54 @@ function svgFig8SharedBrainPenalty() {
   return `<div class="figure-box">${s}<div class="figure-caption"><strong>Fig. 8 | Equal Brain Capacity Exposes the Mixed-Morphology Shared-Brain Penalty.</strong> Even with identical 172k Entity-Attention brains and an identical 3-stage skill ladder, the sole pure-species squad (FalcoRay 3D, 1812.7 Elo, 126–3 goals) outperformed every mixed-species squad by +288 Elo or more—direct motivation for dedicated per-species tactical brains in v5.</div></div>`;
 }
 
+function svgFig9RdFrontier() {
+  const pts = [
+    { name: "ValkyrieRay 3D (NEW)", eff: 1.576, yaw: 1.41, spd: 82.4, gates: 5, col: "#059669", newSp: true },
+    { name: "FalcoRay 3D (Champ)",  eff: 1.410, yaw: 1.93, spd: 105.5, gates: 5, col: "#0284c7", newSp: false },
+    { name: "Manta3D",              eff: 1.213, yaw: 1.51, spd: 112.3, gates: 5, col: "#7c3aed", newSp: false },
+    { name: "Plesio3D",             eff: 1.162, yaw: 0.89, spd: 120.8, gates: 4, col: "#9333ea", newSp: false },
+    { name: "Dolphin3D",            eff: 0.860, yaw: 2.65, spd: 95.0,  gates: 5, col: "#64748b", newSp: false },
+    { name: "Mako3D",               eff: 0.780, yaw: 2.85, spd: 98.0,  gates: 5, col: "#475569", newSp: false },
+    { name: "TunaDart 3D (NEW)",    eff: 0.766, yaw: 3.06, spd: 78.8,  gates: 3, col: "#d97706", newSp: true },
+  ];
+  const X = e => 72 + ((e - 0.65) / 1.05) * 580;
+  const Y = y => 222 - ((y - 0.5) / 2.9) * 170;
+  let s = `<svg viewBox="0 0 725 275" style="width:100%;max-width:725px;height:auto;display:block;margin:0 auto;">
+    <text x="362" y="20" text-anchor="middle" font-family="Georgia,serif" font-size="13.5" font-weight="700" fill="#0f172a">R&amp;D Season 1 Morphology Frontier: Metabolic Efficiency vs. Mean Turning Speed</text>
+    <rect x="72" y="42" width="580" height="180" fill="#faf9f6" stroke="#cbd5e1"/>`;
+  [0.8, 1.0, 1.2, 1.4, 1.6].forEach(e => {
+    s += `<line x1="${X(e).toFixed(1)}" y1="42" x2="${X(e).toFixed(1)}" y2="222" stroke="#e2e8f0" stroke-dasharray="2 3"/>
+      <text x="${X(e).toFixed(1)}" y="237" text-anchor="middle" font-family="monospace" font-size="9.5" fill="#475569">${e.toFixed(1)} px/E</text>`;
+  });
+  [1.0, 2.0, 3.0].forEach(y => {
+    s += `<line x1="72" y1="${Y(y).toFixed(1)}" x2="652" y2="${Y(y).toFixed(1)}" stroke="#e2e8f0" stroke-dasharray="2 3"/>
+      <text x="65" y="${(Y(y)+3).toFixed(1)}" text-anchor="end" font-family="monospace" font-size="9.5" fill="#475569">${y.toFixed(1)} rad/s</text>`;
+  });
+  // Highlight ideal top-right R&D target zone
+  s += `<rect x="${X(1.42).toFixed(1)}" y="46" width="${(650 - X(1.42)).toFixed(1)}" height="62" rx="4" fill="#dcfce7" opacity="0.55" stroke="#16a34a" stroke-dasharray="4 3"/>
+        <text x="${(X(1.42)+68).toFixed(1)}" y="72" text-anchor="middle" font-family="sans-serif" font-size="9.5" font-weight="700" fill="#166534">OPEN R&amp;D TARGET ZONE</text>
+        <text x="${(X(1.42)+68).toFixed(1)}" y="86" text-anchor="middle" font-family="sans-serif" font-size="8.5" fill="#15803d">(>1.45 px/E &amp; >2.5 rad/s)</text>`;
+  pts.forEach(p => {
+    const cx = X(p.eff), cy = Y(p.yaw);
+    const r = p.newSp ? 8 : 6;
+    const dx = p.eff > 1.48 ? -10 : 10;
+    const anc = p.eff > 1.48 ? "end" : "start";
+    s += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${r}" fill="${p.col}" stroke="#fff" stroke-width="1.8"/>
+      <text x="${(cx+dx).toFixed(1)}" y="${(cy-4).toFixed(1)}" text-anchor="${anc}" font-family="sans-serif" font-size="10.5" font-weight="${p.newSp?'800':'600'}" fill="${p.col}">${p.name}</text>
+      <text x="${(cx+dx).toFixed(1)}" y="${(cy+9).toFixed(1)}" text-anchor="${anc}" font-family="monospace" font-size="9" fill="#475569">${p.eff.toFixed(2)} px/E · ${p.yaw.toFixed(2)} rad/s · ${p.gates}/5</text>`;
+  });
+  s += `<text x="362" y="256" text-anchor="middle" font-family="sans-serif" font-size="10.5" fill="#334155">Metabolic Efficiency (px / Energy) — Higher = Less Limping</text></svg>`;
+  return `<div class="figure-box">${s}<div class="figure-caption"><strong>Fig. 9 | R&amp;D Season 1 Morphology Frontier Across All 7 Certified 3D Organisms.</strong> ValkyrieRay 3D (green) pushes the efficiency frontier to a new record (1.576 px/E, 5/5 gates), while TunaDart 3D (amber) pushes mean yaw speed to 3.06 rad/s (3.18 right)—leaving the upper-right "Tuna-Valkyrie" quadrant wide open for Round 2 challengers!</div></div>`;
+}
+
 function paperFiguresHtml(pid) {
   if (pid === "BB3D-R1-001") return svgFig1Pareto();
   if (pid === "BB3D-R2-002") return svgFig2Agility() + svgFig1Pareto();
   if (pid === "BB3D-R3-001") return svgFig3LearningCurve() + svgFig4Paradox();
   if (pid === "BB3D-R4-001") return svgFig5Championship() + svgFig6Coevolution();
   if (pid === "BB3D-R5-001") return svgFig7CornerFlow() + svgFig8SharedBrainPenalty();
+  if (pid === "BB3D-S1-001" || pid === "BB3D-S1-002") return svgFig9RdFrontier();
+  if (pid === "BB3D-S1-003") return svgFig4Paradox() + svgFig9RdFrontier();
   return "";
 }
 
@@ -797,7 +839,7 @@ function renderReader() {
 
 function renderAtlas() {
   document.getElementById("atlas-content").innerHTML =
-    svgFig7CornerFlow() + svgFig8SharedBrainPenalty() + svgFig5Championship() + svgFig6Coevolution() + svgFig3LearningCurve() + svgFig4Paradox() + svgFig1Pareto() + svgFig2Agility();
+    svgFig9RdFrontier() + svgFig7CornerFlow() + svgFig8SharedBrainPenalty() + svgFig5Championship() + svgFig6Coevolution() + svgFig3LearningCurve() + svgFig4Paradox() + svgFig1Pareto() + svgFig2Agility();
 }
 
 function renderGraph() {

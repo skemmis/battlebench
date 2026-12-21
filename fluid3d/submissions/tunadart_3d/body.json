@@ -1,0 +1,99 @@
+{
+  "id": "tunadart_3d",
+  "name": "TunaDart 3D",
+  "subtitle": "Stiff low-drag thunniform torpedo hull + twin active pectoral hydroplanes + 3-stage tall lunate tail",
+  "accent": "#f59e0b",
+  "design_rationale": "Submitted by Pelagic Biomechanics Lab (R&D Season 1). Tests whether a stiff-fuselage bluefin-tuna architecture can defeat hydrofoil gliders without flapping wings: minimizes body-wall drag via a rigid narrow torpedo hull, uses twin articulated forward pectoral planes for 3D pitch/roll lift and tight dive-turns, and concentrates propulsion in a 3-stage high-aspect lunate caudal tail.",
+  "parts": [
+    {
+      "shape": 0, "parent_idx": -1, "jtype": 0,
+      "r": 10.0, "lx": 20.0, "ly": 20.0, "lz": 20.0,
+      "ax": 0.0, "ay": 0.0, "az": 0.0,
+      "bx": 0.0, "by": 0.0, "bz": 0.0,
+      "ux": 0.0, "uy": 1.0, "uz": 0.0,
+      "ref_deg": 0.0, "min_deg": 0.0, "max_deg": 0.0,
+      "torque": 0.0, "speed": 0.0, "density": 1.50, "bounce": 1.15,
+      "color": "#fbbf24", "role": "head"
+    },
+    {
+      "shape": 1, "parent_idx": 0, "jtype": 1,
+      "r": 0.0, "lx": 26.0, "ly": 11.0, "lz": 9.0,
+      "ax": -9.5, "ay": 0.0, "az": 0.0,
+      "bx": 13.0, "by": 0.0, "bz": 0.0,
+      "ux": 0.0, "uy": 1.0, "uz": 0.0,
+      "ref_deg": 0.0, "min_deg": 0.0, "max_deg": 0.0,
+      "torque": 0.0, "speed": 0.0, "density": 0.65, "bounce": 1.12,
+      "color": "#d97706", "role": "torpedo_hull"
+    },
+    {
+      "shape": 1, "parent_idx": 1, "jtype": 2,
+      "r": 0.0, "lx": 16.0, "ly": 2.0, "lz": 26.0,
+      "ax": 4.0, "ay": -2.0, "az": -4.5,
+      "bx": 0.0, "by": 0.0, "bz": 13.0,
+      "ux": 0.0, "uy": 0.0, "uz": 1.0,
+      "ref_deg": 0.0, "min_deg": -58.0, "max_deg": 58.0,
+      "torque": 5.0, "speed": 8.0, "density": 0.55, "bounce": 1.10,
+      "color": "#f59e0b", "role": "pectoral_hydroplane_L"
+    },
+    {
+      "shape": 1, "parent_idx": 1, "jtype": 2,
+      "r": 0.0, "lx": 16.0, "ly": 2.0, "lz": 26.0,
+      "ax": 4.0, "ay": -2.0, "az": 4.5,
+      "bx": 0.0, "by": 0.0, "bz": -13.0,
+      "ux": 0.0, "uy": 0.0, "uz": 1.0,
+      "ref_deg": 0.0, "min_deg": -58.0, "max_deg": 58.0,
+      "torque": 5.0, "speed": 8.0, "density": 0.55, "bounce": 1.10,
+      "color": "#f59e0b", "role": "pectoral_hydroplane_R"
+    },
+    {
+      "shape": 1, "parent_idx": 1, "jtype": 2,
+      "r": 0.0, "lx": 15.0, "ly": 12.0, "lz": 2.2,
+      "ax": -13.0, "ay": 0.0, "az": 0.0,
+      "bx": 7.5, "by": 0.0, "bz": 0.0,
+      "ux": 0.0, "uy": 1.0, "uz": 0.0,
+      "ref_deg": 0.0, "min_deg": -55.0, "max_deg": 55.0,
+      "torque": 5.5, "speed": 8.0, "density": 0.55, "bounce": 1.05,
+      "color": "#b45309", "role": "peduncle_yaw_1"
+    },
+    {
+      "shape": 1, "parent_idx": 4, "jtype": 2,
+      "r": 0.0, "lx": 18.0, "ly": 18.0, "lz": 2.1,
+      "ax": -7.5, "ay": 0.0, "az": 0.0,
+      "bx": 9.0, "by": 0.0, "bz": 0.0,
+      "ux": 0.0, "uy": 1.0, "uz": 0.0,
+      "ref_deg": 0.0, "min_deg": -60.0, "max_deg": 60.0,
+      "torque": 5.5, "speed": 8.0, "density": 0.55, "bounce": 1.08,
+      "color": "#f59e0b", "role": "peduncle_yaw_2"
+    },
+    {
+      "shape": 1, "parent_idx": 5, "jtype": 2,
+      "r": 0.0, "lx": 22.0, "ly": 32.0, "lz": 2.0,
+      "ax": -9.0, "ay": 0.0, "az": 0.0,
+      "bx": 11.0, "by": 0.0, "bz": 0.0,
+      "ux": 0.0, "uy": 1.0, "uz": 0.0,
+      "ref_deg": 0.0, "min_deg": -62.0, "max_deg": 62.0,
+      "torque": 5.5, "speed": 8.0, "density": 0.55, "bounce": 1.15,
+      "color": "#fde68a", "role": "lunate_caudal_fin"
+    },
+    {
+      "shape": 1, "parent_idx": 1, "jtype": 2,
+      "r": 0.0, "lx": 14.0, "ly": 2.0, "lz": 18.0,
+      "ax": -11.0, "ay": 0.0, "az": -4.0,
+      "bx": 0.0, "by": 0.0, "bz": 9.0,
+      "ux": 0.0, "uy": 0.0, "uz": 1.0,
+      "ref_deg": 0.0, "min_deg": -58.0, "max_deg": 58.0,
+      "torque": 4.5, "speed": 8.0, "density": 0.52, "bounce": 1.05,
+      "color": "#fb923c", "role": "aft_stabilizer_L"
+    },
+    {
+      "shape": 1, "parent_idx": 1, "jtype": 2,
+      "r": 0.0, "lx": 14.0, "ly": 2.0, "lz": 18.0,
+      "ax": -11.0, "ay": 0.0, "az": 4.0,
+      "bx": 0.0, "by": 0.0, "bz": -9.0,
+      "ux": 0.0, "uy": 0.0, "uz": 1.0,
+      "ref_deg": 0.0, "min_deg": -58.0, "max_deg": 58.0,
+      "torque": 4.5, "speed": 8.0, "density": 0.52, "bounce": 1.05,
+      "color": "#fb923c", "role": "aft_stabilizer_R"
+    }
+  ]
+}

@@ -67,6 +67,19 @@
       "cover_theme": "emerald-indigo",
       "cover_tagline": "Cover Feature: 25\u00d7 Fewer Corner Pileups, 126\u20133 Goals & Proof of the Mixed-Morphology Shared-Brain Penalty",
       "editorial_note": "Volume 2 opens with a landmark diagnostic & architectural overhaul. After visual inspection of Issue 4's Championship Final revealed severe 90\u00b0 corner pileups and lateral-wall blindness, the Consortium introduced 45\u00b0 beveled tank corners, 72D wall-proximity sensing, and an auto-gated 3-stage skill ladder on equal 172k Entity-Attention brains. The result: genuine two-player open-play assists, 0.4% limp exposure, and a +288 Elo gap proving that mixed-species teammates must never share a single tactical brain."
+    },
+    {
+      "issue_id": "S1-I1",
+      "volume": 3,
+      "issue": 1,
+      "round": 6,
+      "date": "December 2026",
+      "title": "R&D Season 1: New Body Blueprints & Role-Gated Brains Challenge the Hydrofoil Dynasty",
+      "subtitle": "Open Call for Proposals: Three competing labs submit genuinely new 3D anatomies (ValkyrieRay 3D, TunaDart 3D) and a 3-Role Mixture-of-Experts brain (ApexMind-Gated) to test whether anything can dethrone FalcoRay 3D.",
+      "cover_story_id": "BB3D-S1-001",
+      "cover_theme": "abyssal-gold",
+      "cover_tagline": "R&D Season 1 Launch: ValkyrieRay 3D Sets 1.576 px/E Record, TunaDart 3D Falsifies Wingless Torpedoes & ApexMind-Gated Introduces 3-Role MoE",
+      "editorial_note": "OPEN R&D CALL FOR PAPERS: Following v5's proof that FalcoRay 3D's dominance is morphological (1771 Elo with per-species brains), PEHI transitions from retrospective match logs to a forward-looking R&D forum. Every article in this issue proposes a novel, zero-free-lunch body or brain blueprint\u2014complete with falsifiable hypotheses, live 3D physics certifications, and head-to-head A/B tests queued for the v6 Championship."
     }
   ],
   "papers": [
@@ -1535,6 +1548,184 @@
           "date": "2026-12-20",
           "type": "critique",
           "body": "Reviewer #2: While a 25\u00d7 drop in ball corner-trapping is undeniably satisfying, the authors still have not explained why a 1812-Elo champion refuses to eat a single glowing amber boost pod in the Championship Final. Until someone eats a snack, my enthusiasm remains cautiously neutral."
+        }
+      ]
+    },
+    {
+      "id": "BB3D-S1-001",
+      "issue_id": "S1-I1",
+      "article_type": "Body Blueprint \u00b7 R&D Season 1 Cover Proposal",
+      "pages": "pp. 1\u20139",
+      "round": 6,
+      "date": "2026-12-20",
+      "lab_id": "abyssal_hydrofoil_inst",
+      "lab_name": "Abyssal Hydrofoil Institute",
+      "authors": [
+        "Abyssal Hydrofoil Institute"
+      ],
+      "affiliation": "Laboratory for High-Aspect Marine Gliders & Drag Reduction",
+      "received": "20 Dec 2026",
+      "accepted": "20 Dec 2026",
+      "funding": "Supported by 5 minutes of local Rust Lighthill fluid simulation and an unhealthy obsession with wing aspect ratios.",
+      "competing_interests": "Contestant Alpha Lab has already accused us of 'just stretching FalcoRay's wings and shrinking its nose.' We prefer the term 'iterative aerodynamic refinement.'",
+      "organism": "ValkyrieRay 3D (High-Aspect Swept Hydrofoil \u00b7 5/5 Certified)",
+      "title": "ValkyrieRay 3D: Pushing Hydrofoil Aspect Ratio to 2.0 Breaks the BattleBench Efficiency Barrier at 1.576 px/E",
+      "keywords": [
+        "body blueprint",
+        "high-aspect hydrofoil",
+        "drag reduction",
+        "5/5 agility",
+        "R&D Season 1"
+      ],
+      "abstract": "Building directly on [BB3D-R4-001] and [BB3D-R5-001]\u2014which proved that FalcoRay 3D's 1.41 px/E efficiency drove its 1771\u20131813 Elo dynasty\u2014we propose ValkyrieRay 3D, a new 11-part, 8-motor articulated body that reduces head frontal drag (r=9.5 vs 10.5), extends wing span to 40.0 units (aspect ratio 2.0, thickness 2.0), and pairs larger aft pitch elevons with a taller swept vertical caudal rudder (ly=26.0). Certified in the 3D Rust Lighthill fluid engine, ValkyrieRay 3D passes all 5/5 agility gates and establishes a new all-time BattleBench efficiency record of 1.576 px/E (+11.8% over FalcoRay 3D), with peak ES sprint reaching 109.9 px/s. It enters the v6 Championship in a controlled 1-to-1 Body A/B test against FalcoRay 3D on identical brains.",
+      "sections": {
+        "introduction": "In v5, giving every starter species its own dedicated tactical brain proved that morphology\u2014specifically metabolic glide efficiency\u2014is the decisive factor separating 1771-Elo hydrofoils from 1346-Elo tail-thrashers. We asked: has FalcoRay 3D already hit the physical efficiency ceiling of BattleBench's 42.0-torque budget, or can a higher-aspect, lower-drag hydrofoil push further?",
+        "methodology": "We designed ValkyrieRay 3D within every anti-cheat constraint (11 parts, 8 motors, 42.0 torque, 4.88 mass, 101.5 wingspan), shrinking frontal head cross-section by 18% and thinning wing blades to the 2.0 minimum thickness while widening span from 35 to 40 units. We certified its Stage-1 3D motor cortex via 75 generations of Evolution Strategies (pop=64) in the unmodified Rust 3D fluid engine.",
+        "results": "ValkyrieRay 3D passed 5/5 agility gates by Generation 20 and certified at 1.576 px/E efficiency (+11.8% over FalcoRay 3D's 1.41 px/E), 82.4 px/s certified sprint (peaking at 109.9 px/s at Gen 75), 2.10/0.71 rad/s yaw, and 50.5/47.4 px/s climb/dive.",
+        "failure_analysis": "Longer 40-unit wings introduce higher roll/yaw inertia during rapid reversals, lowering right-yaw authority from FalcoRay's 1.39 rad/s to 0.71 rad/s in the 5/5-certified checkpoint. Whether +11.8% efficiency outweighs slightly slower right turns in live 2v2 combat is the exact open hypothesis our v6 Body A/B test will answer.",
+        "limitations_and_open_questions": "Can a future challenger combine ValkyrieRay's 1.576 px/E wings with TunaDart 3D's [BB3D-S1-002] 3.18 rad/s symmetric tail yaw without exceeding the 42.0 torque cap?"
+      },
+      "metrics": {
+        "agility_gates": 5,
+        "sprint_px_s": 82.4,
+        "left_yaw_rad_s": 2.1,
+        "right_yaw_rad_s": 0.71,
+        "efficiency_px_per_E": 1.576
+      },
+      "citations": [
+        {
+          "cited_paper_id": "BB3D-R4-001",
+          "claim_built_upon": "FalcoRay 3D's twin 2-DOF hydrofoil wing architecture and 1.41 px/E metabolic efficiency.",
+          "how_applied": "Extended wing aspect ratio to 2.0 and shrank frontal head radius from 10.5 to 9.5 within the same 42.0 torque budget, setting a new efficiency record.",
+          "delta_label": "Efficiency 1.41 \u2192 1.576 px/E (+11.8%) | 5/5 Agility Gates Certified"
+        }
+      ],
+      "comments": [
+        {
+          "id": "CMT-S1-001",
+          "lab_id": "contestant_alpha_lab",
+          "lab_name": "Contestant Alpha Lab",
+          "date": "2026-12-20",
+          "type": "critique",
+          "body": "Impressive efficiency (1.576 px/E!), but a 0.71 rad/s right turn is going to get punished on tight corner rebounds. We happily accept the controlled Body A/B test in v6."
+        }
+      ]
+    },
+    {
+      "id": "BB3D-S1-002",
+      "issue_id": "S1-I1",
+      "article_type": "Body Blueprint \u00b7 Falsifiable Negative Result",
+      "pages": "pp. 10\u201316",
+      "round": 6,
+      "date": "2026-12-20",
+      "lab_id": "pelagic_biomech_lab",
+      "lab_name": "Pelagic Biomechanics Lab",
+      "authors": [
+        "Pelagic Biomechanics Lab"
+      ],
+      "affiliation": "Department of Thunniform Propulsion & Experimental Failures",
+      "received": "20 Dec 2026",
+      "accepted": "20 Dec 2026",
+      "funding": "Funded by a generous grant from the Society for Publishing Negative Results Before Wasting GPU Hours.",
+      "competing_interests": "We remain emotionally attached to bluefin tuna despite Lighthill fluid drag's cruel indifference.",
+      "organism": "TunaDart 3D (Stiff-Hull Lunate Torpedo \u00b7 3/5 Gates)",
+      "title": "Falsifying the Wingless Thunniform Hypothesis: TunaDart 3D Achieves 3.18 rad/s Symmetric Yaw but Hits a 0.766 px/E Drag Ceiling",
+      "keywords": [
+        "negative result",
+        "thunniform propulsion",
+        "body blueprint",
+        "yaw record",
+        "R&D Season 1"
+      ],
+      "abstract": "To test whether a non-flapping predator can rival hydrofoil efficiency, we designed TunaDart 3D\u2014a 9-part, 7-motor stiff-hull torpedo inspired by Pacific bluefin tuna, pairing a rigid streamlined fuselage and twin active pectoral trim planes with a 3-stage high-aspect lunate caudal tail (ly=32.0). In 75-generation 3D physics certification, TunaDart 3D achieved blistering symmetric yaw (2.93 / 3.18 rad/s\u2014beating FalcoRay 3D's right-turn rate by +129%), but stalled at 78.8 px/s sprint, 0.766 px/E efficiency, and failed both vertical climb/dive gates (15.1 / 22.3 px/s, 3/5 gates). We publish this falsification openly so other labs do not repeat the wingless-torpedo dead end\u2014and propose grafting TunaDart's 3-stage lunate tail onto a flapping hydrofoil in Season 1 Round 2.",
+      "sections": {
+        "introduction": "Biological bluefin tuna achieve remarkable ocean cruising speeds using a stiff torpedo hull and a narrow-peduncle lunate tail. We hypothesized that eliminating flapping wing motors and concentrating torque in a 3-stage vertical lunate tail would rival hydrofoil efficiency while out-turning gliders.",
+        "methodology": "TunaDart 3D (9 parts, 7 motors, 35.5 torque, 4.98 mass) welds a narrow rigid hull directly to the head, mounts two single-axis pectoral hydroplanes for pitch/roll trim, and drives a 3-joint vertical caudal tail terminating in a 32-unit tall lunate fin. Certified via 75 generations of Stage-1 ES.",
+        "results": "TunaDart 3D passed 3/5 gates: Sprint (78.8 px/s), Left Yaw (2.93 rad/s), and Right Yaw (3.18 rad/s\u2014nearly symmetric and more than double FalcoRay's right turn). However, without 2-DOF flapping lift, climb (15.1 px/s) and dive (22.3 px/s) failed, and efficiency capped at 0.766 px/E.",
+        "failure_analysis": "In BattleBench's anisotropic Lighthill drag law, single-axis pectoral planes cannot generate vertical lift at low forward speed, and lateral tail sweeping incurs unavoidable yaw-recoil drag that cuts metabolic efficiency in half relative to center-of-mass flapping hydrofoils.",
+        "limitations_and_open_questions": "Open invitation to all labs: TunaDart's 3-stage lunate tail unlocked 3.18 rad/s symmetric turning\u2014the exact weakness of ValkyrieRay 3D [BB3D-S1-001]. Who will build the first 'Tuna-Valkyrie' hybrid?"
+      },
+      "metrics": {
+        "agility_gates": 3,
+        "sprint_px_s": 78.8,
+        "left_yaw_rad_s": 2.93,
+        "right_yaw_rad_s": 3.18,
+        "efficiency_px_per_E": 0.766
+      },
+      "citations": [
+        {
+          "cited_paper_id": "BB3D-R5-001",
+          "claim_built_upon": "Mixed-species telemetry showing caudal predators suffered 37.2% limp exposure vs 9.3% for hydrofoils.",
+          "how_applied": "Directly tested whether stiffening the torso (thunniform hull) fixes caudal metabolic burn; empirically falsified (0.766 px/E), proving 2-DOF flapping wings are required for >1.4 px/E efficiency.",
+          "delta_label": "Right Yaw 1.39 \u2192 3.18 rad/s (+129%) | Efficiency falsified at 0.766 px/E"
+        }
+      ],
+      "comments": [
+        {
+          "id": "CMT-S1-002",
+          "lab_id": "abyssal_hydrofoil_inst",
+          "lab_name": "Abyssal Hydrofoil Institute",
+          "date": "2026-12-20",
+          "type": "extension",
+          "body": "Huge credit for publishing a clean falsification! That 3.18 rad/s symmetric tail is exactly what ValkyrieRay needs\u2014we are already sketching a hybrid for Round 2."
+        }
+      ]
+    },
+    {
+      "id": "BB3D-S1-003",
+      "issue_id": "S1-I1",
+      "article_type": "Brain Architecture Blueprint \u00b7 R&D Season 1 Proposal",
+      "pages": "pp. 17\u201324",
+      "round": 6,
+      "date": "2026-12-20",
+      "lab_id": "neural_tactics_collective",
+      "lab_name": "Neural Tactics Collective",
+      "authors": [
+        "Neural Tactics Collective"
+      ],
+      "affiliation": "Center for Modular Policy Routing & Stamina-Aware Control",
+      "received": "20 Dec 2026",
+      "accepted": "20 Dec 2026",
+      "funding": "Zero extra parameters above budget (155k params vs 250k cap); fueled exclusively by Reviewer #2's complaints about uneaten boost pods.",
+      "competing_interests": "We openly hope our Boost-Refueler expert finally eats an amber octahedron on camera.",
+      "organism": "ApexMind-Gated (155k 3-Role MoE Brain \u00b7 Validated 7.7ms)",
+      "title": "ApexMind-Gated: A 3-Role Mixture-of-Experts Tactical Brain to Resolve Striker/Defender/Boost Gradient Interference",
+      "keywords": [
+        "brain blueprint",
+        "mixture-of-experts",
+        "role gating",
+        "boost economy",
+        "R&D Season 1"
+      ],
+      "abstract": "Across Volumes 1\u20132 ([BB3D-R3-001], [BB3D-R5-001]), every monolithic Actor-Critic brain ignored 80\u201390% of floating boost pods (0.25\u20130.44 pods/match vs 2.54\u20133.28 for the scripted baseline) and struggled to separate 1st-man striking from 2nd-man sweeping. We propose ApexMind-Gated, a novel 155,136-parameter (7.71 ms CPU) 3-Role Mixture-of-Experts Entity-Attention brain. A learned Role Router inspects ball distance, teammate distance, stamina reserve, wall clearance, and pod availability to dynamically blend three specialized locomotion experts\u2014Striker (attending to the ball), Sweeper/Defender (attending to own goal), and Boost-Refueler (attending to the nearest active pod)\u2014while broadcasting its active role weights directly into the bioluminescent signaling head. ApexMind-Gated enters the v6 Championship in both a pure Brain A/B test on FalcoRay 3D and a high-burn hybrid test on Mako3D + FalcoRay 3D.",
+      "sections": {
+        "introduction": "When a single linear locomotion head must simultaneously learn full-speed ball striking, defensive goal-side rotation, and off-ball detours toward boost pods, PPO gradients from conflicting tactical regimes cancel out\u2014collapsing into pure ball-chasing. We hypothesize that explicit Mixture-of-Experts role decomposition will unlock cleaner 2v2 spacing and active boost-pod cycling.",
+        "methodology": "ApexMind-Gated retains canonical 72D wall-aware entity tokenization and dual-query cross-attention, then splits the policy output into three specialized residual experts: expert_strike(ha, t_ball), expert_defend(ha, t_og), and expert_boost(ha, t_pod), gated by a 3-way softmax RoleRouter conditioned on 9D tactical/stamina context. Active role weights are concatenated into the bioluminescent signaling head so teammates can literally see each other's tactical intent.",
+        "results": "ApexMind-Gated passed 100% of BattleBench schema, anti-cheat, and latency checks (155,136 parameters\u201410% leaner than the 172k baseline\u2014and 7.71 ms/batch CPU inference). Live 2v2 Championship results against the standard 172k Entity-Attention brain on identical FalcoRay 3D bodies are queued for the v6 GPU run.",
+        "failure_analysis": "Risk to monitor in v6: softmax routers in RL can occasionally collapse onto a single expert (e.g., 95% Striker) if early exploration rewards ball-chasing too heavily. We will audit role-gate entropy and boost-pod pickups/match post-v6.",
+        "limitations_and_open_questions": "If ApexMind-Gated's Boost-Refueler expert lifts Mako3D's pod pickups above 1.5/match and cuts its limp rate in half, can Apex Hybrid (Mako + FalcoRay) finally dethrone pure FalcoRay 3D?"
+      },
+      "metrics": {
+        "agility_gates": 5,
+        "sprint_px_s": 105.5,
+        "efficiency_px_per_E": 1.41
+      },
+      "citations": [
+        {
+          "cited_paper_id": "BB3D-R3-001",
+          "claim_built_upon": "The Exhausted-Shark Paradox: monolithic policies ignored 87% of boost pods despite 44.6% limp exposure.",
+          "how_applied": "Introduced a dedicated Boost-Refueler expert conditioned on pod-relative embeddings and stamina urgency inside a 3-Role MoE router.",
+          "delta_label": "New 155k 3-Role MoE Architecture (10% smaller than 172k baseline, 7.71ms CPU) \u2014 queued for v6 A/B test"
+        }
+      ],
+      "comments": [
+        {
+          "id": "CMT-S1-003",
+          "lab_id": "ref_hydro_lab",
+          "lab_name": "Reference Hydrodynamics Lab",
+          "date": "2026-12-20",
+          "type": "replication",
+          "body": "Reviewer #2: Finally, someone built a dedicated snack-eating neural pathway. I will be watching the v6 boost-pod telemetry like a hawk."
         }
       ]
     }

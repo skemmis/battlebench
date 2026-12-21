@@ -1,0 +1,119 @@
+{
+  "id": "valkyrieray_3d",
+  "name": "ValkyrieRay 3D",
+  "subtitle": "High-aspect swept twin hydrofoil wings + low-drag nose + twin pitch elevons + high-torque swept rudder",
+  "accent": "#10b981",
+  "design_rationale": "Submitted by Abyssal Hydrofoil Institute (R&D Season 1). Builds upon FalcoRay 3D's twin 2-DOF hydrofoil breakthrough by shrinking head frontal drag (r=9.5 vs 10.5), pushing wing aspect ratio to 2.0 (lz=40, lx=20, ly=2.0) for higher lift-to-drag glide efficiency, and concentrating tail torque into a wide-chord 2-stage swept vertical caudal rudder for explosive sprint and razor-sharp yaw turns.",
+  "parts": [
+    {
+      "shape": 0, "parent_idx": -1, "jtype": 0,
+      "r": 9.5, "lx": 19.0, "ly": 19.0, "lz": 19.0,
+      "ax": 0.0, "ay": 0.0, "az": 0.0,
+      "bx": 0.0, "by": 0.0, "bz": 0.0,
+      "ux": 0.0, "uy": 1.0, "uz": 0.0,
+      "ref_deg": 0.0, "min_deg": 0.0, "max_deg": 0.0,
+      "torque": 0.0, "speed": 0.0, "density": 1.45, "bounce": 1.15,
+      "color": "#34d399", "role": "head"
+    },
+    {
+      "shape": 1, "parent_idx": 0, "jtype": 1,
+      "r": 0.0, "lx": 20.0, "ly": 6.5, "lz": 9.5,
+      "ax": -9.0, "ay": 0.0, "az": 0.0,
+      "bx": 10.0, "by": 0.0, "bz": 0.0,
+      "ux": 0.0, "uy": 1.0, "uz": 0.0,
+      "ref_deg": 0.0, "min_deg": 0.0, "max_deg": 0.0,
+      "torque": 0.0, "speed": 0.0, "density": 0.60, "bounce": 1.12,
+      "color": "#059669", "role": "thorax"
+    },
+    {
+      "shape": 1, "parent_idx": 1, "jtype": 2,
+      "r": 0.0, "lx": 8.0, "ly": 2.8, "lz": 6.0,
+      "ax": 3.0, "ay": 0.0, "az": -4.75,
+      "bx": 0.0, "by": 0.0, "bz": 3.0,
+      "ux": 1.0, "uy": 0.0, "uz": 0.0,
+      "ref_deg": 0.0, "min_deg": -58.0, "max_deg": 58.0,
+      "torque": 5.5, "speed": 8.0, "density": 0.55, "bounce": 1.05,
+      "color": "#10b981", "role": "wing_shoulder_L"
+    },
+    {
+      "shape": 1, "parent_idx": 2, "jtype": 2,
+      "r": 0.0, "lx": 20.0, "ly": 2.0, "lz": 40.0,
+      "ax": 0.0, "ay": 0.0, "az": -3.0,
+      "bx": 0.0, "by": 0.0, "bz": 20.0,
+      "ux": 0.0, "uy": 0.0, "uz": 1.0,
+      "ref_deg": 0.0, "min_deg": -62.0, "max_deg": 62.0,
+      "torque": 5.2, "speed": 8.0, "density": 0.52, "bounce": 1.15,
+      "color": "#6ee7b7", "role": "wing_blade_L"
+    },
+    {
+      "shape": 1, "parent_idx": 1, "jtype": 2,
+      "r": 0.0, "lx": 8.0, "ly": 2.8, "lz": 6.0,
+      "ax": 3.0, "ay": 0.0, "az": 4.75,
+      "bx": 0.0, "by": 0.0, "bz": -3.0,
+      "ux": 1.0, "uy": 0.0, "uz": 0.0,
+      "ref_deg": 0.0, "min_deg": -58.0, "max_deg": 58.0,
+      "torque": 5.5, "speed": 8.0, "density": 0.55, "bounce": 1.05,
+      "color": "#10b981", "role": "wing_shoulder_R"
+    },
+    {
+      "shape": 1, "parent_idx": 4, "jtype": 2,
+      "r": 0.0, "lx": 20.0, "ly": 2.0, "lz": 40.0,
+      "ax": 0.0, "ay": 0.0, "az": 3.0,
+      "bx": 0.0, "by": 0.0, "bz": -20.0,
+      "ux": 0.0, "uy": 0.0, "uz": 1.0,
+      "ref_deg": 0.0, "min_deg": -62.0, "max_deg": 62.0,
+      "torque": 5.2, "speed": 8.0, "density": 0.52, "bounce": 1.15,
+      "color": "#6ee7b7", "role": "wing_blade_R"
+    },
+    {
+      "shape": 1, "parent_idx": 1, "jtype": 1,
+      "r": 0.0, "lx": 16.0, "ly": 5.2, "lz": 7.0,
+      "ax": -10.0, "ay": 0.0, "az": 0.0,
+      "bx": 8.0, "by": 0.0, "bz": 0.0,
+      "ux": 0.0, "uy": 1.0, "uz": 0.0,
+      "ref_deg": 0.0, "min_deg": 0.0, "max_deg": 0.0,
+      "torque": 0.0, "speed": 0.0, "density": 0.52, "bounce": 1.00,
+      "color": "#047857", "role": "pelvis"
+    },
+    {
+      "shape": 1, "parent_idx": 6, "jtype": 2,
+      "r": 0.0, "lx": 15.0, "ly": 2.0, "lz": 20.0,
+      "ax": -1.0, "ay": 0.0, "az": -3.5,
+      "bx": 0.0, "by": 0.0, "bz": 10.0,
+      "ux": 0.0, "uy": 0.0, "uz": 1.0,
+      "ref_deg": 0.0, "min_deg": -60.0, "max_deg": 60.0,
+      "torque": 4.8, "speed": 8.0, "density": 0.52, "bounce": 1.05,
+      "color": "#14b8a6", "role": "elevon_L"
+    },
+    {
+      "shape": 1, "parent_idx": 6, "jtype": 2,
+      "r": 0.0, "lx": 15.0, "ly": 2.0, "lz": 20.0,
+      "ax": -1.0, "ay": 0.0, "az": 3.5,
+      "bx": 0.0, "by": 0.0, "bz": -10.0,
+      "ux": 0.0, "uy": 0.0, "uz": 1.0,
+      "ref_deg": 0.0, "min_deg": -60.0, "max_deg": 60.0,
+      "torque": 4.8, "speed": 8.0, "density": 0.52, "bounce": 1.05,
+      "color": "#14b8a6", "role": "elevon_R"
+    },
+    {
+      "shape": 1, "parent_idx": 6, "jtype": 2,
+      "r": 0.0, "lx": 15.0, "ly": 15.0, "lz": 2.2,
+      "ax": -8.0, "ay": 0.0, "az": 0.0,
+      "bx": 7.5, "by": 0.0, "bz": 0.0,
+      "ux": 0.0, "uy": 1.0, "uz": 0.0,
+      "ref_deg": 0.0, "min_deg": -60.0, "max_deg": 60.0,
+      "torque": 5.5, "speed": 8.0, "density": 0.52, "bounce": 1.05,
+      "color": "#0d9488", "role": "tail_yaw_1"
+    },
+    {
+      "shape": 1, "parent_idx": 9, "jtype": 2,
+      "r": 0.0, "lx": 24.0, "ly": 26.0, "lz": 2.0,
+      "ax": -7.5, "ay": 0.0, "az": 0.0,
+      "bx": 12.0, "by": 0.0, "bz": 0.0,
+      "ux": 0.0, "uy": 1.0, "uz": 0.0,
+      "ref_deg": 0.0, "min_deg": -62.0, "max_deg": 62.0,
+      "torque": 5.5, "speed": 8.0, "density": 0.52, "bounce": 1.12,
+      "color": "#a7f3d0", "role": "tail_caudal"
+    }
+  ]
+}

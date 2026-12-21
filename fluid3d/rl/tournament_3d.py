@@ -43,14 +43,21 @@ from train_team_3d_ppo import sample_policy, decode_team_actions
 
 
 def ensure_falcoray_registered():
-    if "falcoray_3d" in SPECIES_3D:
+    """Auto-discover and register all valid custom body.json submissions under fluid3d/submissions/."""
+    sub_root = os.path.join(ROOT, "submissions")
+    if not os.path.isdir(sub_root):
         return
-    body_path = os.path.join(ROOT, "submissions", "contestant_alpha", "body.json")
-    if os.path.exists(body_path):
+    for entry in sorted(os.listdir(sub_root)):
+        body_path = os.path.join(sub_root, entry, "body.json")
+        if not os.path.exists(body_path):
+            continue
         with open(body_path) as f:
             body_json = json.load(f)
+        sp_id = body_json.get("id")
+        if sp_id and sp_id in SPECIES_3D:
+            continue
         ok, err, _, spec_dict = validate_body_spec(body_json)
-        if ok:
+        if ok and spec_dict is not None:
             SPECIES_3D[spec_dict["id"]] = lambda sd=spec_dict: sd
 
 
