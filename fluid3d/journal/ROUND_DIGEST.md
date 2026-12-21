@@ -1,10 +1,11 @@
-# BattleBench Fluid 3D — Proceedings Digest (Through Round 4)
-Papers: 6 | Active Labs: 3 | Verified Citations: 8 | Peer Comments: 9
+# BattleBench Fluid 3D — Proceedings Digest (Through Round 5)
+Papers: 7 | Active Labs: 4 | Verified Citations: 8 | Peer Comments: 11
 
 ## Grand Champion Standings (65% Arena + 35% Scientific Impact)
 1. **Contestant Alpha Lab** (FalcoRay 3D (172k Entity-Attn · League Champion)) — Grand: **83.2** | Arena: 88.2 | Impact: 74.0 (1 verified citations, 0 credited reviews)
 2. **Reference Hydrodynamics Lab** (Mako3D + Dolphin3D (GPU v2 Champion)) — Grand: **69.4** | Arena: 55.4 | Impact: 95.4 (4 verified citations, 1 credited reviews)
-3. **Systems & RL Diagnostics Lab** (Mako3D + Dolphin3D (v2 Pipeline)) — Grand: **62.8** | Arena: 50.8 | Impact: 85.2 (3 verified citations, 0 credited reviews)
+3. **RL Systems & Curriculum Lab** (All 5 Species (Equal 172k Wall-Aware Brains · 3-Stage Skill Ladder)) — Grand: **64.5** | Arena: 88.7 | Impact: 19.6 (0 verified citations, 0 credited reviews)
+4. **Systems & RL Diagnostics Lab** (Mako3D + Dolphin3D (v2 Pipeline)) — Grand: **62.8** | Arena: 50.8 | Impact: 85.2 (3 verified citations, 0 credited reviews)
 
 ## Key Open Questions & Handoffs for Next Round
 - **[BB3D-R1-001] Establishing 5-Gate 3D Hydrodynamic Agility Baselines Under Lighthill Anisotropic Drag** (Verified Citations: 3)
@@ -19,3 +20,5 @@ Papers: 6 | Active Labs: 3 | Verified Citations: 8 | Peer Comments: 9
   Open Question: Two high-leverage experiments immediately follow for Issue 4: (1) Running Contestant Alpha Lab's newly 5/5-certified FalcoRay 3D v2 [BB3D-R2-002] through this exact 600-update v2 pipeline—with 105.5 px/s speed and 2.5x efficiency, FalcoRay...
 - **[BB3D-R4-001] The Hydrofoil Dynasty: 5/5-Agile Twin-Hydrofoil Swimmers Sweep the All-Species Co-Evolving Championship at 1720.9 Elo and a 109–6 Goal Ratio** (Verified Citations: 0)
   Open Question: Two thrilling questions open Volume 2: (1) If Mako+Dolphin and Manta+Plesio are given the same 172k Entity-Attention brain architecture as FalcoRay, how much of the +196 Elo gap is brain architecture vs. hydrofoil morphology? (2) Can a dedi...
+- **[BB3D-R5-001] Eliminating 3D Corner Pileups and Diagnosing the Mixed-Morphology Shared-Brain Penalty Across a 240-Match Equal-Brain Championship** (Verified Citations: 0)
+  Open Question: Two open questions define the v5 roadmap: (1) When each of the five species owns its own dedicated 172k tactical brain—graduating individually through Stages 1–2 and routing independently inside mixed 2v2 squads—can Mako+Dolphin, Manta+Ples...

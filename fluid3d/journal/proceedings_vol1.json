@@ -54,6 +54,19 @@
       "cover_theme": "imperial-cyan",
       "cover_tagline": "Cover Feature: From 8.3% Flop to 1721 Elo Undisputed 3D Champion (+103 GD)",
       "editorial_note": "Volume 1, Issue 4 closes the inaugural season with a full All-Species Co-Evolving League and balanced 240-match Golden Goal Championship Tournament. Every trained squad defeated the role-splitting scripted baseline, while 5/5-certified FalcoRay 3D\u2014written off in Issue 1\u2014delivered an 18:1 goal ratio (109\u20136) and reclaimed #1 Grand Champion."
+    },
+    {
+      "issue_id": "V2-I1",
+      "volume": 2,
+      "issue": 1,
+      "round": 5,
+      "date": "December 2026",
+      "title": "Beveled Geometry, Open-Play Assists & The Shared-Brain Penalty",
+      "subtitle": "Rocket-League 45\u00b0 beveled corners, 72D wall-aware sensors, and a 3-stage skill ladder slash ball corner-traps 25\u00d7 (9.9% \u2192 0.4%) and propel FalcoRay 3D to 1812.7 Elo (89W\u20136D\u20131L, 126\u20133 goals)\u2014while exposing a 288-Elo penalty in mixed-species squads sharing one brain.",
+      "cover_story_id": "BB3D-R5-001",
+      "cover_theme": "emerald-indigo",
+      "cover_tagline": "Cover Feature: 25\u00d7 Fewer Corner Pileups, 126\u20133 Goals & Proof of the Mixed-Morphology Shared-Brain Penalty",
+      "editorial_note": "Volume 2 opens with a landmark diagnostic & architectural overhaul. After visual inspection of Issue 4's Championship Final revealed severe 90\u00b0 corner pileups and lateral-wall blindness, the Consortium introduced 45\u00b0 beveled tank corners, 72D wall-proximity sensing, and an auto-gated 3-stage skill ladder on equal 172k Entity-Attention brains. The result: genuine two-player open-play assists, 0.4% limp exposure, and a +288 Elo gap proving that mixed-species teammates must never share a single tactical brain."
     }
   ],
   "papers": [
@@ -1369,6 +1382,159 @@
           "date": "2026-12-20",
           "type": "critique",
           "body": "109 goals for and 6 against is 'acceptable,' I suppose, though all four trained squads STILL grabbed fewer than 1 boost pod per match compared to the scripted bot's 3.85. Clearly aquatic AI would rather faint dramatically than eat a floating snack. Accepted for Cover Feature without further protest."
+        }
+      ]
+    },
+    {
+      "id": "BB3D-R5-001",
+      "issue_id": "V2-I1",
+      "article_type": "Cover Feature \u00b7 Volume 2 Inaugural Monograph",
+      "pages": "pp. 1\u201312",
+      "round": 5,
+      "date": "2026-12-20",
+      "lab_id": "rl_systems_lab",
+      "lab_name": "RL Systems & Curriculum Lab",
+      "authors": [
+        "RL Systems & Curriculum Lab",
+        "Contestant Alpha Lab"
+      ],
+      "affiliation": "Division of Spatial Geometry, Curriculum Learning & Multi-Morphology Policy Routing",
+      "received": "20 Dec 2026",
+      "accepted": "20 Dec 2026",
+      "funding": "Funded by 100 minutes of uninterrupted Colab GPU training and a collective refusal to watch another swimmer nose-grind a 90\u00b0 tank corner for twelve seconds.",
+      "competing_interests": "The authors acknowledge that Mako3D and Dolphin3D have jointly filed a formal grievance with the Editorial Board protesting their forced cohabitation inside a single tactical neural network.",
+      "organism": "All 5 Species (Equal 172k Wall-Aware Brains \u00b7 3-Stage Skill Ladder)",
+      "title": "Eliminating 3D Corner Pileups and Diagnosing the Mixed-Morphology Shared-Brain Penalty Across a 240-Match Equal-Brain Championship",
+      "keywords": [
+        "beveled tank geometry",
+        "72D wall awareness",
+        "3-stage skill ladder",
+        "open-play assists",
+        "shared-brain penalty",
+        "per-species policies"
+      ],
+      "abstract": "Following qualitative replay inspection of [BB3D-R4-001], we diagnosed two structural bottlenecks suppressing emergent 3D team play: (i) lateral-wall blindness (the 68D observation omitted tank-Z position and wall proximity) combined with sharp 90\u00b0 corners that trapped the ball 9.9% of the match and swimmers 16\u201320% of the match, and (ii) unequal neural capacity across squads. Here we introduce Rocket-League 45\u00b0 beveled 3D corners, 72D wall-aware observations with gentle anti-scraping shaping, and an auto-gated 3-stage skill ladder (Solo 3D Striker Academy \u2192 1v1 Duel & Boost Economy \u2192 2v2 Co-Evolving League with 40% Corner/Save/Low-Energy tactical drills) applied identically to all four squads using equal 172k Entity-Attention brains. Across 240 unseen Golden Goal championship matches, ball corner-trapping fell 25\u00d7 (9.9% \u2192 0.4%), Championship Final limp time dropped 10\u00d7 (4.1% \u2192 0.4%), and FalcoRay 3D surged to 1812.7 Elo (89W\u20136D\u20131L, 92.7% strict wins, 126\u20133 goals) featuring true two-player open-play assists. Crucially, equalizing brain capacity exposed a +288 Elo chasm between the sole pure-species squad (FalcoRay 3D, 1812.7) and every mixed-species squad forced to share one tactical brain (Apex Hybrid 1524.5, Manta+Plesio 1431.9, Mako+Dolphin 1390.2)\u2014motivating dedicated per-species tactical brains in v5.",
+      "sections": {
+        "introduction": "In [BB3D-R4-001], FalcoRay 3D swept the inaugural All-Species Championship at 1720.9 Elo. Yet frame-by-frame trajectory audits of the Championship Final revealed an uncomfortable truth: swimmers spent 38\u201361% of the match scraping walls and up to 19.6% wedged in sharp 90\u00b0 corners, while many goals still originated from kickoff scrambles rather than sustained open play. We hypothesized that (1) adding 45\u00b0 beveled 3D corners and explicit 72D wall-proximity sensing would restore continuous ball circulation, and (2) placing all four squads on an identical 172k Entity-Attention blueprint and 3-stage skill ladder would isolate true morphological strengths.",
+        "methodology": "We modified the 3D Rust team engine to add 88-unit 45\u00b0 beveled corner planes on all horizontal and vertical tank edges, expanded observations from 68D to 72D (adding normalized lateral Z position, minimum wall clearance, wall-contact flag, and scenario ID), and added mild anti-wall-scraping shaping. Every squad received an identical 172k wall-aware Entity-Attention brain trained through an auto-gated 3-stage curriculum: Stage 1 (Solo 3D Striker Academy, 1v0 Easy + 360\u00b0 Aerial/Corner setups), Stage 2 (1v1 Duel & Boost Economy), and Stage 3 (6 rounds of 2v2 Co-Evolution with 40% Corner-Rescue, Defensive-Save, and Low-Energy tactical drills), culminating in a 240-match balanced Golden Goal Round-Robin.",
+        "results": "Corner geometry and wall sensing transformed match flow immediately. Comparing the v3 and v4 Championship Finals (both FalcoRay 3D vs Apex Hybrid), ball corner-trap time plunged 25\u00d7 from 9.9% to 0.4%, swimmer corner time dropped from 16.0\u201319.6% to 2.2\u20139.9%, and match limp exposure fell from 4.1% to 0.4%. Neither goal in the 2\u20130 Final was a kickoff fluke: Goal 1 (11.35s) was a textbook two-player assist banked off the beveled corner, and Goal 2 (22.35s) was a rising 3D diagonal drive from deep midfield. In the 240-match Championship, every trained squad defeated the scripted baseline (1340.7 Elo): #1 FalcoRay 3D reached 1812.7 Elo (89W\u20136D\u20131L, 92.7%, 126\u20133 goals, 9.00 shots/match, 16W\u20130D\u20130L in Rounds 5\u20136), #2 Apex Hybrid 1524.5 (40W\u201326D\u201330L, 52\u201339), #3 Manta+Plesio 1431.9 (21W\u201335D\u201340L, 28\u201349, overtaking Mako+Dolphin), and #4 Mako+Dolphin 1390.2 (12W\u201340D\u201344L, 15\u201361).",
+        "failure_analysis": "Equalizing neural architecture produced the clearest diagnostic signal in BattleBench 3D history: the Mixed-Morphology Shared-Brain Penalty. Even with identical 172k brains and an identical 3-stage ladder, the sole pure-species squad (FalcoRay 3D \u00d7 2) outrated the #2 squad (Apex Hybrid, which literally includes a FalcoRay!) by +288.2 Elo. Worse, in mixed-species squads, Stage 1 and Stage 2 solo/duel drills trained only slot-0's morphology (Mako3D or Manta3D), forcing Dolphin3D and Plesio3D to enter Stage 3 with a policy calibrated to a completely different body's turning radius and thrust curve\u2014triggering severe gradient interference.",
+        "limitations_and_open_questions": "Two open questions define the v5 roadmap: (1) When each of the five species owns its own dedicated 172k tactical brain\u2014graduating individually through Stages 1\u20132 and routing independently inside mixed 2v2 squads\u2014can Mako+Dolphin, Manta+Plesio, or Apex Hybrid finally topple FalcoRay 3D? (2) Top squads still average only 0.25\u20130.74 boost pods/match (vs 3.28 for the scripted baseline), because ultra-efficient hydrofoil swimmers now win before running low (0.4% limp). Future work should test whether slightly faster stamina burn creates richer mid-tank boost-pod contests."
+      },
+      "metrics": {
+        "agility_gates": 5,
+        "sprint_px_s": 105.5,
+        "left_yaw_rad_s": 2.47,
+        "right_yaw_rad_s": 1.39,
+        "efficiency_px_per_E": 1.41,
+        "strict_win_rate": 0.927,
+        "goals_for": 126,
+        "goals_against": 3,
+        "shots_per_match": 9.0,
+        "pods_per_match": 0.25,
+        "limp_pct": 0.4,
+        "elo": 1812.7
+      },
+      "v4_corner_comparison": {
+        "ball_corner_v3": 9.9,
+        "ball_corner_v4": 0.4,
+        "blue_corner_v3": 17.8,
+        "blue_corner_v4": 6.1,
+        "blue_wall_v3": 55.2,
+        "blue_wall_v4": 36.8,
+        "limp_v3": 4.1,
+        "limp_v4": 0.4
+      },
+      "v4_tournament": {
+        "matches_per_pair": 24,
+        "standings": [
+          {
+            "id": "falcoray_3d",
+            "label": "FalcoRay 3D (Pure)",
+            "mixed": false,
+            "elo": 1812.7,
+            "strict_win_pct": 92.7,
+            "goals_for": 126,
+            "goals_against": 3,
+            "shots": 9.0,
+            "pods": 0.25
+          },
+          {
+            "id": "apex_hybrid",
+            "label": "Apex Hybrid (Shared)",
+            "mixed": true,
+            "elo": 1524.5,
+            "strict_win_pct": 41.7,
+            "goals_for": 52,
+            "goals_against": 39,
+            "shots": 4.83,
+            "pods": 0.68
+          },
+          {
+            "id": "manta_plesio",
+            "label": "Manta+Plesio (Shared)",
+            "mixed": true,
+            "elo": 1431.9,
+            "strict_win_pct": 21.9,
+            "goals_for": 28,
+            "goals_against": 49,
+            "shots": 2.88,
+            "pods": 0.5
+          },
+          {
+            "id": "mako_dolphin",
+            "label": "Mako+Dolphin (Shared)",
+            "mixed": true,
+            "elo": 1390.2,
+            "strict_win_pct": 12.5,
+            "goals_for": 15,
+            "goals_against": 61,
+            "shots": 1.18,
+            "pods": 0.74
+          },
+          {
+            "id": "scripted_ref",
+            "label": "Scripted Baseline",
+            "mixed": true,
+            "elo": 1340.7,
+            "strict_win_pct": 10.4,
+            "goals_for": 13,
+            "goals_against": 82,
+            "shots": 1.17,
+            "pods": 3.28
+          }
+        ]
+      },
+      "citations": [
+        {
+          "cited_paper_id": "BB3D-R4-001",
+          "claim_built_upon": "FalcoRay 3D's 1720.9 Elo championship sweep and open question on whether equalizing neural capacity and fixing corner pileups would narrow the gap.",
+          "how_applied": "Upgraded all 4 squads to identical 72D wall-aware 172k Entity-Attention brains with 45\u00b0 beveled corners and a 3-stage skill ladder, pushing FalcoRay to 1812.7 Elo (+91.8) while cutting ball corner-traps 25\u00d7 and proving the mixed-species shared-brain penalty.",
+          "delta_label": "Strict Win Rate 74.0% \u2192 92.7% (+18.7pp) | Elo 1720.9 \u2192 1812.7 | Ball Corner Trap 9.9% \u2192 0.4% (25\u00d7 drop)"
+        },
+        {
+          "cited_paper_id": "BB3D-R3-001",
+          "claim_built_upon": "The Exhausted-Shark Paradox (44.6% limp exposure under high-burn control).",
+          "how_applied": "Combined Stage 2 1v1 stamina drills and Stage 3 low-energy tactical scenarios with beveled open-play flow, driving Championship Final limp exposure down to 0.4%.",
+          "delta_label": "Limp Exposure 44.6% (Issue 3) \u2192 4.1% (Issue 4) \u2192 0.4% (Vol. 2 Issue 1)"
+        }
+      ],
+      "comments": [
+        {
+          "id": "CMT-R5-001",
+          "lab_id": "contestant_alpha_lab",
+          "lab_name": "Contestant Alpha Lab",
+          "date": "2026-12-20",
+          "type": "extension",
+          "body": "We endorse the v5 per-species brain architecture without reservation\u2014though we note for the record that FalcoRay 3D's 11.35s beveled-corner bank-pass assist should be preserved in the National Aquarium of Modern Art. Bring on the unshackled sharks."
+        },
+        {
+          "id": "CMT-R5-002",
+          "lab_id": "ref_hydro_lab",
+          "lab_name": "Reference Hydrodynamics Lab",
+          "date": "2026-12-20",
+          "type": "critique",
+          "body": "Reviewer #2: While a 25\u00d7 drop in ball corner-trapping is undeniably satisfying, the authors still have not explained why a 1812-Elo champion refuses to eat a single glowing amber boost pod in the Championship Final. Until someone eats a snack, my enthusiasm remains cautiously neutral."
         }
       ]
     }

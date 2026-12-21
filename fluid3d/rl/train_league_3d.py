@@ -1,19 +1,20 @@
-"""All-Species 3-Stage Auto-Gated Skill Ladder & Co-Evolving 2v2 3D League (BattleBench Fluid 3D v4).
+"""All-Species Per-Species Dedicated-Brain 3-Stage Skill Ladder & Co-Evolving 2v2 3D League (BattleBench Fluid 3D v5).
 
-Upgrades every squad to the same wall-aware 172k Entity-Attention + Cross-Attention + FiLM brain
-so all 5 marine organisms compete on an equal neural playing field across 4 squads:
-  1. mako_dolphin  — Mako3D + Dolphin3D (Caudal Predators)
-  2. falcoray_3d   — FalcoRay 3D × 2   (Twin-Hydrofoil Gliders)
-  3. manta_plesio  — Manta3D + Plesio3D (High-Speed Endurance Duo)
-  4. apex_hybrid   — Mako3D + FalcoRay  (Predator + Glider Hybrid)
+Eliminates the "Mixed-Morphology Shared-Brain Penalty" discovered in v4:
+  - Every one of the 5 marine organisms (Mako3D, Dolphin3D, FalcoRay 3D, Manta3D, Plesio3D)
+    owns its OWN dedicated 72D wall-aware Entity-Attention + Cross-Attention + FiLM tactical brain,
+    optimizer, and historical snapshot pool.
+  - Even inside mixed-species squads (Mako+Dolphin, Manta+Plesio, Apex Hybrid), each teammate
+    is controlled by its own species-specific tactical brain and learns from its own per-species
+    PPO rollout buffer.
 
-Auto-Gated 3-Stage Skill Ladder (true gradient to climb!):
-  Stage 1 — Solo 3D Striker Academy (1v0 Easy + 360° Aerial/Corner setups):
-            Trains until solo_goal_rate >= 65% (or max budget).
-  Stage 2 — 1v1 Duel & Boost Economy (1v1 vs live defender, varied starting energy):
-            Trains until duel_win_rate >= 55% & pods/match >= 0.8 (or max budget).
-  Stage 3 — Co-Evolving 2v2 All-Species League + Tactical Scenario Injection
-            (60% Standard 2v2 + 15% Corner Rescue + 15% Defensive Save + 10% Low-Energy Scramble).
+Auto-Gated 3-Stage Skill Ladder:
+  Stage 1 — Per-Species Solo 3D Striker Academy (all 5 species individually, 1v0 Easy + 360°/Corner):
+            Each species trains until solo_goal_rate >= 65% (or max budget).
+  Stage 2 — Per-Species 1v1 Duel & Boost Economy (all 5 species individually):
+            Each species trains until duel_win_rate >= 55% & pods/match >= 0.8 (or max budget).
+  Stage 3 — Co-Evolving 2v2 All-Species League + Tactical Scenario Injection (4 squads, 5 brains):
+            60% Standard 2v2 + 15% Corner Rescue + 15% Defensive Save + 10% Low-Energy Scramble.
   Stage 4 — Official Round-Robin Championship Tournament (Golden Goal OT, balanced sides, Elo,
             and Championship Final 3D replay export!).
 """
@@ -58,10 +59,21 @@ from train_team_3d_ppo import (
     sample_policy,
     eval_policy_actions,
     decode_team_actions,
-    evaluate_vs_bot,
 )
-from tournament_3d import ensure_falcoray_registered, run_championship_tournament
+from tournament_3d import (
+    ensure_falcoray_registered,
+    run_championship_tournament,
+    _infer_team_pair,
+)
 
+
+SPECIES_LIST = [
+    {"id": "mako3d",      "label": "Mako3D"},
+    {"id": "dolphin3d",   "label": "Dolphin3D"},
+    {"id": "falcoray_3d", "label": "FalcoRay 3D"},
+    {"id": "manta3d",     "label": "Manta3D"},
+    {"id": "plesio3d",    "label": "Plesio3D"},
+]
 
 SQUAD_SPECS = [
     {"id": "mako_dolphin", "label": "Mako3D + Dolphin3D",       "species": ["mako3d", "dolphin3d"]},
@@ -71,15 +83,15 @@ SQUAD_SPECS = [
 ]
 
 
-def build_shared_attention_brain(device: torch.device):
-    """Give EVERY squad the identical 72D wall-aware Entity-Attention + Cross-Attention + FiLM brain."""
+def build_attention_brain(device: torch.device):
+    """Instantiate one 72D wall-aware Entity-Attention + Cross-Attention + FiLM tactical brain."""
     ensure_falcoray_registered()
     brain_path = os.path.join(ROOT, "submissions", "contestant_alpha", "brain.py")
     ok, err, _, model = load_and_validate_brain(
         brain_path, {"hidden_dim": 128, "d_model": 48, "n_heads": 4}
     )
     if not ok:
-        raise RuntimeError(f"Failed to load shared attention brain: {err}")
+        raise RuntimeError(f"Failed to load attention brain: {err}")
     model = model.to(device)
     cfg = {
         "lr": 2.8e-4, "gamma": 0.992, "gae_lambda": 0.95,
@@ -89,18 +101,91 @@ def build_shared_attention_brain(device: torch.device):
 
 
 @torch.no_grad()
-def eval_stage_drill(
+def evaluate_pair_vs_bot(
+    models_pair: list[nn.Module],
+    roster: list[str],
+    bank: list,
+    device: torch.device,
+    n_matches: int = 16,
+    max_t: float = 40.0,
+    seed_base: int = 88000,
+):
+    """Evaluate a 2-agent squad (with dedicated per-species models) against the scripted 3D bot."""
+    for m in models_pair:
+        m.eval()
+    env = VecTeam3DEnv(roster, n_envs=n_matches, max_t=max_t)
+    obs = env.reset_all(seed_base=seed_base)
+    turn_mem = np.zeros((n_matches, N_AGENTS), dtype=np.float32)
+
+    touches = np.zeros(n_matches, dtype=np.int32)
+    shots = np.zeros(n_matches, dtype=np.int32)
+    tcd = np.zeros(n_matches, dtype=np.int32)
+    scd = np.zeros(n_matches, dtype=np.int32)
+    lights_hist = []
+
+    for _ in range(int((max_t + 26.0) * 20) + 60):
+        cmds, lights = scripted_2v2_3d_cmds(obs, turn_mem)
+        cb, lb = _infer_team_pair(obs[:, 0:2, :], models_pair, device, deterministic=True)
+        cmds[:, 0:2, :] = cb
+        lights[:, 0:2, :] = lb
+        lights_hist.append(lb.copy())
+
+        bd = obs[:, 0:2, 18].min(axis=1) * 500.0
+        tcd = np.maximum(0, tcd - 1)
+        scd = np.maximum(0, scd - 1)
+        hit = (bd < 45.0) & (tcd == 0)
+        touches += hit.astype(np.int32)
+        tcd[hit] = 8
+        shot_spd = ((obs[:, 0:2, 19:22] * 250.0) * obs[:, 0:2, 25:28]).sum(axis=-1).max(axis=1)
+        sh = (bd < 60.0) & (shot_spd > 90.0) & (scd == 0)
+        shots += sh.astype(np.int32)
+        scd[sh] = 15
+
+        env.set_cmds_lights(cmds, lights)
+        mobs = env.motor_obs()
+        macts = np.zeros((n_matches, N_AGENTS, MAX_MOTORS_PER), dtype=np.float32)
+        for ai in range(N_AGENTS):
+            th, lay, nm = bank[ai]
+            macts[:, ai, :nm] = single_motor_forward(mobs[:, ai, :], th, lay)
+        obs, _, done = env.step_all(macts)
+        if (done != 0).all():
+            break
+
+    st = env.match_stats()
+    env.close()
+    wins = int((st[:, 0] > st[:, 1]).sum())
+    draws = int((st[:, 0] == st[:, 1]).sum())
+    losses = int((st[:, 0] < st[:, 1]).sum())
+    l_arr = np.concatenate(lights_hist, axis=0) if lights_hist else np.zeros((1, 2, 2))
+    return {
+        "wins": wins,
+        "draws": draws,
+        "losses": losses,
+        "win_rate": round(wins / max(n_matches, 1), 3),
+        "goals_for": int(st[:, 0].sum()),
+        "goals_against": int(st[:, 1].sum()),
+        "touches": round(float(touches.mean()), 2),
+        "shots": round(float(shots.mean()), 2),
+        "blue_pods": round(float(st[:, 2].mean()), 2),
+        "red_pods": round(float(st[:, 3].mean()), 2),
+        "limp_pct": round(float(st[:, 4].mean()) * 100.0, 1),
+        "light_std": round(float(l_arr.std()), 3),
+    }
+
+
+@torch.no_grad()
+def eval_species_drill(
     model: nn.Module,
-    species_pair: list[str],
+    species_id: str,
     device: torch.device,
     scenario: int,
     n_matches: int = 16,
     max_t: float = 20.0,
     seed_base: int = 77000,
 ):
-    """Evaluate a squad on Stage 1 (1v0 360°/Corner Striker) or Stage 2 (1v1 Duel & Boost) unseen drills."""
+    """Evaluate a single species on Stage 1 (1v0 360°/Corner Striker) or Stage 2 (1v1 Duel & Boost)."""
     model.eval()
-    roster = list(species_pair) + ["mako3d", "dolphin3d"]
+    roster = [species_id, species_id, "mako3d", "dolphin3d"]
     env = VecTeam3DEnv(roster, n_envs=n_matches, max_t=max_t)
     env.set_scenario(scenario)
     bank = load_s1_bank(roster)
@@ -117,7 +202,6 @@ def eval_stage_drill(
             pc, pl = passive_opponent_3d_cmds(obs[:, 2:4, :])
             cmds[:, 2:4, :] = pc
             lights[:, 2:4, :] = pl
-            # Park wing teammate gently in solo drills so striker #0 owns the ball
             cmds[:, 1, :] = [0.1, 0.0, 0.0, 0.25]
         elif scenario == SCENARIO_1V1_DUEL:
             cmds[:, 1, :] = [0.1, 0.0, 0.0, 0.25]
@@ -154,61 +238,22 @@ def eval_stage_drill(
     }
 
 
-def train_ppo_block(
-    squad_id: str,
-    squads: dict,
+def _ppo_update_from_buffer(
+    sp_brain: dict,
+    buf_obs: np.ndarray,
+    buf_raw: np.ndarray,
+    buf_logp: np.ndarray,
+    buf_rew: np.ndarray,
+    buf_val: np.ndarray,
+    buf_done: np.ndarray,
+    last_val: np.ndarray,
     device: torch.device,
-    n_updates: int,
-    stage: str,
-    shaping_w: float,
     progress_frac: float,
-    n_envs: int,
-    rollout_steps: int,
-    max_t: float,
-    rng: np.random.Generator,
-    seed_offset: int,
 ):
-    """Run n_updates of MAPPO for one squad in Stage 1 (1v0), Stage 2 (1v1), or Stage 3 (2v2 League)."""
-    sq = squads[squad_id]
-    model = sq["model"]
-    opt = sq["opt"]
-    cfg = sq["cfg"]
-
-    rival_ids = [sid for sid in squads.keys() if sid != squad_id]
-    rival_id = rival_ids[int(rng.integers(0, len(rival_ids)))] if rival_ids else squad_id
-    rival_sq = squads[rival_id]
-
-    roster = list(sq["spec"]["species"]) + list(rival_sq["spec"]["species"])
-    env = VecTeam3DEnv(roster, n_envs=n_envs, max_t=max_t)
-    bank = load_s1_bank(roster)
-    env.set_shaping_weight(shaping_w)
-
-    # Assign curriculum scenarios across the parallel arenas!
-    if stage == "stage1_solo":
-        scenarios = [SCENARIO_1V0_EASY if i < n_envs // 2 else SCENARIO_1V0_HARD for i in range(n_envs)]
-    elif stage == "stage2_duel":
-        scenarios = [SCENARIO_1V1_DUEL for _ in range(n_envs)]
-    else:
-        # Stage 3: 60% Standard 2v2 + 15% Corner Rescue + 15% Defensive Save + 10% Low-Energy Scramble
-        scenarios = []
-        for i in range(n_envs):
-            f = i / max(n_envs, 1)
-            if f < 0.60:
-                scenarios.append(SCENARIO_2V2_STD)
-            elif f < 0.75:
-                scenarios.append(SCENARIO_2V2_CORNER)
-            elif f < 0.90:
-                scenarios.append(SCENARIO_2V2_SAVE)
-            else:
-                scenarios.append(SCENARIO_2V2_LOW_E)
-
-    env.set_scenarios(scenarios)
-    obs = env.reset_all(seed_base=seed_offset)
-    obs = env.stagger_clocks()
-    turn_mem = np.zeros((n_envs, N_AGENTS), dtype=np.float32)
-
-    snap_model = copy.deepcopy(model).to(device)
-    snap_model.eval()
+    """Run GAE + 4-epoch clipped PPO on one species' dedicated rollout buffer."""
+    model = sp_brain["model"]
+    opt = sp_brain["opt"]
+    cfg = sp_brain["cfg"]
 
     lr0 = float(cfg["lr"])
     gamma = float(cfg["gamma"])
@@ -222,35 +267,100 @@ def train_ppo_block(
         pg["lr"] = cur_lr
     ent_coef = ent_coef0 * (0.25 + 0.75 * (1.0 - progress_frac))
 
+    rollout_steps, n_tr = buf_rew.shape
+    adv = np.zeros_like(buf_rew)
+    last_gae = np.zeros(n_tr, dtype=np.float32)
+    for t in reversed(range(rollout_steps)):
+        nt = 1.0 - buf_done[t]
+        nv = last_val if t == rollout_steps - 1 else buf_val[t + 1]
+        delta = buf_rew[t] + gamma * nv * nt - buf_val[t]
+        last_gae = delta + gamma * lam * nt * last_gae
+        adv[t] = last_gae
+    ret = adv + buf_val
+
+    b_obs = torch.from_numpy(buf_obs.reshape(-1, TEAM_OBS_DIM)).to(device)
+    b_raw = torch.from_numpy(buf_raw.reshape(-1, 6)).to(device)
+    b_logp = torch.from_numpy(buf_logp.reshape(-1)).to(device)
+    b_adv = torch.from_numpy(adv.reshape(-1)).to(device)
+    b_ret = torch.from_numpy(ret.reshape(-1)).to(device)
+    b_adv = (b_adv - b_adv.mean()) / (b_adv.std() + 1e-8)
+
+    model.train()
+    n_s = b_obs.shape[0]
+    mb = max(256, n_s // 4)
+    kl_a, vf_a, n_mb = 0.0, 0.0, 0
+    for _ in range(4):
+        idx = torch.randperm(n_s, device=device)
+        for s0 in range(0, n_s, mb):
+            sl = idx[s0:s0 + mb]
+            v_new, lp_new, ent = eval_policy_actions(model, b_obs[sl], b_raw[sl])
+            lr_t = (lp_new - b_logp[sl]).clamp(-5.0, 5.0)
+            ratio = torch.exp(lr_t)
+            pg = -torch.min(
+                ratio * b_adv[sl],
+                torch.clamp(ratio, 1.0 - clip_eps, 1.0 + clip_eps) * b_adv[sl],
+            ).mean()
+            vf = 0.5 * (v_new - b_ret[sl]).pow(2).mean()
+            loss = pg + vf_coef * vf - ent_coef * ent.mean()
+            opt.zero_grad()
+            loss.backward()
+            nn.utils.clip_grad_norm_(model.parameters(), 0.5)
+            opt.step()
+            with torch.no_grad():
+                kl_a += float(((ratio - 1.0) - lr_t).mean().item())
+                vf_a += float(vf.item())
+                n_mb += 1
+
+    sp_brain["updates_done"] += 1
+    return (
+        round(kl_a / max(n_mb, 1), 4),
+        round(vf_a / max(n_mb, 1), 3),
+        round(float(torch.exp(model.log_std.clamp(-1.8, -0.15)).mean().item()), 3),
+    )
+
+
+def train_species_drill_block(
+    species_id: str,
+    species_brains: dict,
+    device: torch.device,
+    n_updates: int,
+    stage: str,
+    shaping_w: float,
+    progress_frac: float,
+    n_envs: int,
+    rollout_steps: int,
+    max_t: float,
+    seed_offset: int,
+):
+    """Train ONE individual species on Stage 1 (Solo 3D Striker) or Stage 2 (1v1 Duel & Boost)."""
+    sp_brain = species_brains[species_id]
+    model = sp_brain["model"]
+    roster = [species_id, species_id, species_id, species_id]
+    env = VecTeam3DEnv(roster, n_envs=n_envs, max_t=max_t)
+    bank = load_s1_bank(roster)
+    env.set_shaping_weight(shaping_w)
+
+    if stage == "stage1_solo":
+        scenarios = [SCENARIO_1V0_EASY if i < n_envs // 2 else SCENARIO_1V0_HARD for i in range(n_envs)]
+    else:
+        scenarios = [SCENARIO_1V1_DUEL for _ in range(n_envs)]
+    env.set_scenarios(scenarios)
+    obs = env.reset_all(seed_base=seed_offset)
+    obs = env.stagger_clocks()
+    turn_mem = np.zeros((n_envs, N_AGENTS), dtype=np.float32)
+
     reset_counter = seed_offset * 10
     last_kl, last_vf, last_std = 0.0, 0.0, 0.0
 
     for _ in range(n_updates):
         tr_mask = np.zeros((n_envs, N_AGENTS), dtype=bool)
         if stage == "stage1_solo":
-            # Only striker #0 trains on solo 1v0 drills
             tr_mask[:, 0] = True
-            n_sp, n_rival, n_lg = 0, 0, 0
-        elif stage == "stage2_duel":
-            # 50% Self-Play 1v1 (Blue 0 & Red 2 train), 50% vs Scripted 1v1 (Blue 0 trains)
+        else:
             n_sp = n_envs // 2
             tr_mask[:n_sp, 0] = True
             tr_mask[:n_sp, 2] = True
             tr_mask[n_sp:, 0] = True
-            n_rival, n_lg = 0, 0
-        else:
-            n_sp = max(1, int(round(n_envs * 0.25)))
-            n_rival = max(1, int(round(n_envs * 0.35)))
-            n_lg = max(1, int(round(n_envs * 0.20))) if len(sq["pool"]) > 0 else 0
-            if n_sp + n_rival + n_lg > n_envs:
-                n_lg = max(0, n_envs - n_sp - n_rival)
-            tr_mask[:n_sp, :] = True
-            tr_mask[n_sp:, 0:2] = True
-
-        if n_lg > 0 and len(sq["pool"]) > 0:
-            snap_sd = sq["pool"][int(rng.integers(0, len(sq["pool"])))]
-            snap_model.load_state_dict({k: v.to(device) for k, v in snap_sd.items()})
-            snap_model.eval()
 
         n_tr = int(tr_mask.sum())
         buf_obs = np.zeros((rollout_steps, n_tr, TEAM_OBS_DIM), dtype=np.float32)
@@ -261,33 +371,17 @@ def train_ppo_block(
         buf_done = np.zeros((rollout_steps, n_tr), dtype=np.float32)
 
         model.eval()
-        rival_sq["model"].eval()
         with torch.no_grad():
             for t in range(rollout_steps):
                 cmds, lights = scripted_2v2_3d_cmds(obs, turn_mem)
-
                 if stage == "stage1_solo":
                     pc, pl = passive_opponent_3d_cmds(obs[:, 2:4, :])
                     cmds[:, 2:4, :] = pc
                     lights[:, 2:4, :] = pl
                     cmds[:, 1, :] = [0.1, 0.0, 0.0, 0.25]
-                elif stage == "stage2_duel":
+                else:
                     cmds[:, 1, :] = [0.1, 0.0, 0.0, 0.25]
                     cmds[:, 3, :] = [0.1, 0.0, 0.0, 0.25]
-                else:
-                    if n_rival > 0:
-                        rv_obs = obs[n_sp:n_sp + n_rival, 2:4, :].reshape(-1, TEAM_OBS_DIM)
-                        _, r_act, _, _ = sample_policy(rival_sq["model"], torch.from_numpy(rv_obs).to(device), deterministic=False)
-                        rc, rl = decode_team_actions(r_act.cpu().numpy().reshape(n_rival, 2, 6))
-                        cmds[n_sp:n_sp + n_rival, 2:4, :] = rc
-                        lights[n_sp:n_sp + n_rival, 2:4, :] = rl
-                    if n_lg > 0:
-                        s0 = n_sp + n_rival
-                        lg_obs = obs[s0:s0 + n_lg, 2:4, :].reshape(-1, TEAM_OBS_DIM)
-                        _, l_act, _, _ = sample_policy(snap_model, torch.from_numpy(lg_obs).to(device), deterministic=False)
-                        lc, ll = decode_team_actions(l_act.cpu().numpy().reshape(n_lg, 2, 6))
-                        cmds[s0:s0 + n_lg, 2:4, :] = lc
-                        lights[s0:s0 + n_lg, 2:4, :] = ll
 
                 obs_tr = obs[tr_mask]
                 raw_t, act_t, val_t, logp_t = sample_policy(model, torch.from_numpy(obs_tr).to(device), deterministic=False)
@@ -320,56 +414,209 @@ def train_ppo_block(
 
             last_val = sample_policy(model, torch.from_numpy(obs[tr_mask]).to(device), deterministic=True)[2].cpu().numpy()
 
-        adv = np.zeros_like(buf_rew)
-        last_gae = np.zeros(n_tr, dtype=np.float32)
-        for t in reversed(range(rollout_steps)):
-            nt = 1.0 - buf_done[t]
-            nv = last_val if t == rollout_steps - 1 else buf_val[t + 1]
-            delta = buf_rew[t] + gamma * nv * nt - buf_val[t]
-            last_gae = delta + gamma * lam * nt * last_gae
-            adv[t] = last_gae
-        ret = adv + buf_val
-
-        b_obs = torch.from_numpy(buf_obs.reshape(-1, TEAM_OBS_DIM)).to(device)
-        b_raw = torch.from_numpy(buf_raw.reshape(-1, 6)).to(device)
-        b_logp = torch.from_numpy(buf_logp.reshape(-1)).to(device)
-        b_adv = torch.from_numpy(adv.reshape(-1)).to(device)
-        b_ret = torch.from_numpy(ret.reshape(-1)).to(device)
-        b_adv = (b_adv - b_adv.mean()) / (b_adv.std() + 1e-8)
-
-        model.train()
-        n_s = b_obs.shape[0]
-        mb = max(256, n_s // 4)
-        kl_a, vf_a, n_mb = 0.0, 0.0, 0
-        for _ in range(4):
-            idx = torch.randperm(n_s, device=device)
-            for s0 in range(0, n_s, mb):
-                sl = idx[s0:s0 + mb]
-                v_new, lp_new, ent = eval_policy_actions(model, b_obs[sl], b_raw[sl])
-                lr_t = (lp_new - b_logp[sl]).clamp(-5.0, 5.0)
-                ratio = torch.exp(lr_t)
-                pg = -torch.min(ratio * b_adv[sl], torch.clamp(ratio, 1.0 - clip_eps, 1.0 + clip_eps) * b_adv[sl]).mean()
-                vf = 0.5 * (v_new - b_ret[sl]).pow(2).mean()
-                loss = pg + vf_coef * vf - ent_coef * ent.mean()
-                opt.zero_grad()
-                loss.backward()
-                nn.utils.clip_grad_norm_(model.parameters(), 0.5)
-                opt.step()
-                with torch.no_grad():
-                    kl_a += float(((ratio - 1.0) - lr_t).mean().item())
-                    vf_a += float(vf.item())
-                    n_mb += 1
-
-        sq["updates_done"] += 1
-        last_kl = round(kl_a / max(n_mb, 1), 4)
-        last_vf = round(vf_a / max(n_mb, 1), 3)
-        last_std = round(float(torch.exp(model.log_std.clamp(-1.8, -0.15)).mean().item()), 3)
+        last_kl, last_vf, last_std = _ppo_update_from_buffer(
+            sp_brain, buf_obs, buf_raw, buf_logp, buf_rew, buf_val, buf_done, last_val, device, progress_frac
+        )
 
     env.close()
-    if stage == "stage3_league":
-        sq["pool"].append({k: v.detach().cpu().clone() for k, v in model.state_dict().items()})
-        if len(sq["pool"]) > 6:
-            sq["pool"].pop(0)
+    return {"kl": last_kl, "vf": last_vf, "std": last_std}
+
+
+def train_stage3_squad_block(
+    squad_id: str,
+    squads: dict,
+    species_brains: dict,
+    device: torch.device,
+    n_updates: int,
+    shaping_w: float,
+    progress_frac: float,
+    n_envs: int,
+    rollout_steps: int,
+    max_t: float,
+    rng: np.random.Generator,
+    seed_offset: int,
+):
+    """Run n_updates of Per-Species MAPPO for a 2v2 squad (pure OR mixed-species!).
+
+    Each teammate slot routes through its OWN species-specific tactical brain and updates its own
+    dedicated PPO buffer, completely eliminating shared-brain interference in mixed squads.
+    """
+    sq = squads[squad_id]
+    sp0, sp1 = sq["spec"]["species"]
+    active_species = [sp0] if sp0 == sp1 else [sp0, sp1]
+
+    rival_ids = [sid for sid in squads.keys() if sid != squad_id]
+    rival_id = rival_ids[int(rng.integers(0, len(rival_ids)))] if rival_ids else squad_id
+    r_sp0, r_sp1 = squads[rival_id]["spec"]["species"]
+
+    # Self-play envs mirror [sp0, sp1] vs [sp0, sp1]; rival/league/bot envs play [sp0, sp1] vs [r_sp0, r_sp1]
+    n_sp = max(1, int(round(n_envs * 0.25)))
+    n_rival = max(1, int(round(n_envs * 0.35)))
+    has_pool = len(species_brains[r_sp0]["pool"]) > 0 and len(species_brains[r_sp1]["pool"]) > 0
+    n_lg = max(1, int(round(n_envs * 0.20))) if has_pool else 0
+    if n_sp + n_rival + n_lg > n_envs:
+        n_lg = max(0, n_envs - n_sp - n_rival)
+
+    # Note: VecTeam3DEnv uses one fixed 4-agent roster per batch.
+    # For clean morphology fidelity, self-play uses [sp0, sp1] on Blue & Red when rival_id == squad_id;
+    # here Red always carries [r_sp0, r_sp1] on rival/league/bot envs, while self-play envs train Blue [0,1]
+    # and only train Red [2,3] if Red's slot species matches Blue's! Even cleaner: train Blue [0,1] across
+    # ALL n_envs, and on n_sp self-play envs run live species brains on Red [2,3] as sparring partners!
+    roster = [sp0, sp1, r_sp0, r_sp1]
+    env = VecTeam3DEnv(roster, n_envs=n_envs, max_t=max_t)
+    bank = load_s1_bank(roster)
+    env.set_shaping_weight(shaping_w)
+
+    # 60% Standard 2v2 + 15% Corner Rescue + 15% Defensive Save + 10% Low-Energy Scramble
+    scenarios = []
+    for i in range(n_envs):
+        f = i / max(n_envs, 1)
+        if f < 0.60:
+            scenarios.append(SCENARIO_2V2_STD)
+        elif f < 0.75:
+            scenarios.append(SCENARIO_2V2_CORNER)
+        elif f < 0.90:
+            scenarios.append(SCENARIO_2V2_SAVE)
+        else:
+            scenarios.append(SCENARIO_2V2_LOW_E)
+    env.set_scenarios(scenarios)
+    obs = env.reset_all(seed_base=seed_offset)
+    obs = env.stagger_clocks()
+    turn_mem = np.zeros((n_envs, N_AGENTS), dtype=np.float32)
+
+    snap_r0 = copy.deepcopy(species_brains[r_sp0]["model"]).to(device)
+    snap_r1 = copy.deepcopy(species_brains[r_sp1]["model"]).to(device)
+    snap_r0.eval()
+    snap_r1.eval()
+
+    # Build per-species training masks over [n_envs, N_AGENTS]
+    sp_masks = {}
+    for sp in active_species:
+        m = np.zeros((n_envs, N_AGENTS), dtype=bool)
+        if sp0 == sp:
+            m[:, 0] = True
+        if sp1 == sp:
+            m[:, 1] = True
+        # On self-play slice, if Red slot also shares this exact species, include it too!
+        if r_sp0 == sp:
+            m[:n_sp, 2] = True
+        if r_sp1 == sp:
+            m[:n_sp, 3] = True
+        sp_masks[sp] = m
+
+    reset_counter = seed_offset * 10
+    last_kl, last_vf, last_std = 0.0, 0.0, 0.0
+
+    for _ in range(n_updates):
+        if n_lg > 0 and len(species_brains[r_sp0]["pool"]) > 0 and len(species_brains[r_sp1]["pool"]) > 0:
+            sd0 = species_brains[r_sp0]["pool"][int(rng.integers(0, len(species_brains[r_sp0]["pool"])))]
+            sd1 = species_brains[r_sp1]["pool"][int(rng.integers(0, len(species_brains[r_sp1]["pool"])))]
+            snap_r0.load_state_dict({k: v.to(device) for k, v in sd0.items()})
+            snap_r1.load_state_dict({k: v.to(device) for k, v in sd1.items()})
+            snap_r0.eval()
+            snap_r1.eval()
+
+        bufs = {}
+        for sp in active_species:
+            n_tr = int(sp_masks[sp].sum())
+            bufs[sp] = {
+                "obs": np.zeros((rollout_steps, n_tr, TEAM_OBS_DIM), dtype=np.float32),
+                "raw": np.zeros((rollout_steps, n_tr, 6), dtype=np.float32),
+                "logp": np.zeros((rollout_steps, n_tr), dtype=np.float32),
+                "rew": np.zeros((rollout_steps, n_tr), dtype=np.float32),
+                "val": np.zeros((rollout_steps, n_tr), dtype=np.float32),
+                "done": np.zeros((rollout_steps, n_tr), dtype=np.float32),
+            }
+
+        for sp_b in species_brains.values():
+            sp_b["model"].eval()
+
+        rival_models = [species_brains[r_sp0]["model"], species_brains[r_sp1]["model"]]
+        snap_models = [snap_r0, snap_r1]
+
+        with torch.no_grad():
+            for t in range(rollout_steps):
+                cmds, lights = scripted_2v2_3d_cmds(obs, turn_mem)
+
+                # Live rival species brains on self-play + rival slices (Red slots 2, 3)
+                n_live_red = n_sp + n_rival
+                if n_live_red > 0:
+                    rc, rl = _infer_team_pair(obs[:n_live_red, 2:4, :], rival_models, device, deterministic=False)
+                    cmds[:n_live_red, 2:4, :] = rc
+                    lights[:n_live_red, 2:4, :] = rl
+
+                # Historical league snapshot species brains on n_lg slice (Red slots 2, 3)
+                if n_lg > 0:
+                    s0 = n_sp + n_rival
+                    lc, ll = _infer_team_pair(obs[s0:s0 + n_lg, 2:4, :], snap_models, device, deterministic=False)
+                    cmds[s0:s0 + n_lg, 2:4, :] = lc
+                    lights[s0:s0 + n_lg, 2:4, :] = ll
+
+                # Active training species (overwrites Blue 0,1 and any matching self-play Red slots)
+                for sp in active_species:
+                    mask = sp_masks[sp]
+                    obs_tr = obs[mask]
+                    raw_t, act_t, val_t, logp_t = sample_policy(
+                        species_brains[sp]["model"], torch.from_numpy(obs_tr).to(device), deterministic=False
+                    )
+                    tc, tl = decode_team_actions(act_t.cpu().numpy())
+                    cmds[mask] = tc
+                    lights[mask] = tl
+                    bufs[sp]["obs"][t] = obs_tr
+                    bufs[sp]["raw"][t] = raw_t.cpu().numpy()
+                    bufs[sp]["val"][t] = val_t.cpu().numpy()
+                    bufs[sp]["logp"][t] = logp_t.cpu().numpy()
+
+                env.set_cmds_lights(cmds, lights)
+                mobs = env.motor_obs()
+                macts = np.zeros((n_envs, N_AGENTS, MAX_MOTORS_PER), dtype=np.float32)
+                for ai in range(N_AGENTS):
+                    th, lay, nm = bank[ai]
+                    macts[:, ai, :nm] = single_motor_forward(mobs[:, ai, :], th, lay)
+                next_obs, rew, done = env.step_all(macts)
+
+                d_grid = np.repeat((done != 0)[:, None], N_AGENTS, axis=1)
+                for sp in active_species:
+                    mask = sp_masks[sp]
+                    bufs[sp]["rew"][t] = rew[mask]
+                    bufs[sp]["done"][t] = d_grid[mask].astype(np.float32)
+
+                obs = next_obs.copy()
+                for ei in np.where(done != 0)[0]:
+                    reset_counter += 1
+                    obs[ei] = env.reset_one(int(ei), seed=reset_counter * 131 + int(ei) * 17 + 7)
+                    turn_mem[ei] = 0.0
+
+            last_vals = {}
+            for sp in active_species:
+                obs_tr = obs[sp_masks[sp]]
+                last_vals[sp] = sample_policy(
+                    species_brains[sp]["model"], torch.from_numpy(obs_tr).to(device), deterministic=True
+                )[2].cpu().numpy()
+
+        kls, vfs, stds = [], [], []
+        for sp in active_species:
+            b = bufs[sp]
+            kl, vf, std = _ppo_update_from_buffer(
+                species_brains[sp],
+                b["obs"], b["raw"], b["logp"], b["rew"], b["val"], b["done"], last_vals[sp],
+                device, progress_frac,
+            )
+            kls.append(kl)
+            vfs.append(vf)
+            stds.append(std)
+        sq["updates_done"] += 1
+        last_kl = round(float(np.mean(kls)), 4)
+        last_vf = round(float(np.mean(vfs)), 3)
+        last_std = round(float(np.mean(stds)), 3)
+
+    env.close()
+    for sp in active_species:
+        sd_cpu = {k: v.detach().cpu().clone() for k, v in species_brains[sp]["model"].state_dict().items()}
+        species_brains[sp]["pool"].append(sd_cpu)
+        if len(species_brains[sp]["pool"]) > 6:
+            species_brains[sp]["pool"].pop(0)
+
     return {"kl": last_kl, "vf": last_vf, "std": last_std, "rival": rival_id}
 
 
@@ -392,48 +639,72 @@ def train_all_species_league(
     os.makedirs(out_dir, exist_ok=True)
     ensure_falcoray_registered()
 
+    # 5 Dedicated Per-Species Brains (zero cross-species weight sharing!)
+    species_brains = {}
+    for sp_spec in SPECIES_LIST:
+        sid = sp_spec["id"]
+        model, cfg = build_attention_brain(device)
+        opt = torch.optim.Adam(model.parameters(), lr=float(cfg["lr"]), eps=1e-5)
+        species_brains[sid] = {
+            "spec": sp_spec, "model": model, "opt": opt, "cfg": cfg,
+            "pool": [], "updates_done": 0, "stage1_log": [], "stage2_log": [],
+        }
+
+    # 4 Squads composed from the 5 dedicated species brains
     squads = {}
     for spec in SQUAD_SPECS:
-        model, cfg = build_shared_attention_brain(device)
-        opt = torch.optim.Adam(model.parameters(), lr=float(cfg["lr"]), eps=1e-5)
         squads[spec["id"]] = {
-            "spec": spec, "model": model, "opt": opt, "cfg": cfg,
-            "pool": [], "updates_done": 0, "best_score": -1e9, "history": [],
+            "spec": spec, "updates_done": 0, "best_score": -1e9, "history": [],
         }
 
     state_path = os.path.join(out_dir, "league_state.pt")
-    stage1_done = {s["id"]: False for s in SQUAD_SPECS}
-    stage2_done = {s["id"]: False for s in SQUAD_SPECS}
+    stage1_done = {s["id"]: False for s in SPECIES_LIST}
+    stage2_done = {s["id"]: False for s in SPECIES_LIST}
     start_round = 1
 
     if resume and os.path.exists(state_path):
         ck = torch.load(state_path, map_location=device, weights_only=False)
-        stage1_done = ck.get("stage1_done", stage1_done)
-        stage2_done = ck.get("stage2_done", stage2_done)
-        start_round = int(ck.get("next_round", 1))
-        for sid, sdata in ck.get("squads", {}).items():
-            if sid in squads:
-                squads[sid]["model"].load_state_dict(sdata["state_dict"])
-                squads[sid]["opt"].load_state_dict(sdata["opt_state"])
-                squads[sid]["pool"] = sdata.get("pool", [])
-                squads[sid]["updates_done"] = int(sdata.get("updates_done", 0))
-                squads[sid]["best_score"] = float(sdata.get("best_score", -1e9))
-                squads[sid]["history"] = list(sdata.get("history", []))
-        print(f"Resumed 3-Stage Skill Ladder League from {state_path} (next_round={start_round}/{league_rounds})", flush=True)
+        if ck.get("version") == 5:
+            stage1_done = ck.get("stage1_done", stage1_done)
+            stage2_done = ck.get("stage2_done", stage2_done)
+            start_round = int(ck.get("next_round", 1))
+            for sp_id, sp_data in ck.get("species_brains", {}).items():
+                if sp_id in species_brains:
+                    species_brains[sp_id]["model"].load_state_dict(sp_data["state_dict"])
+                    species_brains[sp_id]["opt"].load_state_dict(sp_data["opt_state"])
+                    species_brains[sp_id]["pool"] = sp_data.get("pool", [])
+                    species_brains[sp_id]["updates_done"] = int(sp_data.get("updates_done", 0))
+                    species_brains[sp_id]["stage1_log"] = list(sp_data.get("stage1_log", []))
+                    species_brains[sp_id]["stage2_log"] = list(sp_data.get("stage2_log", []))
+            for sid, sdata in ck.get("squads", {}).items():
+                if sid in squads:
+                    squads[sid]["updates_done"] = int(sdata.get("updates_done", 0))
+                    squads[sid]["best_score"] = float(sdata.get("best_score", -1e9))
+                    squads[sid]["history"] = list(sdata.get("history", []))
+            print(f"Resumed v5 Per-Species Skill Ladder from {state_path} (next_round={start_round}/{league_rounds})", flush=True)
 
     rng = np.random.default_rng(2026 + start_round * 19)
     t0 = time.time()
 
     def save_state(next_round: int):
         torch.save({
+            "version": 5,
             "stage1_done": stage1_done,
             "stage2_done": stage2_done,
             "next_round": next_round,
+            "species_brains": {
+                sp_id: {
+                    "state_dict": {k: v.detach().cpu() for k, v in sb["model"].state_dict().items()},
+                    "opt_state": sb["opt"].state_dict(),
+                    "pool": sb["pool"],
+                    "updates_done": sb["updates_done"],
+                    "stage1_log": sb["stage1_log"],
+                    "stage2_log": sb["stage2_log"],
+                }
+                for sp_id, sb in species_brains.items()
+            },
             "squads": {
                 sid: {
-                    "state_dict": {k: v.detach().cpu() for k, v in sq["model"].state_dict().items()},
-                    "opt_state": sq["opt"].state_dict(),
-                    "pool": sq["pool"],
                     "updates_done": sq["updates_done"],
                     "best_score": sq["best_score"],
                     "history": sq["history"],
@@ -443,23 +714,47 @@ def train_all_species_league(
         }, state_path)
         with open(os.path.join(out_dir, "league_metrics.json"), "w") as f:
             json.dump({
-                "squads": {sid: {"label": sq["spec"]["label"], "species": sq["spec"]["species"], "history": sq["history"]} for sid, sq in squads.items()}
+                "version": 5,
+                "architecture": "per_species_dedicated_brains",
+                "species": {
+                    sp_id: {
+                        "label": sb["spec"]["label"],
+                        "updates_done": sb["updates_done"],
+                        "stage1_log": sb["stage1_log"],
+                        "stage2_log": sb["stage2_log"],
+                    }
+                    for sp_id, sb in species_brains.items()
+                },
+                "squads": {
+                    sid: {"label": sq["spec"]["label"], "species": sq["spec"]["species"], "history": sq["history"]}
+                    for sid, sq in squads.items()
+                },
             }, f, indent=2)
 
-    def eval_2v2_and_ckpt(sid: str, stage_label: str, diag: dict):
+    def eval_squad_and_ckpt(sid: str, stage_label: str, diag: dict):
         sq = squads[sid]
-        eval_roster = list(sq["spec"]["species"]) + ["mako3d", "dolphin3d"]
+        sp0, sp1 = sq["spec"]["species"]
+        models_pair = [species_brains[sp0]["model"], species_brains[sp1]["model"]]
+        eval_roster = [sp0, sp1, "mako3d", "dolphin3d"]
         bank = load_s1_bank(eval_roster)
-        ev = evaluate_vs_bot(sq["model"], eval_roster, bank, device, n_matches=eval_matches, max_t=max_t, seed_base=88000)
+        ev = evaluate_pair_vs_bot(models_pair, eval_roster, bank, device, n_matches=eval_matches, max_t=max_t, seed_base=88000)
         sc = ev["win_rate"] * 100.0 + (ev["goals_for"] - ev["goals_against"]) * 3.0 + ev["shots"] * 1.5
         star = ""
         if sc > sq["best_score"]:
             sq["best_score"] = sc
             star = " *BEST*"
+            uniq = [sp0] if sp0 == sp1 else [sp0, sp1]
             torch.save({
-                "squad_id": sid, "label": sq["spec"]["label"], "species": sq["spec"]["species"],
-                "updates": sq["updates_done"], "eval": ev,
-                "state_dict": {k: v.detach().cpu() for k, v in sq["model"].state_dict().items()},
+                "version": 5,
+                "squad_id": sid,
+                "label": sq["spec"]["label"],
+                "species": [sp0, sp1],
+                "updates": sq["updates_done"],
+                "eval": ev,
+                "species_state_dicts": {
+                    sp: {k: v.detach().cpu() for k, v in species_brains[sp]["model"].state_dict().items()}
+                    for sp in uniq
+                },
             }, os.path.join(out_dir, f"best_{sid}.pt"))
         row = {"stage": stage_label, "updates": sq["updates_done"], "elapsed_s": round(time.time() - t0, 1), **diag, **ev}
         sq["history"].append(row)
@@ -470,91 +765,126 @@ def train_all_species_league(
             flush=True,
         )
 
-    print(f"=== ALL-SPECIES 3-STAGE AUTO-GATED SKILL LADDER [{device}] | Shared 172k Attention Brain ===", flush=True)
+    print(f"=== BATTLEBENCH FLUID 3D v5 [{device}] | 5 PER-SPECIES DEDICATED 172k BRAINS ===", flush=True)
 
-    # STAGE 1: Auto-Gated Solo 3D Striker Academy (1v0 Easy + 360° Aerial/Corner)
+    # STAGE 1: Per-Species Auto-Gated Solo 3D Striker Academy (ALL 5 species individually!)
     chunk = max(1, min(20, stage1_max_updates))
-    for idx, spec in enumerate(SQUAD_SPECS):
-        sid = spec["id"]
-        if stage1_done.get(sid):
+    for idx, sp_spec in enumerate(SPECIES_LIST):
+        sp_id = sp_spec["id"]
+        if stage1_done.get(sp_id):
             continue
-        print(f"\n--- Stage 1 (Solo 3D Striker Academy): {spec['label']} ---", flush=True)
+        print(f"\n--- Stage 1 (Solo 3D Striker Academy): {sp_spec['label']} ---", flush=True)
         done_u = 0
         while done_u < stage1_max_updates:
             step_u = min(chunk, stage1_max_updates - done_u)
-            diag = train_ppo_block(
-                sid, squads, device, n_updates=step_u, stage="stage1_solo", shaping_w=1.0,
+            diag = train_species_drill_block(
+                sp_id, species_brains, device, n_updates=step_u, stage="stage1_solo", shaping_w=1.0,
                 progress_frac=0.10, n_envs=n_envs, rollout_steps=min(rollout_steps, 192), max_t=18.0,
-                rng=rng, seed_offset=1000 + idx * 500 + done_u * 13,
+                seed_offset=1000 + idx * 500 + done_u * 13,
             )
             done_u += step_u
-            d_ev = eval_stage_drill(squads[sid]["model"], spec["species"], device, SCENARIO_1V0_HARD, n_matches=eval_matches, max_t=18.0)
-            print(f"  [S1 {done_u:2d}/{stage1_max_updates}] {spec['label']:24s} | 360°/Corner Solo Goals: {d_ev['win_rate']*100:4.1f}% | wall={d_ev['wall_pct']:4.1f}% | std={diag['std']:.2f}", flush=True)
+            d_ev = eval_species_drill(species_brains[sp_id]["model"], sp_id, device, SCENARIO_1V0_HARD, n_matches=eval_matches, max_t=18.0)
+            species_brains[sp_id]["stage1_log"].append({"updates": done_u, **diag, **d_ev})
+            print(f"  [S1 {done_u:2d}/{stage1_max_updates}] {sp_spec['label']:14s} | 360°/Corner Solo Goals: {d_ev['win_rate']*100:4.1f}% | wall={d_ev['wall_pct']:4.1f}% | std={diag['std']:.2f}", flush=True)
             if d_ev["win_rate"] >= 0.65:
-                print(f"  >>> {spec['label']} GRADUATED Stage 1 Early ({d_ev['win_rate']*100:.1f}% >= 65%)!", flush=True)
+                print(f"  >>> {sp_spec['label']} GRADUATED Stage 1 Early ({d_ev['win_rate']*100:.1f}% >= 65%)!", flush=True)
                 break
-        stage1_done[sid] = True
+        stage1_done[sp_id] = True
         save_state(next_round=1)
 
-    # STAGE 2: Auto-Gated 1v1 Duel & Boost Economy
+    # STAGE 2: Per-Species Auto-Gated 1v1 Duel & Boost Economy (ALL 5 species individually!)
     chunk2 = max(1, min(20, stage2_max_updates))
-    for idx, spec in enumerate(SQUAD_SPECS):
-        sid = spec["id"]
-        if stage2_done.get(sid):
+    for idx, sp_spec in enumerate(SPECIES_LIST):
+        sp_id = sp_spec["id"]
+        if stage2_done.get(sp_id):
             continue
-        print(f"\n--- Stage 2 (1v1 Duel & Boost Economy): {spec['label']} ---", flush=True)
+        print(f"\n--- Stage 2 (1v1 Duel & Boost Economy): {sp_spec['label']} ---", flush=True)
         done_u = 0
         while done_u < stage2_max_updates:
             step_u = min(chunk2, stage2_max_updates - done_u)
-            diag = train_ppo_block(
-                sid, squads, device, n_updates=step_u, stage="stage2_duel", shaping_w=0.90,
+            diag = train_species_drill_block(
+                sp_id, species_brains, device, n_updates=step_u, stage="stage2_duel", shaping_w=0.90,
                 progress_frac=0.25, n_envs=n_envs, rollout_steps=rollout_steps, max_t=30.0,
-                rng=rng, seed_offset=5000 + idx * 500 + done_u * 13,
+                seed_offset=5000 + idx * 500 + done_u * 13,
             )
             done_u += step_u
-            d_ev = eval_stage_drill(squads[sid]["model"], spec["species"], device, SCENARIO_1V1_DUEL, n_matches=eval_matches, max_t=30.0)
-            print(f"  [S2 {done_u:2d}/{stage2_max_updates}] {spec['label']:24s} | 1v1 Win: {d_ev['win_rate']*100:4.1f}% ({d_ev['goals_for']}-{d_ev['goals_against']}) | pods={d_ev['pods']:.2f} | wall={d_ev['wall_pct']:4.1f}%", flush=True)
+            d_ev = eval_species_drill(species_brains[sp_id]["model"], sp_id, device, SCENARIO_1V1_DUEL, n_matches=eval_matches, max_t=30.0)
+            species_brains[sp_id]["stage2_log"].append({"updates": done_u, **diag, **d_ev})
+            print(f"  [S2 {done_u:2d}/{stage2_max_updates}] {sp_spec['label']:14s} | 1v1 Win: {d_ev['win_rate']*100:4.1f}% ({d_ev['goals_for']}-{d_ev['goals_against']}) | pods={d_ev['pods']:.2f} | wall={d_ev['wall_pct']:4.1f}%", flush=True)
             if d_ev["win_rate"] >= 0.55 and d_ev["pods"] >= 0.80:
-                print(f"  >>> {spec['label']} GRADUATED Stage 2 Early!", flush=True)
+                print(f"  >>> {sp_spec['label']} GRADUATED Stage 2 Early!", flush=True)
                 break
-        stage2_done[sid] = True
-        eval_2v2_and_ckpt(sid, "post_s2", diag)
+        stage2_done[sp_id] = True
         save_state(next_round=1)
 
-    # STAGE 3: Co-Evolving 2v2 All-Species League + Tactical Scenarios
+    # Initial post-Stage-2 2v2 baseline evaluation for all 4 squads
+    if start_round == 1:
+        print("\n--- Post-Stage-2 2v2 Baseline Check (All 4 Squads, Per-Species Brains) ---", flush=True)
+        for spec in SQUAD_SPECS:
+            sid = spec["id"]
+            if not any(h["stage"] == "post_s2" for h in squads[sid]["history"]):
+                sp0, sp1 = spec["species"]
+                std_avg = round(float(np.mean([
+                    torch.exp(species_brains[sp0]["model"].log_std.clamp(-1.8, -0.15)).mean().item(),
+                    torch.exp(species_brains[sp1]["model"].log_std.clamp(-1.8, -0.15)).mean().item(),
+                ])), 3)
+                eval_squad_and_ckpt(sid, "post_s2", {"kl": 0.0, "vf": 0.0, "std": std_avg, "rival": "none"})
+        save_state(next_round=1)
+
+    # STAGE 3: Co-Evolving 2v2 All-Species League + Tactical Scenarios (Per-Species Brains!)
     for rnd in range(start_round, league_rounds + 1):
         prog = rnd / max(league_rounds, 1)
         shaping_w = max(0.18, 0.90 - 0.72 * prog)
-        print(f"\n--- Stage 3 Co-Evolution Round {rnd}/{league_rounds} (shaping_w={shaping_w:.2f}, 40% Tactical Drills) ---", flush=True)
+        print(f"\n--- Stage 3 Co-Evolution Round {rnd}/{league_rounds} (shaping_w={shaping_w:.2f}, Per-Species Brains) ---", flush=True)
         for idx, spec in enumerate(SQUAD_SPECS):
             sid = spec["id"]
-            diag = train_ppo_block(
-                sid, squads, device, n_updates=updates_per_round, stage="stage3_league", shaping_w=shaping_w,
+            diag = train_stage3_squad_block(
+                sid, squads, species_brains, device, n_updates=updates_per_round, shaping_w=shaping_w,
                 progress_frac=0.35 + 0.65 * prog, n_envs=n_envs, rollout_steps=rollout_steps, max_t=max_t,
                 rng=rng, seed_offset=20000 + rnd * 1000 + idx * 200,
             )
-            eval_2v2_and_ckpt(sid, f"round_{rnd}", diag)
+            eval_squad_and_ckpt(sid, f"round_{rnd}", diag)
         save_state(next_round=rnd + 1)
 
-    # STAGE 4: Official Round-Robin Championship Tournament
+    # Save final per-species standalone checkpoints too
+    for sp_id, sb in species_brains.items():
+        torch.save({
+            "version": 5, "species_id": sp_id, "label": sb["spec"]["label"],
+            "updates_done": sb["updates_done"],
+            "state_dict": {k: v.detach().cpu() for k, v in sb["model"].state_dict().items()},
+        }, os.path.join(out_dir, f"species_{sp_id}.pt"))
+
+    # STAGE 4: Official Round-Robin Championship Tournament (Per-Species Models!)
     entries = []
     for spec in SQUAD_SPECS:
         sid = spec["id"]
+        sp0, sp1 = spec["species"]
         best_p = os.path.join(out_dir, f"best_{sid}.pt")
-        m_eval, _ = build_shared_attention_brain(device)
+        m0, _ = build_attention_brain(device)
+        m1 = m0 if sp0 == sp1 else build_attention_brain(device)[0]
         if os.path.exists(best_p):
             ck = torch.load(best_p, map_location=device, weights_only=False)
-            m_eval.load_state_dict(ck["state_dict"])
+            if "species_state_dicts" in ck:
+                m0.load_state_dict(ck["species_state_dicts"][sp0])
+                if sp1 != sp0:
+                    m1.load_state_dict(ck["species_state_dicts"][sp1])
+            elif "state_dict" in ck:
+                m0.load_state_dict(ck["state_dict"])
+                if sp1 != sp0:
+                    m1.load_state_dict(ck["state_dict"])
         else:
-            m_eval.load_state_dict(squads[sid]["model"].state_dict())
-        m_eval.eval()
-        entries.append({"id": sid, "label": spec["label"], "species": spec["species"], "model": m_eval})
+            m0.load_state_dict(species_brains[sp0]["model"].state_dict())
+            if sp1 != sp0:
+                m1.load_state_dict(species_brains[sp1]["model"].state_dict())
+        m0.eval()
+        m1.eval()
+        entries.append({"id": sid, "label": spec["label"], "species": [sp0, sp1], "models": [m0, m1]})
 
     entries.append({
         "id": "scripted_ref",
         "label": "Scripted Ref (Mako+Dolph)",
         "species": ["mako3d", "dolphin3d"],
-        "model": None,
+        "models": None,
     })
 
     run_championship_tournament(
@@ -565,7 +895,7 @@ def train_all_species_league(
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("--out-dir", default=os.path.join(ROOT, "trained", "league3d_v4"))
+    ap.add_argument("--out-dir", default=os.path.join(ROOT, "trained", "league3d_v5"))
     ap.add_argument("--stage1-max-updates", type=int, default=80)
     ap.add_argument("--stage2-max-updates", type=int, default=60)
     ap.add_argument("--league-rounds", type=int, default=6)

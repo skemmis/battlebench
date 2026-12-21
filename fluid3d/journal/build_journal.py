@@ -91,6 +91,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
   .cover-card.bioluminescent { background: linear-gradient(155deg, #061120 0%, #0d2b3e 45%, #0f766e 100%); }
   .cover-card.abyssal-gold { background: linear-gradient(155deg, #090d1a 0%, #172554 46%, #854d0e 100%); }
   .cover-card.imperial-cyan { background: linear-gradient(155deg, #04101f 0%, #0c3558 45%, #0e7490 85%, #155e75 100%); }
+  .cover-card.emerald-indigo { background: linear-gradient(155deg, #070d1f 0%, #1e1b4b 42%, #065f46 88%, #047857 100%); }
   .cover-art { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0.44; pointer-events: none; }
   .cover-content { position: relative; z-index: 2; padding: 26px 24px; display: flex; flex-direction: column; justify-content: space-between; min-height: 525px; }
   .cover-kicker {
@@ -568,16 +569,73 @@ function svgFig6Coevolution() {
   return `<div class="figure-box">${s}<div class="figure-caption"><strong>Fig. 6 | 4-Squad Co-Evolution Trajectories Across 8 League Rounds.</strong> While all four squads improve against the role-splitting anchor, FalcoRay 3D's 172k Entity-Attention brain separates sharply after Round 1, climbing to 81.2% strict wins (13W–3D–0L, 24–0 goals) and 9.50 shots/match by Round 8.</div></div>`;
 }
 
+function svgFig7CornerFlow() {
+  const p5 = DATA.papers.find(p => p.id === "BB3D-R5-001");
+  if (!p5 || !p5.v4_corner_comparison) return "";
+  const c = p5.v4_corner_comparison;
+  const items = [
+    { lbl: "Ball Trapped in Corner (%)", v3: c.ball_corner_v3, v4: c.ball_corner_v4, note: "25× drop" },
+    { lbl: "Swimmer Corner Time (%)",    v3: c.blue_corner_v3, v4: c.blue_corner_v4, note: "3× drop" },
+    { lbl: "Swimmer Near-Wall (%)",      v3: c.blue_wall_v3,   v4: c.blue_wall_v4,   note: "-18.4 pp" },
+    { lbl: "Championship Limp (%)",      v3: c.limp_v3,        v4: c.limp_v4,        note: "10× drop" },
+  ];
+  let s = `<svg viewBox="0 0 725 250" style="width:100%;max-width:725px;height:auto;display:block;margin:0 auto;">
+    <text x="362" y="20" text-anchor="middle" font-family="Georgia,serif" font-size="13.5" font-weight="700" fill="#0f172a">Championship Final Flow Audit: v3 (90° Corners) vs. v4 (45° Bevels + 72D Wall Sensor)</text>`;
+  items.forEach((it, i) => {
+    const y = 46 + i * 46;
+    const w3 = Math.max(8, (it.v3 / 60) * 350);
+    const w4 = Math.max(4, (it.v4 / 60) * 350);
+    s += `<text x="195" y="${y+16}" text-anchor="end" font-family="sans-serif" font-size="11.5" font-weight="600" fill="#1e293b">${it.lbl}</text>
+      <rect x="206" y="${y}" width="${w3.toFixed(1)}" height="14" rx="2" fill="#94a3b8"/>
+      <text x="${(212+w3).toFixed(1)}" y="${y+11}" font-family="monospace" font-size="10" fill="#475569">v3: ${it.v3.toFixed(1)}%</text>
+      <rect x="206" y="${y+17}" width="${w4.toFixed(1)}" height="14" rx="2" fill="#059669"/>
+      <text x="${(212+w4).toFixed(1)}" y="${y+28}" font-family="monospace" font-size="10.5" font-weight="700" fill="#047857">v4: ${it.v4.toFixed(1)}% (${it.note})</text>`;
+  });
+  s += `<g font-family="sans-serif" font-size="10">
+      <rect x="210" y="232" width="10" height="10" fill="#94a3b8"/><text x="225" y="241" fill="#475569">v3 Baseline (90° Corners, No Lateral Wall Sensor)</text>
+      <rect x="470" y="232" width="10" height="10" fill="#059669"/><text x="485" y="241" fill="#047857" font-weight="700">v4 Upgrade (45° Bevels + 72D Wall Sensor)</text>
+    </g></svg>`;
+  return `<div class="figure-box">${s}<div class="figure-caption"><strong>Fig. 7 | Beveled Geometry &amp; Wall Awareness Crush Corner Pileups.</strong> Direct trajectory comparison of the v3 and v4 Championship Finals (both FalcoRay 3D vs. Apex Hybrid). Angled 45° corners and explicit wall-proximity sensing cut ball corner-trapping 25× (9.9% → 0.4%) and enabled a textbook 2-player beveled-corner bank-pass assist at 11.35s.</div></div>`;
+}
+
+function svgFig8SharedBrainPenalty() {
+  const p5 = DATA.papers.find(p => p.id === "BB3D-R5-001");
+  if (!p5 || !p5.v4_tournament) return "";
+  const st = p5.v4_tournament.standings;
+  let s = `<svg viewBox="0 0 725 274" style="width:100%;max-width:725px;height:auto;display:block;margin:0 auto;">
+    <text x="362" y="20" text-anchor="middle" font-family="Georgia,serif" font-size="13.5" font-weight="700" fill="#0f172a">The Mixed-Morphology Shared-Brain Penalty (Equal 172k Brains · 240 Matches)</text>`;
+  st.forEach((r, i) => {
+    const y = 44 + i * 42;
+    const eloW = Math.max(20, ((r.elo - 1300) / 540) * 265);
+    const wrW = (r.strict_win_pct / 100) * 145;
+    const col = i === 0 ? "#059669" : (i === 4 ? "#64748b" : "#d97706");
+    s += `<text x="192" y="${y+16}" text-anchor="end" font-family="sans-serif" font-size="11.5" font-weight="${i===0?'800':'600'}" fill="${i===0?'#065f46':'#1e293b'}">#${i+1} ${r.label}</text>
+      <rect x="202" y="${y+3}" width="${eloW.toFixed(1)}" height="18" rx="3" fill="${col}"/>
+      <text x="${(208+eloW).toFixed(1)}" y="${y+16}" font-family="monospace" font-size="10.5" font-weight="700" fill="${col}">${r.elo.toFixed(1)} Elo</text>
+      <rect x="528" y="${y+3}" width="${wrW.toFixed(1)}" height="18" rx="3" fill="${i===0?'#059669':'#0284c7'}" opacity="${i===0?1:0.75}"/>
+      <text x="${(534+wrW).toFixed(1)}" y="${y+16}" font-family="monospace" font-size="10" font-weight="700" fill="#0f172a">${r.strict_win_pct}% (${r.goals_for}-${r.goals_against})</text>`;
+  });
+  s += `<line x1="312" y1="68" x2="454" y2="68" stroke="#dc2626" stroke-width="1.5" stroke-dasharray="3 2"/>
+        <text x="383" y="81" text-anchor="middle" font-family="monospace" font-size="9.5" font-weight="700" fill="#dc2626">+288.2 Elo Pure-Species Gap</text>
+        <g font-family="sans-serif" font-size="10">
+          <rect x="145" y="256" width="10" height="10" fill="#059669"/><text x="160" y="265" fill="#065f46" font-weight="700">Pure Single-Species Brain</text>
+          <rect x="335" y="256" width="10" height="10" fill="#d97706"/><text x="350" y="265" fill="#b45309" font-weight="600">Mixed-Species Sharing 1 Brain</text>
+          <rect x="545" y="256" width="10" height="10" fill="#64748b"/><text x="560" y="265" fill="#475569">Scripted Baseline</text>
+        </g></svg>`;
+  return `<div class="figure-box">${s}<div class="figure-caption"><strong>Fig. 8 | Equal Brain Capacity Exposes the Mixed-Morphology Shared-Brain Penalty.</strong> Even with identical 172k Entity-Attention brains and an identical 3-stage skill ladder, the sole pure-species squad (FalcoRay 3D, 1812.7 Elo, 126–3 goals) outperformed every mixed-species squad by +288 Elo or more—direct motivation for dedicated per-species tactical brains in v5.</div></div>`;
+}
+
 function paperFiguresHtml(pid) {
   if (pid === "BB3D-R1-001") return svgFig1Pareto();
   if (pid === "BB3D-R2-002") return svgFig2Agility() + svgFig1Pareto();
   if (pid === "BB3D-R3-001") return svgFig3LearningCurve() + svgFig4Paradox();
   if (pid === "BB3D-R4-001") return svgFig5Championship() + svgFig6Coevolution();
+  if (pid === "BB3D-R5-001") return svgFig7CornerFlow() + svgFig8SharedBrainPenalty();
   return "";
 }
 
 function coverSvg(theme) {
-  const map = { "deep-ocean":["#38bdf8","#7dd3fc"], "bioluminescent":["#2dd4bf","#a7f3d0"], "abyssal-gold":["#facc15","#fde68a"], "imperial-cyan":["#22d3ee","#a5f3fc"] };
+  const map = { "deep-ocean":["#38bdf8","#7dd3fc"], "bioluminescent":["#2dd4bf","#a7f3d0"], "abyssal-gold":["#facc15","#fde68a"], "imperial-cyan":["#22d3ee","#a5f3fc"], "emerald-indigo":["#34d399","#a5b4fc"] };
   const [s1, s2] = map[theme] || map["deep-ocean"];
   return `<svg class="cover-art" viewBox="0 0 360 525" preserveAspectRatio="xMidYMid slice">
     <defs><radialGradient id="g-${theme}" cx="72%" cy="34%" r="65%">
@@ -650,6 +708,7 @@ function renderIssues() {
           <h4>Letters to the Editor &amp; Errata</h4>
           <p><strong>Erratum (Vol. 1, Issue 1):</strong> An earlier draft of <em>FalcoRay 3D</em> characterized its 13.5-second turning radius as "unhurried positional patience." Following peer review, the text has been corrected to "yaw-authority collapse."</p>
           <p><strong>Committee on Marine Nutrition (Vol. 1, Issue 3):</strong> In response to <em>The Exhausted-Shark Paradox</em>, the Committee reminds all squads that glowing amber octahedra are legally edible and do not violate zero-free-lunch physics.</p>
+          <p><strong>Labor Relations Notice (Vol. 2, Issue 1):</strong> Following the discovery of the +288 Elo Mixed-Morphology Shared-Brain Penalty, the Editorial Board has approved separate tactical brains for all five species effective v5. Mako3D and Dolphin3D will no longer be required to share a prefrontal cortex.</p>
         </div>
       </div>
     </div>`;
@@ -658,11 +717,12 @@ function renderIssues() {
 function renderReader() {
   document.getElementById("paper-nav").innerHTML = DATA.papers.map(p => `
     <button class="paper-nav-btn ${p.id === currentPaperId ? 'active' : ''}" onclick="openPaper('${p.id}')">
-      <div style="font-family:var(--mono);font-size:10.5px;color:var(--accent-bright);">${p.id} · Issue ${p.round}</div>
+      <div style="font-family:var(--mono);font-size:10.5px;color:var(--accent-bright);">${p.id} · R${p.round}</div>
       <div style="margin-top:2px;line-height:1.3;">${p.title.slice(0, 56)}${p.title.length > 56 ? '…' : ''}</div>
     </button>`).join("");
 
   const p = DATA.papers.find(x => x.id === currentPaperId);
+  const iss = DATA.issues.find(x => x.issue_id === p.issue_id) || { volume: 1, issue: p.round };
   const ps = DATA.report.paper_stats[p.id];
   const edgesFrom = DATA.report.citation_edges.filter(e => e.source === p.id);
 
@@ -697,7 +757,7 @@ function renderReader() {
 
   document.getElementById("manuscript").innerHTML = `
     <div class="running-head">
-      <span>PEHI · Vol. 1, Issue ${p.round} (${p.pages})</span>
+      <span>PEHI · Vol. ${iss.volume}, Issue ${iss.issue} (${p.pages})</span>
       <span>DOI: 10.3042/pehi.${p.id.toLowerCase()}</span>
     </div>
     <div class="ms-kicker">${p.article_type}</div>
@@ -737,7 +797,7 @@ function renderReader() {
 
 function renderAtlas() {
   document.getElementById("atlas-content").innerHTML =
-    svgFig5Championship() + svgFig6Coevolution() + svgFig3LearningCurve() + svgFig4Paradox() + svgFig1Pareto() + svgFig2Agility();
+    svgFig7CornerFlow() + svgFig8SharedBrainPenalty() + svgFig5Championship() + svgFig6Coevolution() + svgFig3LearningCurve() + svgFig4Paradox() + svgFig1Pareto() + svgFig2Agility();
 }
 
 function renderGraph() {

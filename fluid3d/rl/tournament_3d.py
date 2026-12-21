@@ -54,6 +54,36 @@ def ensure_falcoray_registered():
             SPECIES_3D[spec_dict["id"]] = lambda sd=spec_dict: sd
 
 
+def _get_entry_models(entry: dict):
+    """Return a 2-element list [model_slot0, model_slot1] or None if scripted."""
+    if "models" in entry and entry["models"] is not None:
+        ms = list(entry["models"])
+        if len(ms) == 2 and all(m is not None for m in ms):
+            return ms
+    m = entry.get("model")
+    if m is not None:
+        return [m, m]
+    return None
+
+
+def _infer_team_pair(obs_pair: np.ndarray, models_pair: list, device: torch.device, deterministic: bool = True):
+    """Run dedicated per-species inference for a 2-agent team (obs_pair shape: [N, 2, TEAM_OBS_DIM])."""
+    n_envs = obs_pair.shape[0]
+    if models_pair[0] is models_pair[1]:
+        flat = obs_pair.reshape(-1, TEAM_OBS_DIM)
+        _, act_t, _, _ = sample_policy(models_pair[0], torch.from_numpy(flat).to(device), deterministic=deterministic)
+        return decode_team_actions(act_t.cpu().numpy().reshape(n_envs, 2, 6))
+    cmds = np.zeros((n_envs, 2, 4), dtype=np.float32)
+    lights = np.zeros((n_envs, 2, 2), dtype=np.float32)
+    for slot in (0, 1):
+        sl_obs = obs_pair[:, slot, :]
+        _, act_t, _, _ = sample_policy(models_pair[slot], torch.from_numpy(sl_obs).to(device), deterministic=deterministic)
+        c, l = decode_team_actions(act_t.cpu().numpy())
+        cmds[:, slot, :] = c
+        lights[:, slot, :] = l
+    return cmds, lights
+
+
 @torch.no_grad()
 def play_head_to_head(
     blue_entry: dict,
@@ -71,12 +101,14 @@ def play_head_to_head(
     obs = env.reset_all(seed_base=seed_base)
     turn_mem = np.zeros((n_matches, N_AGENTS), dtype=np.float32)
 
-    m_blue = blue_entry.get("model")
-    m_red = red_entry.get("model")
+    m_blue = _get_entry_models(blue_entry)
+    m_red = _get_entry_models(red_entry)
     if m_blue is not None:
-        m_blue.eval()
+        for m in m_blue:
+            m.eval()
     if m_red is not None:
-        m_red.eval()
+        for m in m_red:
+            m.eval()
 
     b_shots = np.zeros(n_matches, dtype=np.int32)
     r_shots = np.zeros(n_matches, dtype=np.int32)
@@ -87,15 +119,11 @@ def play_head_to_head(
     for _ in range(int((max_t + 26.0) * 20) + 60):
         cmds, lights = scripted_2v2_3d_cmds(obs, turn_mem)
         if m_blue is not None:
-            bo = obs[:, 0:2, :].reshape(-1, TEAM_OBS_DIM)
-            _, act_t, _, _ = sample_policy(m_blue, torch.from_numpy(bo).to(device), deterministic=True)
-            cb, lb = decode_team_actions(act_t.cpu().numpy().reshape(n_matches, 2, 6))
+            cb, lb = _infer_team_pair(obs[:, 0:2, :], m_blue, device, deterministic=True)
             cmds[:, 0:2, :] = cb
             lights[:, 0:2, :] = lb
         if m_red is not None:
-            ro = obs[:, 2:4, :].reshape(-1, TEAM_OBS_DIM)
-            _, act_t, _, _ = sample_policy(m_red, torch.from_numpy(ro).to(device), deterministic=True)
-            cr, lr = decode_team_actions(act_t.cpu().numpy().reshape(n_matches, 2, 6))
+            cr, lr = _infer_team_pair(obs[:, 2:4, :], m_red, device, deterministic=True)
             cmds[:, 2:4, :] = cr
             lights[:, 2:4, :] = lr
 
@@ -169,22 +197,24 @@ def record_final_replay(
     turn_mem = np.zeros((1, N_AGENTS), dtype=np.float32)
     frames = []
 
-    m_blue = blue_entry.get("model")
-    m_red = red_entry.get("model")
+    m_blue = _get_entry_models(blue_entry)
+    m_red = _get_entry_models(red_entry)
+    if m_blue is not None:
+        for m in m_blue:
+            m.eval()
+    if m_red is not None:
+        for m in m_red:
+            m.eval()
 
     for _ in range(int((max_t + 26.0) * 20) + 60):
         frames.append([round(float(x), 2) for x in env.render_state(0)])
         cmds, lights = scripted_2v2_3d_cmds(obs, turn_mem)
         if m_blue is not None:
-            bo = obs[:, 0:2, :].reshape(-1, TEAM_OBS_DIM)
-            _, act_t, _, _ = sample_policy(m_blue, torch.from_numpy(bo).to(device), deterministic=True)
-            cb, lb = decode_team_actions(act_t.cpu().numpy().reshape(1, 2, 6))
+            cb, lb = _infer_team_pair(obs[:, 0:2, :], m_blue, device, deterministic=True)
             cmds[:, 0:2, :] = cb
             lights[:, 0:2, :] = lb
         if m_red is not None:
-            ro = obs[:, 2:4, :].reshape(-1, TEAM_OBS_DIM)
-            _, act_t, _, _ = sample_policy(m_red, torch.from_numpy(ro).to(device), deterministic=True)
-            cr, lr = decode_team_actions(act_t.cpu().numpy().reshape(1, 2, 6))
+            cr, lr = _infer_team_pair(obs[:, 2:4, :], m_red, device, deterministic=True)
             cmds[:, 2:4, :] = cr
             lights[:, 2:4, :] = lr
 
